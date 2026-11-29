@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T05:47:23.835Z",
+  "generatedAt": "2026-11-29T05:48:15.332Z",
   "totalTickets": 7,
   "tickets": [
     {
@@ -165,14 +165,14 @@
       "linkedTickets": [],
       "solution": {
         "status": "found",
-        "excerpt": "# RCA: GMT-24331\n\n**Ticket**: GMT-24331 — SMS | Long Garbage backgroundprocessing CPU Consumption- 99 %\n**Summary**: Multiple C360 report and indexer cronjobs fire simultaneously at 23:45 UTC and 23:55 UTC, causing Long GC on backgroundprocessing pods\n**Generated**: 2026-11-29T19:50:00+05:30\n\n## Root Cause\n\nCronjob schedule collision. 13+ TokoC360ReportJobPerformable cronjobs across PH, ID, SG, MY, NZ, TH stores all share the same cron expression `0 45 23 1/1 * ? *`, firing at 23:45:00 UTC daily. These are memory-intensive jobs (order queries → CSV generation → ZIP compression → SFTP upload). Running 13+ simultaneously creates heap pressure that the JVM cannot GC fast enough.\n\n10 minutes later at 23:55 UTC, 8+ Solr indexer cronjobs (update/delete) also align, adding more memory pressure.\n\n## Verified Evidence\n\n### DB: C360 Cronjob Triggers (SMS PROD)\n- 13+ C360 report cronjobs with cronExpression `0 45 23 1/1 * ? *`:\n  - ph-tradein, ph-offer, ph-refunds, ph-catalog, ph-ecom-flat, ph-payment, ph-smb, ph-upgrade\n  - id-tradein, id-offer, id-refunds, id-catalog, id-ecom-flat, id-payment, id-smb, id-upgrade\n  - my-offer, nz-offer, sg-offer, th-offer\n- All active (active=1)\n\n### DB: Indexer Cronjob Triggers\n- Multiple update/delete indexer cronjobs align at 5-minute intervals (`0 0/5 * ? * * *`)\n- 8+ indexer cronjobs fire simultaneously at 23:55 UTC\n\n### SAP Investigation (from ticket comments)\n- SAP confirmed: At Nov 28th 23:45 UTC, multiple TokoC360ReportJobPerformable jobs started concurrently\n- At Nov 28th 23:55:01 UTC, 8+ indexer cronjobs fired at the exact same time\n- SAP ticket created: 13999028/2026\n\n### Codebase\n- 18 C360 report job classes found in `custom/toko/tokocore/src/com/samsung/toko/core/jobs/`\n- Base class: `TokoC360ReportJobPerformable.java` (1110 lines)\n- Subclasses: TokoTradeInC360, TokoOfferC360, TokoRefundsC360, TokoReturnsC360, TokoCatalogC360, etc.\n- All extend AbstractJobPerformable<TokoC360ReportJobModel>\n- Each job queries orders for a specific store, generates CSV, compresses to ZIP, uploads via SFTP\n\n## Remediation\n\nStagger cronjob trigger times via ImpEx:\n1. Spread C360 report jobs across 30-minute window (23:45 to 00:15 UTC)\n2. Offset indexer cronjobs to avoid same-second alignment\n3. Deploy via PC ticket ImpEx update to Trigger cronExpression field\n\nNo code changes needed — only cronExpression schedule adjustments.\n\n## Data Sources\n- HAC FlexibleSearch (SMS PROD via hac-direct-sms.cjs): C360 cronjob triggers + indexer cronjob triggers\n- Jira ticket GMT-24331: description + 4 comments (SAP investigation findings)\n- Codebase: tokocore/src/com/samsung/toko/core/jobs/ — 18 C360 report job classes\n- Kibana SMS: No direct GC logs found in 24h window (GC events may not be logged at application level)",
+        "excerpt": "SMS | Long Garbage backgroundprocessing CPU Consumption- 99 %\r\nGenerated: 2026-11-29T10:50:00+05:30\r\n\r\n## Issue\r\n\r\nThe SMS (Singapore) production cluster experienced Long Garbage Collection pauses at 99% CPU consumption on the backgroundprocessing pod (backgroundprocessing-54c4677fdd-szkp6) for more than 7 minutes starting around 22:37 SGT on November 28, 2026. A second occurrence was reported on a different pod (backgroundprocessing-54c4677fdd-4d9sk) at approximately 09:05 KST on November 29, 2026. This occurred during the BFCM (Black Friday Cyber Monday) peak shopping period when order volumes are at their highest.\r\n\r\nAn SAP ticket (13999028/2026) has been raised by the SAP team after discussion in the BFCM bridge call.\r\n\r\n## RCA\r\n\r\nThe Long GC pauses on the SMS backgroundprocessing pod are caused by the convergence of three factors during the BFCM peak traffic period:\r\n\r\n1. Large entity cache floods from report-generation cronjobs running on the backgroundprocessing pod\r\n\r\nThe SMS backgroundprocessing pod runs 18 active report-generation cronjobs including toko-GPV2-SMS-ONE-TIME-sendSalesReportJob, SMS_SMC_OrderDetailsReportScriptingJob, SMS-AbandonedCartReportScriptCronJob, SMS-CESCPlusReportScriptCronJob, SMS-SCPlusEWReportScriptCronJob, SMS-RNPLSalesReportScriptCronJob, and others. These cronjobs use FlexibleSearch to load large result sets of order, consignment, and product data into the Hybris entity cache. During BFCM peak, the data volume these cronjobs process increases dramatically (more orders, more consignments, more abandoned carts), causing massive entity cache population. This was confirmed as the root cause pattern by SAP in the identical ticket GMT-23106 (SMS Backgroundprocessing pod long GC pauses), where SAP analysed the Dynatrace data and found that the TokoCdmSalesReportServiceImpl cronjob caused a FetchCount spike of +643K entities with cache size growing +130x, pushing Old Gen usage toward heap limits and triggering long G1 GC pauses.\r\n\r\n2. Massive business process accumulation with inactive task log cleanup\r\n\r\nThe SMS database currently holds an enormous number of business process instances: 665,468 tokoAbandonedCartEmailReminderProcess, 397,175 consignment-process-v11-36, 282,790 sendOTPEmailProcess, 264,782 order-process-v25-69, 243,034 sendSurveyEmailProcess, and hundreds of thousands more across other process definitions. Each business process in RUNNING state continuously generates ProcessTaskLog entries as the process engine evaluates tasks. During BFCM peak, the rate of new process creation and task log generation increases exponentially. Critically, the cleanupProcessTaskLog cronjob is INACTIVE (active=0) on SMS production, meaning old task logs are never cleaned up. The cleanupLogsJob is also inactive. This was the exact pattern identified and resolved in GMT-21532 (SMI Long GC backgroundprocessing), where the fix was to update old running business processes (orders prior to June 2026) to Error status to prevent further task log creation, which resolved the GC pressure.\r\n\r\n3. BFCM traffic amplification\r\n\r\nDuring BFCM peak, the backgroundprocessing pod handles elevated order processing, consignment updates, email notifications, and all background task engine work simultaneously with the report cronjobs. The combined memory pressure from (a) entity cache flooding by report cronjobs processing larger BFCM datasets and (b) task log accumulation from hundreds of thousands of business processes with no cleanup exceeds the G1 GC's ability to reclaim memory efficiently, resulting in long stop-the-world pauses.\r\n\r\nThe current state shows 0 business processes in RUNNING or ERROR state, confirming the GC spike was transient and correlated with peak traffic rather than a persistent stuck process.\r\n\r\n## Possible remediation\r\n\r\nShort-term (immediate):\r\n\r\n1. Activate the cleanupProcessTaskLog cronjob on SMS production. It is currently inactive (active=0). This will begin cleaning up accumulated ProcessTaskLog entries that contribute to memory pressure on the backgroundprocessing pod.\r\n\r\n2. Activate the cleanupLogsJob cronjob. It is also currently inactive.\r\n\r\n3. Identify and temporarily disable or reschedule non-critical report-generation cronjobs during BFCM peak hours. The 18 active SMS report cronjobs should be reviewed for necessity during peak traffic. Non-urgent reports (abandoned cart reports, historical reports, monitoring reports) can be paused during peak and run during off-peak hours.\r\n\r\n4. Review and apply the GMT-21532 remediation pattern: update old running business processes (for orders older than 3 months) to Error status to halt task log generation. This was the confirmed fix for the same pattern on SMI.\r\n\r\nMedium-term:\r\n\r\n5. Implement pagination/batching in the TokoCdmSalesReportServiceImpl and other report service implementations. SAP confirmed in GMT-23106 that the TokoCdmSalesReportServiceImpl cronjob loads entire result sets into the entity cache without pagination. Each report cronjob should use FlexibleSearch paging (start, count parameters) to process data in batches rather than loading everything at once.\r\n\r\n6. Increase the backgroundprocessing pod's JVM heap size (-Xmx) or add additional pod replicas during BFCM peak periods to distribute the memory load. The CCv2 manifest.json defines the backgroundProcessing webapp configuration and can be adjusted.\r\n\r\n7. Schedule report cronjobs to run in staggered off-peak windows rather than concurrently. Running 18 report cronjobs simultaneously during peak traffic compounds memory pressure.\r\n\r\nLong-term:\r\n\r\n8. Evaluate whether all 18 SMS report cronjobs need to run on the backgroundprocessing pod. Consider offloading heavy report generation to a dedicated pod or asynchronous batch processing system.\r\n\r\n9. Implement proactive monitoring alerts for entity cache FetchCount spikes (as detected by Dynatrace in GMT-23106) to catch GC pressure before it reaches 99%.\r\n\r\nNote: An SAP ticket (13999028/2026) has already been created by the SAP team. The SAP investigation for GMT-23106 identified TokoCdmSalesReportServiceImpl as the root cause, and the same custom cronjob (toko-GPV2-SMS-ONE-TIME-sendSalesReportJob) is active on SMS production. This should be the primary focus of investigation alongside the inactive task log cleanup.",
         "sections": {
-          "issue": "",
-          "rca": "# RCA: GMT-24331\n\n**Ticket**: GMT-24331 — SMS | Long Garbage backgroundprocessing CPU Consumption- 99 %\n**Summary**: Multiple C360 report and indexer cronjobs fire simultaneously at 23:45 UTC and 23:55 UTC, causing Long GC on backgroundprocessing pods\n**Generated**: 2026-11-29T19:50:00+05:30\n\n## Root Cause\n\nCronjob schedule collision. 13+ TokoC360ReportJobPerformable cronjobs across PH, ID, SG, MY, NZ, TH stores all share the same cron expression `0 45 23 1/1 * ? *`, firing at 23:45:00 UTC daily. These are memory-intensive jobs (order queries → CSV generation → ZIP compression → SFTP upload). Running 13+ simultaneously creates heap pressure that the JVM cannot GC fast enough.\n\n10 minutes later at 23:55 UTC, 8+ Solr indexer cronjobs (update/delete) also align, adding more memory pressure.\n\n## Verified Evidence\n\n### DB: C360 Cronjob Triggers (SMS PROD)\n- 13+ C360 report cronjobs with cronExpression `0 45 23 1/1 * ? *`:\n  - ph-tradein, ph-offer, ph-refunds, ph-catalog, ph-ecom-flat, ph-payment, ph-smb, ph-upgrade\n  - id-tradein, id-offer, id-refunds, id-catalog, id-ecom-flat, id-payment, id-smb, id-upgrade\n  - my-offer, nz-offer, sg-offer, th-offer\n- All active (active=1)\n\n### DB: Indexer Cronjob Triggers\n- Multiple update/delete indexer cronjobs align at 5-minute intervals (`0 0/5 * ? * * *`)\n- 8+ indexer cronjobs fire simultaneously at 23:55 UTC\n\n### SAP Investigation (from ticket comments)\n- SAP confirmed: At Nov 28th 23:45 UTC, multiple TokoC360ReportJobPerformable jobs started concurrently\n- At Nov 28th 23:55:01 UTC, 8+ indexer cronjobs fired at the exact same time\n- SAP ticket created: 13999028/2026\n\n### Codebase\n- 18 C360 report job classes found in `custom/toko/tokocore/src/com/samsung/toko/core/jobs/`\n- Base class: `TokoC360ReportJobPerformable.java` (1110 lines)\n- Subclasses: TokoTradeInC360, TokoOfferC360, TokoRefundsC360, TokoReturnsC360, TokoCatalogC360, etc.\n- All extend AbstractJobPerformable<TokoC360ReportJobModel>\n- Each job queries orders for a specific store, generates CSV, compresses to ZIP, uploads via SFTP\n\n## Remediation\n\nStagger cronjob trigger times via ImpEx:\n1. Spread C360 report jobs across 30-minute window (23:45 to 00:15 UTC)\n2. Offset indexer cronjobs to avoid same-second alignment\n3. Deploy via PC ticket ImpEx update to Trigger cronExpression field\n\nNo code changes needed — only cronExpression schedule adjustments.\n\n## Data Sources\n- HAC FlexibleSearch (SMS PROD via hac-direct-sms.cjs): C360 cronjob triggers + indexer cronjob triggers\n- Jira ticket GMT-24331: description + 4 comments (SAP investigation findings)\n- Codebase: tokocore/src/com/samsung/toko/core/jobs/ — 18 C360 report job classes\n- Kibana SMS: No direct GC logs found in 24h window (GC events may not be logged at application level)",
+          "issue": "The SMS (Singapore) production cluster experienced Long Garbage Collection pauses at 99% CPU consumption on the backgroundprocessing pod (backgroundprocessing-54c4677fdd-szkp6) for more than 7 minutes starting around 22:37 SGT on November 28, 2026. A second occurrence was reported on a different pod (backgroundprocessing-54c4677fdd-4d9sk) at approximately 09:05 KST on November 29, 2026. This occurred during the BFCM (Black Friday Cyber Monday) peak shopping period when order volumes are at their highest.\r\n\r\nAn SAP ticket (13999028/2026) has been raised by the SAP team after discussion in the BFCM bridge call.",
+          "rca": "The Long GC pauses on the SMS backgroundprocessing pod are caused by the convergence of three factors during the BFCM peak traffic period:\r\n\r\n1. Large entity cache floods from report-generation cronjobs running on the backgroundprocessing pod\r\n\r\nThe SMS backgroundprocessing pod runs 18 active report-generation cronjobs including toko-GPV2-SMS-ONE-TIME-sendSalesReportJob, SMS_SMC_OrderDetailsReportScriptingJob, SMS-AbandonedCartReportScriptCronJob, SMS-CESCPlusReportScriptCronJob, SMS-SCPlusEWReportScriptCronJob, SMS-RNPLSalesReportScriptCronJob, and others. These cronjobs use FlexibleSearch to load large result sets of order, consignment, and product data into the Hybris entity cache. During BFCM peak, the data volume these cronjobs process increases dramatically (more orders, more consignments, more abandoned carts), causing massive entity cache population. This was confirmed as the root cause pattern by SAP in the identical ticket GMT-23106 (SMS Backgroundprocessing pod long GC pauses), where SAP analysed the Dynatrace data and found that the TokoCdmSalesReportServiceImpl cronjob caused a FetchCount spike of +643K entities with cache size growing +130x, pushing Old Gen usage toward heap limits and triggering long G1 GC pauses.\r\n\r\n2. Massive business process accumulation with inactive task log cleanup\r\n\r\nThe SMS database currently holds an enormous number of business process instances: 665,468 tokoAbandonedCartEmailReminderProcess, 397,175 consignment-process-v11-36, 282,790 sendOTPEmailProcess, 264,782 order-process-v25-69, 243,034 sendSurveyEmailProcess, and hundreds of thousands more across other process definitions. Each business process in RUNNING state continuously generates ProcessTaskLog entries as the process engine evaluates tasks. During BFCM peak, the rate of new process creation and task log generation increases exponentially. Critically, the cleanupProcessTaskLog cronjob is INACTIVE (active=0) on SMS production, meaning old task logs are never cleaned up. The cleanupLogsJob is also inactive. This was the exact pattern identified and resolved in GMT-21532 (SMI Long GC backgroundprocessing), where the fix was to update old running business processes (orders prior to June 2026) to Error status to prevent further task log creation, which resolved the GC pressure.\r\n\r\n3. BFCM traffic amplification\r\n\r\nDuring BFCM peak, the backgroundprocessing pod handles elevated order processing, consignment updates, email notifications, and all background task engine work simultaneously with the report cronjobs. The combined memory pressure from (a) entity cache flooding by report cronjobs processing larger BFCM datasets and (b) task log accumulation from hundreds of thousands of business processes with no cleanup exceeds the G1 GC's ability to reclaim memory efficiently, resulting in long stop-the-world pauses.\r\n\r\nThe current state shows 0 business processes in RUNNING or ERROR state, confirming the GC spike was transient and correlated with peak traffic rather than a persistent stuck process.",
           "remediation": ""
         },
         "source": "RCA MD",
-        "foundAt": "2026-11-29T05:20:36.066Z"
+        "foundAt": "2026-11-29T05:48:06.381Z"
       }
     },
     {
@@ -458,7 +458,7 @@
       }
     ],
     "pid": 32088,
-    "uptime": 4457,
+    "uptime": 4506,
     "failures": 0,
     "activeJobCount": 4,
     "jobs": [
@@ -467,66 +467,35 @@
         "issueTitle": "Investigate ticket GMT-24331",
         "snippet": "Auto-triggered investigation for new ticket GMT-24331.\n\nTicket: GMT-24331\nSummary: SMS | Long Garbage backgroundprocessi",
         "pid": 35440,
-        "elapsed": 3959
+        "elapsed": 4009
       },
       {
         "issueNum": 1388,
         "issueTitle": "Investigate ticket NPSM-93734",
         "snippet": "Auto-triggered investigation for new ticket NPSM-93734.\n\nTicket: NPSM-93734\nSummary: [112269458][AU] [Online Purchasing]",
         "pid": 30008,
-        "elapsed": 2665
+        "elapsed": 2714
       },
       {
         "issueNum": 1389,
         "issueTitle": "Investigate ticket GMT-24292",
         "snippet": "Auto-triggered investigation for new ticket GMT-24292.\n\nTicket: GMT-24292\nSummary: SMS_AU2 | full-vnEaRetailIndex-cronJo",
         "pid": 22936,
-        "elapsed": 1695
+        "elapsed": 1745
       },
       {
         "issueNum": 1390,
         "issueTitle": "Investigate ticket GMT-24227",
         "snippet": "Auto-triggered investigation for new ticket GMT-24227.\n\nTicket: GMT-24227\nSummary: SMS | NERP SO CREATE ERRORS for Multi",
         "pid": 38064,
-        "elapsed": 1601
+        "elapsed": 1650
       }
     ],
     "startTime": "2026-11-29T04:33:07.158Z",
     "version": "v3",
     "lastResponseAt": "2026-11-27T05:57:37.412Z",
     "lastResponseIssue": 1346,
-    "ideSessions": [
-      {
-        "pid": 16608,
-        "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 9303,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
-        "lastExchange": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.sap/app/data-explorer/discover#?_a=h@5389b62&_g=h@c823129&_q=h@fd5d437 afterwards with the confluence links as 2sign ins together create issue",
-        "sessionId": "aryan-v1"
-      },
-      {
-        "pid": 4212,
-        "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 9234,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "draft a 2 line comment",
-        "lastExchange": "draft a 2 line comment",
-        "sessionId": "bin"
-      },
-      {
-        "pid": 16372,
-        "cwd": "c:\\windows",
-        "ageSeconds": 9228,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "windows",
-        "lastExchange": null,
-        "sessionId": "windows"
-      }
-    ],
+    "ideSessions": [],
     "activityLog": [
       {
         "id": "1795929642410-q0tx5j",
@@ -6272,11 +6241,11 @@
         ]
       }
     },
-    "bridgeLogTail": "[2026-11-29T05:47:15.059Z] STDOUT data for #1385: 108 bytes\n[2026-11-29T05:47:15.062Z] LIVE events write for #1385: 330 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1385.txt\n[2026-11-29T05:47:15.075Z] STDOUT data for #1385: 109 bytes\n[2026-11-29T05:47:15.077Z] LIVE events write for #1385: 331 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1385.txt\n[2026-11-29T05:47:15.090Z] STDOUT data for #1385: 105 bytes\n[2026-11-29T05:47:15.096Z] LIVE events write for #1385: 332 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1385.txt\n[2026-11-29T05:47:15.111Z] STDOUT data for #1385: 114 bytes\n[2026-11-29T05:47:15.117Z] LIVE events write for #1385: 333 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1385.txt\n[2026-11-29T05:47:15.128Z] STDOUT data for #1385: 117 bytes\n[2026-11-29T05:47:15.131Z] LIVE events write for #1385: 334 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1385.txt\n[2026-11-29T05:47:15.148Z] STDOUT data for #1385: 120 bytes\n[2026-11-29T05:47:15.151Z] LIVE events write for #1385: 335 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1385.txt\n[2026-11-29T05:47:15.189Z] STDOUT data for #1385: 107 bytes\n[2026-11-29T05:47:15.192Z] LIVE events write for #1385: 336 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1385.txt\n[2026-11-29T05:47:15.206Z] STDOUT data for #1385: 119 bytes\n[2026-11-29T05:47:15.213Z] LIVE events write for #1385: 337 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1385.txt\n[2026-11-29T05:47:15.222Z] STDOUT data for #1385: 112 bytes\n[2026-11-29T05:47:15.226Z] LIVE events write for #1385: 338 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1385.txt\n[2026-11-29T05:47:15.662Z] STDOUT data for #1385: 438 bytes\n[2026-11-29T05:47:15.665Z] LIVE events write for #1385: 339 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1385.txt",
+    "bridgeLogTail": "                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-11-29T05:47:48.260Z] STDOUT data for #1385: 6585 bytes\n[2026-11-29T05:48:05.955Z] LIVE events write for #1385: 341 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1385.txt\n[2026-11-29T05:48:07.531Z] STDOUT data for #1385: 124 bytes\n[2026-11-29T05:48:13.167Z] LIVE events write for #1385: 342 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1385.txt\n[2026-11-29T05:48:15.252Z] STDOUT data for #1385: 178 bytes\n[2026-11-29T05:48:15.255Z] LIVE events write for #1385: 343 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1385.txt\n[2026-11-29T05:48:23.046Z] STDOUT data for #1385: 5921 bytes\n[2026-11-29T05:48:27.984Z] LIVE events write for #1385: 344 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1385.txt",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-11-29T05:22:45.347Z",
-      "ageMs": 1484448
+      "ageMs": 1543158
     },
     "watchdogLogTail": "[2026-11-29T04:43:05.305Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-11-29T04:43:08.267Z] Killed dashboard PID 20448\n[2026-11-29T04:43:19.494Z] DASHBOARD RESTART NEEDED: Dashboard process (PID 20448) not found\n[2026-11-29T04:43:22.553Z] Could not kill dashboard PID 20448: Command failed: taskkill /PID 20448 /F /T\n[2026-11-29T04:43:22.555Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:22.729Z] Dashboard started with PID 19968 (restart #4, 1 in last hour)\n[2026-11-29T04:43:28.920Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:29.158Z] Dashboard started with PID 19120 (restart #5, 2 in last hour)\n[2026-11-29T04:43:40.909Z] DUPLICATE jira-dashboard-server detected: PID 19968 — killing\n[2026-11-29T05:22:45.343Z] DUPLICATE watchdog detected: PID 37556 — killing",
     "jobOutputs": {}
@@ -6286,7 +6255,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-11-29T05:46:33.430Z",
+      "lastCheck": "2026-11-29T05:47:33.839Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6295,18 +6264,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-29T05:46:33.430Z",
+      "lastCheck": "2026-11-29T05:47:33.839Z",
       "downSince": "2026-11-29T04:43:30.573Z",
-      "downDuration": 3782857,
+      "downDuration": 3843266,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-29T05:46:33.430Z",
+      "lastCheck": "2026-11-29T05:47:33.839Z",
       "downSince": "2026-11-29T05:39:32.589Z",
-      "downDuration": 420841,
+      "downDuration": 481250,
       "alert": true
     }
   ],
