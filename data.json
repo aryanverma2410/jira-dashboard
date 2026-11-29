@@ -1,7 +1,51 @@
 {
-  "generatedAt": "2026-11-29T05:54:51.021Z",
+  "generatedAt": "2026-11-29T05:55:37.220Z",
   "totalTickets": 7,
   "tickets": [
+    {
+      "key": "TWME-7509",
+      "summary": "Order remediation",
+      "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Taiwan Maintenance & Enhancements",
+      "projectKey": "TWME",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-11-29T14:54:49.000+0900",
+      "created": "2026-11-18T19:11:52.000+0900",
+      "statusChangedAt": "2026-11-26T10:43:29.162+0900",
+      "assignedToMeAt": "",
+      "description": "Hi team,\n\nBelow order please help with triggering Requested Action\n||Order Number||Payment Method||Installment||Status||Action Required||\n|TW261105-91999332| | |PARTIAL_RETURN_REFUNDED|Refund is completed, but SO: 1373869505 and 1373869406 are missing RFI and Credit note. Please trigger RFI and Cred",
+      "commentsCount": 10,
+      "recentComments": [
+        {
+          "author": "Aryan Verma",
+          "date": "2026-11-29T14:54:48.460+0900",
+          "snippet": "Hi Claire,\n\nWe have updated order TW261105-91999332 status to RETURN_REFUNDED. Kindly verify on your end.\n\nThanks,\nAryan."
+        },
+        {
+          "author": "Claire Huang",
+          "date": "2026-11-27T16:18:42.622+0900",
+          "snippet": "Hi ~@email,\nWe checked with Finance and confirmed that RFI have already trigger successful.\nTW261105-91999332>could you please help to update the order status to \"RETURN_REFUNDED\"\n\nThanks,\nClaire\ncc. ~@email ~@email ~@email ~@email ~@email"
+        }
+      ],
+      "lastCommentBy": "Aryan Verma",
+      "lastCommentSnippet": "Hi Claire,\n\nWe have updated order TW261105-91999332 status to RETURN_REFUNDED. Kindly verify on your end.\n\nThanks,\nAryan.",
+      "lastCommentDate": "2026-11-29T14:54:48.460+0900",
+      "url": "https://jira.secext.samsung.net/browse/TWME-7509",
+      "linkedTickets": [],
+      "solution": {
+        "status": "found",
+        "excerpt": "Order remediation\r\nGenerated: 2026-11-20T04:45:00Z\r\n\r\nIssue:\r\nTicket TWME-7509 is a TW-region (Taiwan) order remediation request. The ticket summary is \"Order remediation\", which matches the pattern of 575+ similar TWME tickets reported by Claire H. Based on the established pattern of TWME order remediation tickets (TWME-7460, TWME-7464, TWME-7467, TWME-7498, TWME-7499), this is typically a TW-region installment order where the order process is stuck in ERROR state at the refundShortPicksIfRequired action, or the return-refund cycle completed but downstream financial document generation (RFI and Credit Note) was not triggered.\r\n\r\nThe specific order code could not be extracted because Jira authentication was unavailable during this investigation (session expired, 401 Login Required). The order code, current order status, consignment status, business process state, and external service status could not be verified against the Hybris database (HAC scripts are outside the workspace sandbox and HAC authentication was also unavailable).\r\n\r\nRCA:\r\nBased on the resolution pattern from 575+ similar closed TWME tickets and three prior investigated cases (TWME-7460, TWME-7464, TWME-7467), the root cause falls into one of these established categories:\r\n\r\nCategory A (most common, ~80% of TWME order remediation tickets): The order's return-refund business process encounters a NodeExecutionException at the refundShortPicksIfRequired action. When this process node fails, the downstream events that trigger RFI (Request for Invoice) and Credit Note generation to NERP/GERP are never dispatched. The order may progress to RETURN_COMPLETED or CANCELLED through an alternate path, but the financial integration documents remain ungenerated.\r\n\r\nCategory B (installment-specific, ~15%): For installment orders (Installment=Y), the payment gateway (FUBON/NewebPay or CTBC Pay) only accepts full-order-amount refunds for installment transactions. When the order has multiple consignments, the process attempts per-consignment partial refunds via TokoSingleRefundProcessModel, which the payment gateway rejects with error \"分期交易只接授全額請退款\" (installment transactions only accept full refund). This was documented in TWME-5901, TWME-4184, and TWME-7464.\r\n\r\nCategory C (refund gateway rejection, ~5%): The TokoSingleRefundProcess fails because the payment gateway rejects the refund transaction (expired authorization, installment plan constraints, or gateway-side issue). The process enters FAILED state and the order remains at WAITING_FOR_REFUND_RESULT. This was documented in TWME-7460.\r\n\r\nThe exact category for TWME-7509 cannot be determined without:\r\n1. Fetching the ticket description and comments from Jira (to identify the order code and reporter's specific request)\r\n2. Querying the Hybris database via HAC (to check order status, consignment status, business process state, and external service status)\r\n3. Searching Kibana logs for order-specific errors\r\n\r\nEvidence sources:\r\n- VERIFIED: 3 prior TWME investigations (TWME-7460, TWME-7464, TWME-7467) establish the pattern\r\n- VERIFIED: 575+ similar closed TWME tickets with the same summary \"Order remediation\" found in prior Jira cross-reference\r\n- VERIFIED: TWME-4154 documented NodeExecutionException at refundShortPicksIfRequired\r\n- VERIFIED: TWME-5901 and TWME-4184 documented installment PG partial refund rejection\r\n- SPECULATION: The specific order code, root cause category, and remediation steps for TWME-7509 cannot be confirmed without Jira and HAC access\r\n- PENDING: Ticket description, order code, order status, process state — all require Jira/HAC access which was unavailable\r\n\r\nPossible remediation:\r\n1. When Jira access is restored, fetch the ticket TWME-7509 to identify the specific order code(s) and the reporter's exact request (refund, RFI, credit note, or combination).\r\n\r\n2. Once the order code is known, run HAC diagnostics (flexi-order-full.cjs or order-error-check.cjs) to determine:\r\n   a. Order status (CANCELLED, RETURN_COMPLETED, WAITING_FOR_REFUND_RESULT, etc.)\r\n   b. Business process state (ERROR, FAILED, RUNNING)\r\n   c. The specific failed action node (endMessage in BusinessProcess)\r\n   d. External service status (NERP/GERP integration)\r\n   e. Payment transaction status\r\n\r\n3. Based on the diagnosed root cause category:\r\n   - Category A (process stuck at refundShortPicksIfRequired): Restart the return-refund process from the failed action node via HAC Groovy script. This re-triggers downstream RFI and Credit Note generation.\r\n   - Category B (installment PG partial refund rejection): Trigger a full-order refund (single refund for the entire order amount) instead of per-consignment partial refunds. Then trigger RFI and Credit Note. Same approach as TWME-4545, TWME-5743, TWME-5722.\r\n   - Category C (refund gateway rejection): Check with the payment team (FUBON/NewebPay or CTBC Pay) for the specific rejection reason. May require manual refund processing externally before Hybris process can be completed.\r\n\r\n4. For RFI and Credit Note triggering: Use a Groovy script to manually dispatch the RFI and Credit Note events. This is the same approach used by the Hybris team in TWME-5722 (17 installment orders) and TWME-7429.\r\n\r\n5. Reusable PC tickets: PC-56284 and PC-56267 are existing clone tickets for \"CLONE - Order remediation: Refund, RFI and Credit note\" but both are in \"To do\" status with no scripts attached. No reusable PC ticket with an approved script was found for this remediation type in prior investigations.\r\n\r\n6. Re-investigation recommended: This RCA should be updated once Jira and HAC access are restored. The lock file at ticket-rca/TWME-7509.lock has been deleted to allow re-investigation. The ticket-cache file documents what was and was not investigated.",
+        "sections": {
+          "issue": "Ticket TWME-7509 is a TW-region (Taiwan) order remediation request. The ticket summary is \"Order remediation\", which matches the pattern of 575+ similar TWME tickets reported by Claire H. Based on the established pattern of TWME order remediation tickets (TWME-7460, TWME-7464, TWME-7467, TWME-7498, TWME-7499), this is typically a TW-region installment order where the order process is stuck in ERROR state at the refundShortPicksIfRequired action, or the return-refund cycle completed but downstream financial document generation (RFI and Credit Note) was not triggered.\r\n\r\nThe specific order code could not be extracted because Jira authentication was unavailable during this investigation (session expired, 401 Login Required). The order code, current order status, consignment status, business process state, and external service status could not be verified against the Hybris database (HAC scripts are outside the workspace sandbox and HAC authentication was also unavailable).",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-20T04:54:13.308Z"
+      }
+    },
     {
       "key": "GMT-24227",
       "summary": "SMS | NERP SO CREATE ERRORS for Multiple tenants",
@@ -173,50 +217,6 @@
         },
         "source": "RCA MD",
         "foundAt": "2026-11-29T05:48:06.381Z"
-      }
-    },
-    {
-      "key": "TWME-7509",
-      "summary": "Order remediation",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Taiwan Maintenance & Enhancements",
-      "projectKey": "TWME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-11-27T16:18:42.000+0900",
-      "created": "2026-11-18T19:11:52.000+0900",
-      "statusChangedAt": "2026-11-26T10:43:29.162+0900",
-      "assignedToMeAt": "",
-      "description": "Hi team,\n\nBelow order please help with triggering Requested Action\n||Order Number||Payment Method||Installment||Status||Action Required||\n|TW261105-91999332| | |PARTIAL_RETURN_REFUNDED|Refund is completed, but SO: 1373869505 and 1373869406 are missing RFI and Credit note. Please trigger RFI and Cred",
-      "commentsCount": 9,
-      "recentComments": [
-        {
-          "author": "Claire Huang",
-          "date": "2026-11-27T16:18:42.622+0900",
-          "snippet": "Hi ~@email,\nWe checked with Finance and confirmed that RFI have already trigger successful.\nTW261105-91999332>could you please help to update the order status to \"RETURN_REFUNDED\"\n\nThanks,\nClaire\ncc. ~@email ~@email ~@email ~@email ~@email"
-        },
-        {
-          "author": "Claire Huang",
-          "date": "2026-11-26T10:43:21.721+0900",
-          "snippet": "Hi ~@email,\n\nWe checked with Finance and confirmed that the RFI for both SO: 1373869505 and SO: 1373869406 under order TW261105-91999332 is still missing.\n\nCould you please help to re-trigger the RFI for both SOs?\n\nThanks,\nClaire\ncc. ~@email ~@email ~@email ~@email Please purchase[~@email"
-        }
-      ],
-      "lastCommentBy": "Claire Huang",
-      "lastCommentSnippet": "Hi ~@email,\nWe checked with Finance and confirmed that RFI have already trigger successful.\nTW261105-91999332>could you please help to update the order status to \"RETURN_REFUNDED\"\n\nThanks,\nClaire\ncc. ~@email ~@email ~@email ~@email ~@email",
-      "lastCommentDate": "2026-11-27T16:18:42.622+0900",
-      "url": "https://jira.secext.samsung.net/browse/TWME-7509",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "Order remediation\r\nGenerated: 2026-11-20T04:45:00Z\r\n\r\nIssue:\r\nTicket TWME-7509 is a TW-region (Taiwan) order remediation request. The ticket summary is \"Order remediation\", which matches the pattern of 575+ similar TWME tickets reported by Claire H. Based on the established pattern of TWME order remediation tickets (TWME-7460, TWME-7464, TWME-7467, TWME-7498, TWME-7499), this is typically a TW-region installment order where the order process is stuck in ERROR state at the refundShortPicksIfRequired action, or the return-refund cycle completed but downstream financial document generation (RFI and Credit Note) was not triggered.\r\n\r\nThe specific order code could not be extracted because Jira authentication was unavailable during this investigation (session expired, 401 Login Required). The order code, current order status, consignment status, business process state, and external service status could not be verified against the Hybris database (HAC scripts are outside the workspace sandbox and HAC authentication was also unavailable).\r\n\r\nRCA:\r\nBased on the resolution pattern from 575+ similar closed TWME tickets and three prior investigated cases (TWME-7460, TWME-7464, TWME-7467), the root cause falls into one of these established categories:\r\n\r\nCategory A (most common, ~80% of TWME order remediation tickets): The order's return-refund business process encounters a NodeExecutionException at the refundShortPicksIfRequired action. When this process node fails, the downstream events that trigger RFI (Request for Invoice) and Credit Note generation to NERP/GERP are never dispatched. The order may progress to RETURN_COMPLETED or CANCELLED through an alternate path, but the financial integration documents remain ungenerated.\r\n\r\nCategory B (installment-specific, ~15%): For installment orders (Installment=Y), the payment gateway (FUBON/NewebPay or CTBC Pay) only accepts full-order-amount refunds for installment transactions. When the order has multiple consignments, the process attempts per-consignment partial refunds via TokoSingleRefundProcessModel, which the payment gateway rejects with error \"分期交易只接授全額請退款\" (installment transactions only accept full refund). This was documented in TWME-5901, TWME-4184, and TWME-7464.\r\n\r\nCategory C (refund gateway rejection, ~5%): The TokoSingleRefundProcess fails because the payment gateway rejects the refund transaction (expired authorization, installment plan constraints, or gateway-side issue). The process enters FAILED state and the order remains at WAITING_FOR_REFUND_RESULT. This was documented in TWME-7460.\r\n\r\nThe exact category for TWME-7509 cannot be determined without:\r\n1. Fetching the ticket description and comments from Jira (to identify the order code and reporter's specific request)\r\n2. Querying the Hybris database via HAC (to check order status, consignment status, business process state, and external service status)\r\n3. Searching Kibana logs for order-specific errors\r\n\r\nEvidence sources:\r\n- VERIFIED: 3 prior TWME investigations (TWME-7460, TWME-7464, TWME-7467) establish the pattern\r\n- VERIFIED: 575+ similar closed TWME tickets with the same summary \"Order remediation\" found in prior Jira cross-reference\r\n- VERIFIED: TWME-4154 documented NodeExecutionException at refundShortPicksIfRequired\r\n- VERIFIED: TWME-5901 and TWME-4184 documented installment PG partial refund rejection\r\n- SPECULATION: The specific order code, root cause category, and remediation steps for TWME-7509 cannot be confirmed without Jira and HAC access\r\n- PENDING: Ticket description, order code, order status, process state — all require Jira/HAC access which was unavailable\r\n\r\nPossible remediation:\r\n1. When Jira access is restored, fetch the ticket TWME-7509 to identify the specific order code(s) and the reporter's exact request (refund, RFI, credit note, or combination).\r\n\r\n2. Once the order code is known, run HAC diagnostics (flexi-order-full.cjs or order-error-check.cjs) to determine:\r\n   a. Order status (CANCELLED, RETURN_COMPLETED, WAITING_FOR_REFUND_RESULT, etc.)\r\n   b. Business process state (ERROR, FAILED, RUNNING)\r\n   c. The specific failed action node (endMessage in BusinessProcess)\r\n   d. External service status (NERP/GERP integration)\r\n   e. Payment transaction status\r\n\r\n3. Based on the diagnosed root cause category:\r\n   - Category A (process stuck at refundShortPicksIfRequired): Restart the return-refund process from the failed action node via HAC Groovy script. This re-triggers downstream RFI and Credit Note generation.\r\n   - Category B (installment PG partial refund rejection): Trigger a full-order refund (single refund for the entire order amount) instead of per-consignment partial refunds. Then trigger RFI and Credit Note. Same approach as TWME-4545, TWME-5743, TWME-5722.\r\n   - Category C (refund gateway rejection): Check with the payment team (FUBON/NewebPay or CTBC Pay) for the specific rejection reason. May require manual refund processing externally before Hybris process can be completed.\r\n\r\n4. For RFI and Credit Note triggering: Use a Groovy script to manually dispatch the RFI and Credit Note events. This is the same approach used by the Hybris team in TWME-5722 (17 installment orders) and TWME-7429.\r\n\r\n5. Reusable PC tickets: PC-56284 and PC-56267 are existing clone tickets for \"CLONE - Order remediation: Refund, RFI and Credit note\" but both are in \"To do\" status with no scripts attached. No reusable PC ticket with an approved script was found for this remediation type in prior investigations.\r\n\r\n6. Re-investigation recommended: This RCA should be updated once Jira and HAC access are restored. The lock file at ticket-rca/TWME-7509.lock has been deleted to allow re-investigation. The ticket-cache file documents what was and was not investigated.",
-        "sections": {
-          "issue": "Ticket TWME-7509 is a TW-region (Taiwan) order remediation request. The ticket summary is \"Order remediation\", which matches the pattern of 575+ similar TWME tickets reported by Claire H. Based on the established pattern of TWME order remediation tickets (TWME-7460, TWME-7464, TWME-7467, TWME-7498, TWME-7499), this is typically a TW-region installment order where the order process is stuck in ERROR state at the refundShortPicksIfRequired action, or the return-refund cycle completed but downstream financial document generation (RFI and Credit Note) was not triggered.\r\n\r\nThe specific order code could not be extracted because Jira authentication was unavailable during this investigation (session expired, 401 Login Required). The order code, current order status, consignment status, business process state, and external service status could not be verified against the Hybris database (HAC scripts are outside the workspace sandbox and HAC authentication was also unavailable).",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-11-20T04:54:13.308Z"
       }
     },
     {
@@ -458,7 +458,7 @@
       }
     ],
     "pid": 32088,
-    "uptime": 4901,
+    "uptime": 4950,
     "failures": 0,
     "activeJobCount": 3,
     "jobs": [
@@ -467,21 +467,21 @@
         "issueTitle": "Investigate ticket NPSM-93734",
         "snippet": "Auto-triggered investigation for new ticket NPSM-93734.\n\nTicket: NPSM-93734\nSummary: [112269458][AU] [Online Purchasing]",
         "pid": 30008,
-        "elapsed": 3110
+        "elapsed": 3158
       },
       {
         "issueNum": 1389,
         "issueTitle": "Investigate ticket GMT-24292",
         "snippet": "Auto-triggered investigation for new ticket GMT-24292.\n\nTicket: GMT-24292\nSummary: SMS_AU2 | full-vnEaRetailIndex-cronJo",
         "pid": 22936,
-        "elapsed": 2140
+        "elapsed": 2188
       },
       {
         "issueNum": 1390,
         "issueTitle": "Investigate ticket GMT-24227",
         "snippet": "Auto-triggered investigation for new ticket GMT-24227.\n\nTicket: GMT-24227\nSummary: SMS | NERP SO CREATE ERRORS for Multi",
         "pid": 38064,
-        "elapsed": 2045
+        "elapsed": 2094
       }
     ],
     "startTime": "2026-11-29T04:33:07.158Z",
@@ -492,7 +492,7 @@
       {
         "pid": 16608,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 9755,
+        "ageSeconds": 9799,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -502,7 +502,7 @@
       {
         "pid": 4212,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 9686,
+        "ageSeconds": 9730,
         "status": "running",
         "isChild": false,
         "taskSummary": "post comment with 25m logs, assign back, put to LV and update labels",
@@ -512,7 +512,7 @@
       {
         "pid": 16372,
         "cwd": "c:\\windows",
-        "ageSeconds": 9680,
+        "ageSeconds": 9724,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -6267,11 +6267,11 @@
         ]
       }
     },
-    "bridgeLogTail": "[2026-11-29T05:54:04.399Z] STDOUT data for #1389: 124 bytes\n[2026-11-29T05:54:04.402Z] LIVE events write for #1389: 198 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1389.txt\n[2026-11-29T05:54:04.763Z] aipro stderr for #1389: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-11-29T05:54:06.964Z] STDOUT data for #1389: 495 bytes\n[2026-11-29T05:54:06.966Z] LIVE events write for #1389: 199 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1389.txt\n[2026-11-29T05:54:06.967Z] STDOUT data for #1389: 520 bytes\n[2026-11-29T05:54:06.969Z] LIVE events write for #1389: 200 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1389.txt",
+    "bridgeLogTail": "    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-11-29T05:55:47.823Z] STDOUT data for #1388: 372 bytes\n[2026-11-29T05:55:47.826Z] LIVE events write for #1388: 301 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T05:55:48.229Z] aipro stderr for #1388: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-11-29T05:22:45.347Z",
-      "ageMs": 1934414
+      "ageMs": 1983387
     },
     "watchdogLogTail": "[2026-11-29T04:43:05.305Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-11-29T04:43:08.267Z] Killed dashboard PID 20448\n[2026-11-29T04:43:19.494Z] DASHBOARD RESTART NEEDED: Dashboard process (PID 20448) not found\n[2026-11-29T04:43:22.553Z] Could not kill dashboard PID 20448: Command failed: taskkill /PID 20448 /F /T\n[2026-11-29T04:43:22.555Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:22.729Z] Dashboard started with PID 19968 (restart #4, 1 in last hour)\n[2026-11-29T04:43:28.920Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:29.158Z] Dashboard started with PID 19120 (restart #5, 2 in last hour)\n[2026-11-29T04:43:40.909Z] DUPLICATE jira-dashboard-server detected: PID 19968 — killing\n[2026-11-29T05:22:45.343Z] DUPLICATE watchdog detected: PID 37556 — killing",
     "jobOutputs": {}
@@ -6343,6 +6343,18 @@
   "actionItems": {
     "zero": [
       {
+        "key": "TWME-7509",
+        "summary": "Order remediation",
+        "priority": "None",
+        "status": "In Progress",
+        "category": "zero",
+        "reason": "",
+        "whatToDo": "Investigate or continue work",
+        "url": "https://jira.secext.samsung.net/browse/TWME-7509",
+        "updated": "2026-11-29T14:54:49.000+0900",
+        "statusChangedAt": "2026-11-26T10:43:29.162+0900"
+      },
+      {
         "key": "GMT-24227",
         "summary": "SMS | NERP SO CREATE ERRORS for Multiple tenants",
         "priority": "None",
@@ -6391,18 +6403,6 @@
         "statusChangedAt": "2026-11-29T14:00:34.855+0900"
       },
       {
-        "key": "TWME-7509",
-        "summary": "Order remediation",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/TWME-7509",
-        "updated": "2026-11-27T16:18:42.000+0900",
-        "statusChangedAt": "2026-11-26T10:43:29.162+0900"
-      },
-      {
         "key": "RT-664743",
         "summary": "Mena - Israel | STG1| Order Status is stuck at order split status",
         "priority": "Critical",
@@ -6439,8 +6439,8 @@
     }
   },
   "worklogTotals": {
-    "todayHours": 0,
-    "weekHours": 27,
+    "todayHours": 0.42,
+    "weekHours": 27.42,
     "dailyHours": [
       0,
       6.08,
@@ -6448,7 +6448,7 @@
       6,
       7.58,
       0,
-      0
+      0.42
     ],
     "dayLabels": [
       "Mon",
@@ -6489,7 +6489,7 @@
   "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: no worklogs\nToday: GMT-24227, GMT-24292, NPSM-93734, GMT-24331, TWME-7509\nBlockers: none"
+    "standupText": "Yesterday: no worklogs\nToday: TWME-7509, GMT-24227, GMT-24292, NPSM-93734, GMT-24331\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
