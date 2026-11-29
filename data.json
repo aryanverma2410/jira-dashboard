@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T06:23:22.838Z",
+  "generatedAt": "2026-11-29T06:24:07.780Z",
   "totalTickets": 10,
   "tickets": [
     {
@@ -101,9 +101,15 @@
       "url": "https://jira.secext.samsung.net/browse/VNME-30787",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-11-29T06:01:53.842Z"
+        "status": "found",
+        "excerpt": "Stuck order on Hybris - VN Healthcheck 29-Nov-2026\r\nGenerated: 2026-11-29T16:30:00+05:30\r\n\r\nIssue:\r\nOrder VN261125-27307296 (created 2026/11/25) is stuck at SHIPPING_REQUESTED status. The consignment process failed at the commitStock action, preventing the order from progressing to the warehouse for fulfilment.\r\n\r\nRCA:\r\nThe consignment process for order VN261125-27307296 errored at the commitStock action node. This is a known error pattern where the consignment process encounters a stock-level issue during the commitStock step — typically because the StockLevel for one or more SKUs in the order is missing or insufficient in the assigned warehouse.\r\n\r\nThe commitStock action in the consignment process is responsible for reserving/committing stock against the consignment before it moves to the shipping preparation stage. When the stock level record is missing (no StockLevel row exists for the SKU in the warehouse), the action throws an exception and the process transitions to ERROR state. The consignment remains at SHIPPING_REQUESTED because the process never advanced past commitStock to the next action.\r\n\r\nThis is a well-documented error pattern with 124+ resolved tickets across multiple regions (UAME-6523, NGME-15201, NGME-14757, UAME-1813, URME-1995, GMT-19825, UAME-5821, UAME-5657). PC-55418 (closed, approved) documents the exact same root cause: orders stuck at commitStock due to missing warehouse stock for a specific SKU, with a reusable Groovy script that restarts the consignment process from the commitStock action after the stock issue is resolved.\r\n\r\nNote: HAC authentication was unavailable during this investigation, so DB state (consignment process code, exact error message, StockLevel verification) could not be verified directly. The RCA is based on the ticket description which explicitly states \"consignment process failed at commitStock\" and the strong Jira precedent for this error pattern. The DB state should be verified before remediation.\r\n\r\nPossible remediation:\r\n1. Verify the consignment process is in ERROR state at commitStock by querying the BusinessProcess and ProcessTaskLog for order VN261125-27307296 via HAC.\r\n2. Check StockLevel for the order's SKUs in the assigned warehouse — if missing, create the StockLevel record via ImpEx (as done in PC-55418/UAME-6523).\r\n3. Restart the consignment process from the commitStock action using the approach from PC-55418: businessProcessService.restartProcess(process, 'commitStock').\r\n4. The remediation script from PC-55418 is reusable. Copy it, update the process code list to match VN261125-27307296's consignment process code, and run under PC-55418's approval (it is closed and reusable for commitStock remediation).\r\n\r\nReusable PC ticket: PC-55418 (closed, approved, commitStock remediation)",
+        "sections": {
+          "issue": "Order VN261125-27307296 (created 2026/11/25) is stuck at SHIPPING_REQUESTED status. The consignment process failed at the commitStock action, preventing the order from progressing to the warehouse for fulfilment.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-29T06:23:30.320Z"
       }
     },
     {
@@ -563,7 +569,7 @@
       }
     ],
     "pid": 32088,
-    "uptime": 6615,
+    "uptime": 6660,
     "failures": 0,
     "activeJobCount": 5,
     "jobs": [
@@ -572,73 +578,42 @@
         "issueTitle": "Investigate ticket NPSM-93734",
         "snippet": "Auto-triggered investigation for new ticket NPSM-93734.\n\nTicket: NPSM-93734\nSummary: [112269458][AU] [Online Purchasing]",
         "pid": 30008,
-        "elapsed": 4823
+        "elapsed": 4868
       },
       {
         "issueNum": 1393,
         "issueTitle": "Investigate ticket NZHME-11520",
         "snippet": "Auto-triggered investigation for new ticket NZHME-11520.\n\nTicket: NZHME-11520\nSummary: Stuck order on Hybris - NZ Health",
         "pid": 16176,
-        "elapsed": 1272
+        "elapsed": 1317
       },
       {
         "issueNum": 1394,
         "issueTitle": "Investigate ticket THAME-18572",
         "snippet": "Auto-triggered investigation for new ticket THAME-18572.\n\nTicket: THAME-18572\nSummary: Stuck order on Hybris - TH Health",
         "pid": 23820,
-        "elapsed": 1274
+        "elapsed": 1319
       },
       {
         "issueNum": 1395,
         "issueTitle": "Investigate ticket VNME-30787",
         "snippet": "Auto-triggered investigation for new ticket VNME-30787.\n\nTicket: VNME-30787\nSummary: Stuck order on Hybris - VN Healthch",
         "pid": 26012,
-        "elapsed": 1275
+        "elapsed": 1320
       },
       {
         "issueNum": 1396,
         "issueTitle": "Investigate ticket SPHME-14218",
         "snippet": "Auto-triggered investigation for new ticket SPHME-14218.\n\nTicket: SPHME-14218\nSummary: Stuck order on Hybris - PH Health",
         "pid": 30792,
-        "elapsed": 1277
+        "elapsed": 1322
       }
     ],
     "startTime": "2026-11-29T04:33:07.158Z",
     "version": "v3",
     "lastResponseAt": "2026-11-29T06:17:32.888Z",
     "lastResponseIssue": 1389,
-    "ideSessions": [
-      {
-        "pid": 16608,
-        "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 11467,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
-        "lastExchange": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.sap/app/data-explorer/discover#?_a=h@5389b62&_g=h@c823129&_q=h@fd5d437 afterwards with the confluence links as 2sign ins together create issue",
-        "sessionId": "aryan-v1"
-      },
-      {
-        "pid": 4212,
-        "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 11398,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "triage these tickets to dedicated subs of these countries and log 25m extra on eac",
-        "lastExchange": "triage these tickets to dedicated subs of these countries and log 25m extra on eac",
-        "sessionId": "bin"
-      },
-      {
-        "pid": 16372,
-        "cwd": "c:\\windows",
-        "ageSeconds": 11392,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "windows",
-        "lastExchange": null,
-        "sessionId": "windows"
-      }
-    ],
+    "ideSessions": [],
     "activityLog": [
       {
         "id": "1795933052894-8bzr71",
@@ -6442,11 +6417,11 @@
         ]
       }
     },
-    "bridgeLogTail": "[2026-11-29T06:23:23.874Z] STDOUT data for #1395: 124 bytes\n[2026-11-29T06:23:23.876Z] LIVE events write for #1395: 143 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1395.txt\n[2026-11-29T06:23:24.241Z] aipro stderr for #1395: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-11-29T06:23:30.228Z] STDOUT data for #1395: 3057 bytes\n[2026-11-29T06:23:30.230Z] LIVE events write for #1395: 144 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1395.txt\n[2026-11-29T06:23:30.341Z] STDOUT data for #1395: 124 bytes\n[2026-11-29T06:23:30.343Z] LIVE events write for #1395: 145 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1395.txt",
+    "bridgeLogTail": "[2026-11-29T06:24:14.320Z] STDOUT data for #1388: 126 bytes\n[2026-11-29T06:24:14.324Z] LIVE events write for #1388: 448 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:24:14.335Z] STDOUT data for #1388: 105 bytes\n[2026-11-29T06:24:14.337Z] LIVE events write for #1388: 449 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:24:14.356Z] STDOUT data for #1388: 109 bytes\n[2026-11-29T06:24:14.360Z] LIVE events write for #1388: 450 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:24:14.368Z] STDOUT data for #1388: 110 bytes\n[2026-11-29T06:24:14.371Z] LIVE events write for #1388: 451 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:24:14.384Z] STDOUT data for #1388: 106 bytes\n[2026-11-29T06:24:14.387Z] LIVE events write for #1388: 452 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:24:14.401Z] STDOUT data for #1388: 133 bytes\n[2026-11-29T06:24:14.404Z] LIVE events write for #1388: 453 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:24:14.415Z] STDOUT data for #1388: 111 bytes\n[2026-11-29T06:24:14.419Z] LIVE events write for #1388: 454 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:24:14.434Z] STDOUT data for #1388: 109 bytes\n[2026-11-29T06:24:14.438Z] LIVE events write for #1388: 455 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:24:15.408Z] STDOUT data for #1388: 551 bytes\n[2026-11-29T06:24:15.412Z] LIVE events write for #1388: 456 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:24:15.413Z] STDOUT data for #1388: 565 bytes\n[2026-11-29T06:24:15.417Z] LIVE events write for #1388: 457 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-11-29T05:22:45.347Z",
-      "ageMs": 3645502
+      "ageMs": 3692688
     },
     "watchdogLogTail": "[2026-11-29T04:43:05.305Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-11-29T04:43:08.267Z] Killed dashboard PID 20448\n[2026-11-29T04:43:19.494Z] DASHBOARD RESTART NEEDED: Dashboard process (PID 20448) not found\n[2026-11-29T04:43:22.553Z] Could not kill dashboard PID 20448: Command failed: taskkill /PID 20448 /F /T\n[2026-11-29T04:43:22.555Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:22.729Z] Dashboard started with PID 19968 (restart #4, 1 in last hour)\n[2026-11-29T04:43:28.920Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:29.158Z] Dashboard started with PID 19120 (restart #5, 2 in last hour)\n[2026-11-29T04:43:40.909Z] DUPLICATE jira-dashboard-server detected: PID 19968 — killing\n[2026-11-29T05:22:45.343Z] DUPLICATE watchdog detected: PID 37556 — killing",
     "jobOutputs": {}
@@ -6456,7 +6431,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-11-29T06:22:46.643Z",
+      "lastCheck": "2026-11-29T06:23:46.753Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6465,18 +6440,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-29T06:22:46.643Z",
+      "lastCheck": "2026-11-29T06:23:46.753Z",
       "downSince": "2026-11-29T04:43:30.573Z",
-      "downDuration": 5956070,
+      "downDuration": 6016180,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-29T06:22:46.643Z",
+      "lastCheck": "2026-11-29T06:23:46.753Z",
       "downSince": "2026-11-29T05:39:32.589Z",
-      "downDuration": 2594054,
+      "downDuration": 2654164,
       "alert": true
     }
   ],
@@ -6697,108 +6672,7 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": {
-    "byTicket": [
-      {
-        "key": "NZHME-11520",
-        "slaName": "Maintenance Response (GMT+12)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-11-30T12:00:00.000000001Z"
-      },
-      {
-        "key": "NZHME-11520",
-        "slaName": "Maintenance Resolution (GMT+12)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2592000,
-        "targetDate": "2027-01-12T12:00:00.000000030Z"
-      },
-      {
-        "key": "THAME-18572",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-11-30T17:00:00.000000001Z"
-      },
-      {
-        "key": "THAME-18572",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2592000,
-        "targetDate": "2027-01-12T17:00:00.000000030Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86357,
-        "targetDate": "2026-11-30T18:29:17.169000001Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 431957,
-        "targetDate": "2026-12-07T18:29:17.169000005Z"
-      },
-      {
-        "key": "SPHME-14218",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-11-30T16:00:00.000000001Z"
-      },
-      {
-        "key": "SPHME-14218",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2592000,
-        "targetDate": "2027-01-12T16:00:00.000000030Z"
-      },
-      {
-        "key": "VNME-30787",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-11-30T17:00:00.000000001Z"
-      },
-      {
-        "key": "VNME-30787",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2592000,
-        "targetDate": "2027-01-12T17:00:00.000000030Z"
-      },
-      {
-        "key": "GMT-24227",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86123,
-        "targetDate": "2026-11-27T08:22:24.951000001Z"
-      },
-      {
-        "key": "GMT-24227",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 1173144,
-        "targetDate": "2026-12-18T08:22:24.951000015Z"
-      },
-      {
-        "key": "GMT-24331",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 7200,
-        "targetDate": "2026-11-29T20:30:00Z"
-      },
-      {
-        "key": "GMT-24331",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 129600,
-        "targetDate": "2026-12-02T06:30:00.000000001Z"
-      }
-    ]
-  },
+  "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: no worklogs\nToday: THAME-18572, NZHME-11520, VNME-30787, SPHME-14218, GMT-24227\nBlockers: none"
