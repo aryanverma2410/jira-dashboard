@@ -1,117 +1,7 @@
 {
-  "generatedAt": "2026-11-29T06:29:01.149Z",
-  "totalTickets": 9,
+  "generatedAt": "2026-11-29T06:29:55.086Z",
+  "totalTickets": 6,
   "tickets": [
-    {
-      "key": "THAME-18572",
-      "summary": "Stuck order on Hybris - TH Healthcheck 29-Nov-2026",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Thailand Maintenance & Enhancements",
-      "projectKey": "THAME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-11-29T15:21:53.000+0900",
-      "created": "2026-11-29T15:01:45.000+0900",
-      "statusChangedAt": "2026-11-29T15:01:47.465+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\n\nFollowing orders were found to be stuck.\nKindly check remediation is required for these.\n\n|Order|Creation_Date|Status|\n|TH261127-27344091|2026/11/27|PAYMENT_CAPTURED|\n|TH261126-27329077|2026/11/26|PAYMENT_CAPTURED|\n|TH261126-27324716|2026/11/26|PAYMENT_CAPTURED|\n|TH261120-27277917|2026/11/",
-      "commentsCount": 2,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-29T15:21:53.302+0900",
-          "snippet": "--list"
-        },
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-29T15:01:46.469+0900",
-          "snippet": "Hi Team,\n\nFollowing orders were found to be stuck on the SMS cluster during the automated healthcheck.\n\nisInitialFISuccess ERROR (4 orders):\nThese orders are stuck at PAYMENT_CAPTURED because the initial Financial Interface (FI) posting failed. The order process is in ERROR state.\n• TH261127-2734409"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "--list",
-      "lastCommentDate": "2026-11-29T15:21:53.302+0900",
-      "url": "https://jira.secext.samsung.net/browse/THAME-18572",
-      "linkedTickets": [],
-      "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-11-29T06:08:32.744Z"
-      }
-    },
-    {
-      "key": "VNME-30787",
-      "summary": "Stuck order on Hybris - VN Healthcheck 29-Nov-2026",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Vietnam Maintenance & Enhancements",
-      "projectKey": "VNME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-11-29T15:01:47.000+0900",
-      "created": "2026-11-29T15:01:45.000+0900",
-      "statusChangedAt": "2026-11-29T15:01:47.301+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\n\nFollowing order was found to be stuck.\nKindly check remediation is required for these.\n\n|Order|Creation_Date|Status|\n|VN261125-27307296|2026/11/25|SHIPPING_REQUESTED|\n\n\nThanks",
-      "commentsCount": 1,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-29T15:01:46.323+0900",
-          "snippet": "Hi Team,\n\nFollowing order was found to be stuck on the SMS cluster during the automated healthcheck.\n\nThis order is stuck at SHIPPING_REQUESTED because the consignment process failed at commitStock. No stock level found for product P-GT-AKXCS0MF in warehouse MX_South (WV10-S520).\n\nError: commitStock"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi Team,\n\nFollowing order was found to be stuck on the SMS cluster during the automated healthcheck.\n\nThis order is stuck at SHIPPING_REQUESTED because the consignment process failed at commitStock. No stock level found for product P-GT-AKXCS0MF in warehouse MX_South (WV10-S520).\n\nError: commitStock",
-      "lastCommentDate": "2026-11-29T15:01:46.323+0900",
-      "url": "https://jira.secext.samsung.net/browse/VNME-30787",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "Stuck order on Hybris - VN Healthcheck 29-Nov-2026\r\nGenerated: 2026-11-29T16:30:00+05:30\r\n\r\nIssue:\r\nOrder VN261125-27307296 (created 2026/11/25) is stuck at SHIPPING_REQUESTED status. The consignment process failed at the commitStock action, preventing the order from progressing to the warehouse for fulfilment.\r\n\r\nRCA:\r\nThe consignment process for order VN261125-27307296 errored at the commitStock action node. This is a known error pattern where the consignment process encounters a stock-level issue during the commitStock step — typically because the StockLevel for one or more SKUs in the order is missing or insufficient in the assigned warehouse.\r\n\r\nThe commitStock action in the consignment process is responsible for reserving/committing stock against the consignment before it moves to the shipping preparation stage. When the stock level record is missing (no StockLevel row exists for the SKU in the warehouse), the action throws an exception and the process transitions to ERROR state. The consignment remains at SHIPPING_REQUESTED because the process never advanced past commitStock to the next action.\r\n\r\nThis is a well-documented error pattern with 124+ resolved tickets across multiple regions (UAME-6523, NGME-15201, NGME-14757, UAME-1813, URME-1995, GMT-19825, UAME-5821, UAME-5657). PC-55418 (closed, approved) documents the exact same root cause: orders stuck at commitStock due to missing warehouse stock for a specific SKU, with a reusable Groovy script that restarts the consignment process from the commitStock action after the stock issue is resolved.\r\n\r\nNote: HAC authentication was unavailable during this investigation, so DB state (consignment process code, exact error message, StockLevel verification) could not be verified directly. The RCA is based on the ticket description which explicitly states \"consignment process failed at commitStock\" and the strong Jira precedent for this error pattern. The DB state should be verified before remediation.\r\n\r\nPossible remediation:\r\n1. Verify the consignment process is in ERROR state at commitStock by querying the BusinessProcess and ProcessTaskLog for order VN261125-27307296 via HAC.\r\n2. Check StockLevel for the order's SKUs in the assigned warehouse — if missing, create the StockLevel record via ImpEx (as done in PC-55418/UAME-6523).\r\n3. Restart the consignment process from the commitStock action using the approach from PC-55418: businessProcessService.restartProcess(process, 'commitStock').\r\n4. The remediation script from PC-55418 is reusable. Copy it, update the process code list to match VN261125-27307296's consignment process code, and run under PC-55418's approval (it is closed and reusable for commitStock remediation).\r\n\r\nReusable PC ticket: PC-55418 (closed, approved, commitStock remediation)",
-        "sections": {
-          "issue": "Order VN261125-27307296 (created 2026/11/25) is stuck at SHIPPING_REQUESTED status. The consignment process failed at the commitStock action, preventing the order from progressing to the warehouse for fulfilment.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-11-29T06:23:30.320Z"
-      }
-    },
-    {
-      "key": "SPHME-14218",
-      "summary": "Stuck order on Hybris - PH Healthcheck 29-Nov-2026",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Singapore Maintenance & Enhancements",
-      "projectKey": "SPHME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-11-29T15:01:47.000+0900",
-      "created": "2026-11-29T15:01:45.000+0900",
-      "statusChangedAt": "2026-11-29T15:01:47.055+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\n\nFollowing orders were found to be stuck.\nKindly check remediation is required for these.\n\n|Order|Creation_Date|Status|\n|PH261127-27341341|2026/11/27|WAITING_FOR_SEND_FINANCIAL|\n|PH261123-27293966|2026/11/26|WAITING_FOR_SEND_FINANCIAL|\n|PH261125-27304990|2026/11/25|WAITING_FOR_SEND_FINANCIA",
-      "commentsCount": 1,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-29T15:01:46.163+0900",
-          "snippet": "Hi Team,\n\nFollowing orders were found to be stuck on the SMS cluster during the automated healthcheck.\n\nThese 4 orders are stuck at WAITING_FOR_SEND_FINANCIAL because the splitOrder action failed with a missing warehouse error on ConsignmentModel. The order process is in ERROR state.\n\nError: splitOr"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi Team,\n\nFollowing orders were found to be stuck on the SMS cluster during the automated healthcheck.\n\nThese 4 orders are stuck at WAITING_FOR_SEND_FINANCIAL because the splitOrder action failed with a missing warehouse error on ConsignmentModel. The order process is in ERROR state.\n\nError: splitOr",
-      "lastCommentDate": "2026-11-29T15:01:46.163+0900",
-      "url": "https://jira.secext.samsung.net/browse/SPHME-14218",
-      "linkedTickets": [],
-      "solution": {
-        "status": "investigating",
-        "issueNumber": "auto-trigger",
-        "lockedAt": "2026-11-29T00:00:00Z"
-      }
-    },
     {
       "key": "GMT-24227",
       "summary": "SMS | NERP SO CREATE ERRORS for Multiple tenants",
@@ -536,7 +426,7 @@
       }
     ],
     "pid": 32088,
-    "uptime": 6952,
+    "uptime": 7007,
     "failures": 0,
     "activeJobCount": 4,
     "jobs": [
@@ -545,28 +435,28 @@
         "issueTitle": "Investigate ticket NPSM-93734",
         "snippet": "Auto-triggered investigation for new ticket NPSM-93734.\n\nTicket: NPSM-93734\nSummary: [112269458][AU] [Online Purchasing]",
         "pid": 30008,
-        "elapsed": 5160
+        "elapsed": 5215
       },
       {
         "issueNum": 1393,
         "issueTitle": "Investigate ticket NZHME-11520",
         "snippet": "Auto-triggered investigation for new ticket NZHME-11520.\n\nTicket: NZHME-11520\nSummary: Stuck order on Hybris - NZ Health",
         "pid": 16176,
-        "elapsed": 1609
+        "elapsed": 1664
       },
       {
         "issueNum": 1394,
         "issueTitle": "Investigate ticket THAME-18572",
         "snippet": "Auto-triggered investigation for new ticket THAME-18572.\n\nTicket: THAME-18572\nSummary: Stuck order on Hybris - TH Health",
         "pid": 23820,
-        "elapsed": 1611
+        "elapsed": 1666
       },
       {
         "issueNum": 1396,
         "issueTitle": "Investigate ticket SPHME-14218",
         "snippet": "Auto-triggered investigation for new ticket SPHME-14218.\n\nTicket: SPHME-14218\nSummary: Stuck order on Hybris - PH Health",
         "pid": 30792,
-        "elapsed": 1614
+        "elapsed": 1669
       }
     ],
     "startTime": "2026-11-29T04:33:07.158Z",
@@ -577,7 +467,7 @@
       {
         "pid": 16608,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 11804,
+        "ageSeconds": 11857,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -587,7 +477,7 @@
       {
         "pid": 4212,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 11735,
+        "ageSeconds": 11788,
         "status": "running",
         "isChild": false,
         "taskSummary": "triage these tickets to dedicated subs of these countries and log 25m extra on eac",
@@ -597,7 +487,7 @@
       {
         "pid": 16372,
         "cwd": "c:\\windows",
-        "ageSeconds": 11729,
+        "ageSeconds": 11782,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -6410,11 +6300,11 @@
         ]
       }
     },
-    "bridgeLogTail": "[2026-11-29T06:28:38.912Z] STDOUT data for #1394: 105 bytes\n[2026-11-29T06:28:38.923Z] LIVE events write for #1394: 269 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:28:38.931Z] STDOUT data for #1394: 113 bytes\n[2026-11-29T06:28:38.940Z] LIVE events write for #1394: 270 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:28:38.977Z] STDOUT data for #1394: 337 bytes\n[2026-11-29T06:28:38.989Z] LIVE events write for #1394: 273 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:28:38.998Z] STDOUT data for #1394: 106 bytes\n[2026-11-29T06:28:39.007Z] LIVE events write for #1394: 274 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:28:39.014Z] STDOUT data for #1394: 112 bytes\n[2026-11-29T06:28:39.022Z] LIVE events write for #1394: 275 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:28:39.029Z] STDOUT data for #1394: 112 bytes\n[2026-11-29T06:28:39.037Z] LIVE events write for #1394: 276 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:28:41.848Z] STDOUT data for #1394: 777 bytes\n[2026-11-29T06:28:41.860Z] LIVE events write for #1394: 277 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:28:41.874Z] STDOUT data for #1394: 791 bytes\n[2026-11-29T06:28:41.884Z] LIVE events write for #1394: 278 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:28:46.297Z] STDOUT data for #1394: 382 bytes\n[2026-11-29T06:28:46.306Z] LIVE events write for #1394: 279 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:28:46.313Z] STDOUT data for #1394: 768 bytes\n[2026-11-29T06:28:46.322Z] LIVE events write for #1394: 281 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt",
+    "bridgeLogTail": "[2026-11-29T06:29:28.459Z] STDOUT data for #1394: 112 bytes\n[2026-11-29T06:29:28.469Z] LIVE events write for #1394: 289 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:29:28.474Z] STDOUT data for #1394: 107 bytes\n[2026-11-29T06:29:28.483Z] LIVE events write for #1394: 290 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:29:28.489Z] STDOUT data for #1394: 108 bytes\n[2026-11-29T06:29:28.498Z] LIVE events write for #1394: 291 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:29:28.539Z] STDOUT data for #1394: 228 bytes\n[2026-11-29T06:29:28.556Z] LIVE events write for #1394: 293 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:29:28.563Z] STDOUT data for #1394: 218 bytes\n[2026-11-29T06:29:28.574Z] LIVE events write for #1394: 295 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:29:28.580Z] STDOUT data for #1394: 114 bytes\n[2026-11-29T06:29:28.590Z] LIVE events write for #1394: 296 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:29:28.595Z] STDOUT data for #1394: 114 bytes\n[2026-11-29T06:29:28.604Z] LIVE events write for #1394: 297 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:29:29.110Z] STDOUT data for #1393: 1787 bytes\n[2026-11-29T06:29:29.120Z] LIVE events write for #1393: 216 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1393.txt\n[2026-11-29T06:29:29.913Z] STDOUT data for #1394: 425 bytes\n[2026-11-29T06:29:29.923Z] LIVE events write for #1394: 298 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:29:29.929Z] STDOUT data for #1394: 409 bytes\n[2026-11-29T06:29:29.940Z] LIVE events write for #1394: 299 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-11-29T05:22:45.347Z",
-      "ageMs": 3986375
+      "ageMs": 4038469
     },
     "watchdogLogTail": "[2026-11-29T04:43:05.305Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-11-29T04:43:08.267Z] Killed dashboard PID 20448\n[2026-11-29T04:43:19.494Z] DASHBOARD RESTART NEEDED: Dashboard process (PID 20448) not found\n[2026-11-29T04:43:22.553Z] Could not kill dashboard PID 20448: Command failed: taskkill /PID 20448 /F /T\n[2026-11-29T04:43:22.555Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:22.729Z] Dashboard started with PID 19968 (restart #4, 1 in last hour)\n[2026-11-29T04:43:28.920Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:29.158Z] Dashboard started with PID 19120 (restart #5, 2 in last hour)\n[2026-11-29T04:43:40.909Z] DUPLICATE jira-dashboard-server detected: PID 19968 — killing\n[2026-11-29T05:22:45.343Z] DUPLICATE watchdog detected: PID 37556 — killing",
     "jobOutputs": {}
@@ -6485,42 +6375,6 @@
   "actionQueue": [],
   "actionItems": {
     "zero": [
-      {
-        "key": "THAME-18572",
-        "summary": "Stuck order on Hybris - TH Healthcheck 29-Nov-2026",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/THAME-18572",
-        "updated": "2026-11-29T15:21:53.000+0900",
-        "statusChangedAt": "2026-11-29T15:01:47.465+0900"
-      },
-      {
-        "key": "VNME-30787",
-        "summary": "Stuck order on Hybris - VN Healthcheck 29-Nov-2026",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/VNME-30787",
-        "updated": "2026-11-29T15:01:47.000+0900",
-        "statusChangedAt": "2026-11-29T15:01:47.301+0900"
-      },
-      {
-        "key": "SPHME-14218",
-        "summary": "Stuck order on Hybris - PH Healthcheck 29-Nov-2026",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/SPHME-14218",
-        "updated": "2026-11-29T15:01:47.000+0900",
-        "statusChangedAt": "2026-11-29T15:01:47.055+0900"
-      },
       {
         "key": "GMT-24227",
         "summary": "SMS | NERP SO CREATE ERRORS for Multiple tenants",
@@ -6599,7 +6453,7 @@
     "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 8,
+      "zero": 5,
       "actionable": 1,
       "blocked": 0,
       "queued": 0
@@ -6656,7 +6510,7 @@
   "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: no worklogs\nToday: THAME-18572, VNME-30787, SPHME-14218, GMT-24227, GMT-24292\nBlockers: none"
+    "standupText": "Yesterday: no worklogs\nToday: GMT-24227, GMT-24292, NPSM-93734, GMT-24331, RT-722599\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
