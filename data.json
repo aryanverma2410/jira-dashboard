@@ -1,7 +1,51 @@
 {
-  "generatedAt": "2026-11-29T07:48:03.912Z",
+  "generatedAt": "2026-11-29T07:48:43.777Z",
   "totalTickets": 6,
   "tickets": [
+    {
+      "key": "NPSM-93734",
+      "summary": "[112269458][AU] [Online Purchasing]Medallia Alert ",
+      "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "NPS",
+      "projectKey": "NPSM",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-11-29T16:48:24.000+0900",
+      "created": "2026-11-27T19:20:12.000+0900",
+      "statusChangedAt": "2026-11-27T23:40:03.255+0900",
+      "assignedToMeAt": "",
+      "description": "Please check Reason for Score field for detail. Note The initial response time is tracked, so once you receive a ticket, please move it to “In Progress” or “Closed” within 48 hours. Issue URL: [Internal Link]",
+      "commentsCount": 2,
+      "recentComments": [
+        {
+          "author": "Aryan Verma",
+          "date": "2026-11-29T16:48:24.933+0900",
+          "snippet": "Hi ~@email ,\n\nWe checked the backend logs on the SMA cluster for the SIM plan checkout flow around Nov 27. No errors or warnings were found for any simplan-related requests across the last 7 days. All SIM plan API endpoints, including the registration form and terms and conditions endpoints, returne"
+        },
+        {
+          "author": "Yomara Oktafamero",
+          "date": "2026-11-27T23:39:07.715+0900",
+          "snippet": "Hi team,\n\nCustomer reported that they were unable to apply the SIM plan to receive the AUD 800 discount for the S26 FE 512GB and eventually had to purchase the device without the SIM plan. However, after checking the Back Office, we found that the order was only created under the Cart ID, with no SI"
+        }
+      ],
+      "lastCommentBy": "Aryan Verma",
+      "lastCommentSnippet": "Hi ~@email ,\n\nWe checked the backend logs on the SMA cluster for the SIM plan checkout flow around Nov 27. No errors or warnings were found for any simplan-related requests across the last 7 days. All SIM plan API endpoints, including the registration form and terms and conditions endpoints, returne",
+      "lastCommentDate": "2026-11-29T16:48:24.933+0900",
+      "url": "https://jira.secext.samsung.net/browse/NPSM-93734",
+      "linkedTickets": [],
+      "solution": {
+        "status": "found",
+        "excerpt": "[112269458][AU] [Online Purchasing] Medallia Alert\r\nGenerated: 2026-11-29T18:30:00+05:30\r\n\r\n## Issue\r\n\r\nCustomer reported inability to apply a SIM plan to receive the AUD 800 discount for the S26 FE 512GB on the Samsung Australia storefront (shop.samsung.com/au). After filling out the SIM plan form, the customer was redirected to the S26 FE product detail page instead of proceeding to the SIM plan checkout step. The customer ultimately purchased the device without the SIM plan. No order was created with the SIM plan attached — only a cart with Cart ID existed in the Back Office with no SIM plan added.\r\n\r\n## RCA\r\n\r\nThe customer attempted to add a SIM plan (Vodafone carrier) during checkout for the S26 FE 512GB on the AU storefront. The checkout step flow for carts with SIM plans is managed by 'SimPlanServiceCheckoutStepController' and 'CartsController' in the tokocommercewebservices extension.\r\n\r\nWhen a customer selects a SIM plan, the frontend calls the '/simplan/add' endpoint (CartsController.addSimPlan()). This method validates the submitted SIM plan form data via 'tokoGlobalSimTypeFormStrategy.validateForm()', which delegates to the AU-specific 'VodaAUSimTypeDataHandlingStrategyImpl' for Vodafone AU SIM plans. If the form validation passes, the external service data is populated and added to the cart via 'tokoAcceleratorCheckoutFacade.updateExternalServiceForType()'. If validation fails, error messages are returned to the frontend, and the SIM plan external service entry is NOT created on the cart.\r\n\r\nThe checkout steps are determined dynamically by 'CartsController.getCheckoutSteps()'. The CHECKOUT_STEP_SIM_CONTRACT step is only added to the checkout flow when the cart has an existing SIM_PLAN external service entry, checked via 'tokoExternalServiceFacade.hasExternalServiceForExternalType(ExternalServiceType.SIM_PLAN)'. Without this entry, the SIM contract step is skipped entirely, and the checkout flow proceeds without the SIM plan step.\r\n\r\nBased on the reporter's findings, the Back Office confirmed that no SIM plan was added to the cart. This means the 'addSimPlan()' call either failed form validation or the customer abandoned the SIM plan form before submitting it. The DXA session review by the reporter confirmed that the customer did not complete the payment after filling out the SIM plan form, and the session showed a redirect to the S26 FE product page (the \"BC\" or Buy Click page).\r\n\r\nWhen the SIM plan form is not successfully submitted or validation fails, the frontend redirects the customer back to the product detail page. This is the standard frontend behaviour when the SIM plan addition flow is interrupted or incomplete. The customer's cart remains without a SIM_PLAN external service entry, so the checkout steps do not include the SIM contract step.\r\n\r\nNo backend errors are required for this scenario. The SIM plan form submission was not completed by the customer, which means the external service was never created on the cart. The redirect to the product page is the expected frontend behaviour when the SIM plan flow is not completed.\r\n\r\nThis is expected behaviour. No platform bug or code defect was involved.\r\n\r\n## Possible remediation\r\n\r\nNo Hybris-side remediation is required. The customer did not complete the SIM plan form submission, which resulted in no SIM plan being added to the cart. The redirect to the product page is standard frontend behaviour for incomplete SIM plan flows.\r\n\r\nIf the customer wishes to purchase with the SIM plan, they should retry the SIM plan application from the product page. The reporter confirmed they could reproduce the flow up to the CHECKOUT_STEP_SIM_CONTRACT step, confirming the SIM plan checkout flow is functional.",
+        "sections": {
+          "issue": "Customer reported inability to apply a SIM plan to receive the AUD 800 discount for the S26 FE 512GB on the Samsung Australia storefront (shop.samsung.com/au). After filling out the SIM plan form, the customer was redirected to the S26 FE product detail page instead of proceeding to the SIM plan checkout step. The customer ultimately purchased the device without the SIM plan. No order was created with the SIM plan attached — only a cart with Cart ID existed in the Back Office with no SIM plan added.",
+          "rca": "The customer attempted to add a SIM plan (Vodafone carrier) during checkout for the S26 FE 512GB on the AU storefront. The checkout step flow for carts with SIM plans is managed by 'SimPlanServiceCheckoutStepController' and 'CartsController' in the tokocommercewebservices extension.\r\n\r\nWhen a customer selects a SIM plan, the frontend calls the '/simplan/add' endpoint (CartsController.addSimPlan()). This method validates the submitted SIM plan form data via 'tokoGlobalSimTypeFormStrategy.validateForm()', which delegates to the AU-specific 'VodaAUSimTypeDataHandlingStrategyImpl' for Vodafone AU SIM plans. If the form validation passes, the external service data is populated and added to the cart via 'tokoAcceleratorCheckoutFacade.updateExternalServiceForType()'. If validation fails, error messages are returned to the frontend, and the SIM plan external service entry is NOT created on the cart.\r\n\r\nThe checkout steps are determined dynamically by 'CartsController.getCheckoutSteps()'. The CHECKOUT_STEP_SIM_CONTRACT step is only added to the checkout flow when the cart has an existing SIM_PLAN external service entry, checked via 'tokoExternalServiceFacade.hasExternalServiceForExternalType(ExternalServiceType.SIM_PLAN)'. Without this entry, the SIM contract step is skipped entirely, and the checkout flow proceeds without the SIM plan step.\r\n\r\nBased on the reporter's findings, the Back Office confirmed that no SIM plan was added to the cart. This means the 'addSimPlan()' call either failed form validation or the customer abandoned the SIM plan form before submitting it. The DXA session review by the reporter confirmed that the customer did not complete the payment after filling out the SIM plan form, and the session showed a redirect to the S26 FE product page (the \"BC\" or Buy Click page).\r\n\r\nWhen the SIM plan form is not successfully submitted or validation fails, the frontend redirects the customer back to the product detail page. This is the standard frontend behaviour when the SIM plan addition flow is interrupted or incomplete. The customer's cart remains without a SIM_PLAN external service entry, so the checkout steps do not include the SIM contract step.\r\n\r\nNo backend errors are required for this scenario. The SIM plan form submission was not completed by the customer, which means the external service was never created on the cart. The redirect to the product page is the expected frontend behaviour when the SIM plan flow is not completed.\r\n\r\nThis is expected behaviour. No platform bug or code defect was involved.",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-29T06:34:02.663Z"
+      }
+    },
     {
       "key": "GMT-24331",
       "summary": "SMS | Long Garbage backgroundprocessing CPU Consumption- 99 %",
@@ -44,45 +88,6 @@
         },
         "source": "RCA MD",
         "foundAt": "2026-11-29T05:48:06.381Z"
-      }
-    },
-    {
-      "key": "NPSM-93734",
-      "summary": "[112269458][AU] [Online Purchasing]Medallia Alert ",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "NPS",
-      "projectKey": "NPSM",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-11-29T16:40:32.000+0900",
-      "created": "2026-11-27T19:20:12.000+0900",
-      "statusChangedAt": "2026-11-27T23:40:03.255+0900",
-      "assignedToMeAt": "",
-      "description": "Please check Reason for Score field for detail. Note The initial response time is tracked, so once you receive a ticket, please move it to “In Progress” or “Closed” within 48 hours. Issue URL: [Internal Link]",
-      "commentsCount": 1,
-      "recentComments": [
-        {
-          "author": "Yomara Oktafamero",
-          "date": "2026-11-27T23:39:07.715+0900",
-          "snippet": "Hi team,\n\nCustomer reported that they were unable to apply the SIM plan to receive the AUD 800 discount for the S26 FE 512GB and eventually had to purchase the device without the SIM plan. However, after checking the Back Office, we found that the order was only created under the Cart ID, with no SI"
-        }
-      ],
-      "lastCommentBy": "Yomara Oktafamero",
-      "lastCommentSnippet": "Hi team,\n\nCustomer reported that they were unable to apply the SIM plan to receive the AUD 800 discount for the S26 FE 512GB and eventually had to purchase the device without the SIM plan. However, after checking the Back Office, we found that the order was only created under the Cart ID, with no SI",
-      "lastCommentDate": "2026-11-27T23:39:07.715+0900",
-      "url": "https://jira.secext.samsung.net/browse/NPSM-93734",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "[112269458][AU] [Online Purchasing] Medallia Alert\r\nGenerated: 2026-11-29T18:30:00+05:30\r\n\r\n## Issue\r\n\r\nCustomer reported inability to apply a SIM plan to receive the AUD 800 discount for the S26 FE 512GB on the Samsung Australia storefront (shop.samsung.com/au). After filling out the SIM plan form, the customer was redirected to the S26 FE product detail page instead of proceeding to the SIM plan checkout step. The customer ultimately purchased the device without the SIM plan. No order was created with the SIM plan attached — only a cart with Cart ID existed in the Back Office with no SIM plan added.\r\n\r\n## RCA\r\n\r\nThe customer attempted to add a SIM plan (Vodafone carrier) during checkout for the S26 FE 512GB on the AU storefront. The checkout step flow for carts with SIM plans is managed by 'SimPlanServiceCheckoutStepController' and 'CartsController' in the tokocommercewebservices extension.\r\n\r\nWhen a customer selects a SIM plan, the frontend calls the '/simplan/add' endpoint (CartsController.addSimPlan()). This method validates the submitted SIM plan form data via 'tokoGlobalSimTypeFormStrategy.validateForm()', which delegates to the AU-specific 'VodaAUSimTypeDataHandlingStrategyImpl' for Vodafone AU SIM plans. If the form validation passes, the external service data is populated and added to the cart via 'tokoAcceleratorCheckoutFacade.updateExternalServiceForType()'. If validation fails, error messages are returned to the frontend, and the SIM plan external service entry is NOT created on the cart.\r\n\r\nThe checkout steps are determined dynamically by 'CartsController.getCheckoutSteps()'. The CHECKOUT_STEP_SIM_CONTRACT step is only added to the checkout flow when the cart has an existing SIM_PLAN external service entry, checked via 'tokoExternalServiceFacade.hasExternalServiceForExternalType(ExternalServiceType.SIM_PLAN)'. Without this entry, the SIM contract step is skipped entirely, and the checkout flow proceeds without the SIM plan step.\r\n\r\nBased on the reporter's findings, the Back Office confirmed that no SIM plan was added to the cart. This means the 'addSimPlan()' call either failed form validation or the customer abandoned the SIM plan form before submitting it. The DXA session review by the reporter confirmed that the customer did not complete the payment after filling out the SIM plan form, and the session showed a redirect to the S26 FE product page (the \"BC\" or Buy Click page).\r\n\r\nWhen the SIM plan form is not successfully submitted or validation fails, the frontend redirects the customer back to the product detail page. This is the standard frontend behaviour when the SIM plan addition flow is interrupted or incomplete. The customer's cart remains without a SIM_PLAN external service entry, so the checkout steps do not include the SIM contract step.\r\n\r\nNo backend errors are required for this scenario. The SIM plan form submission was not completed by the customer, which means the external service was never created on the cart. The redirect to the product page is the expected frontend behaviour when the SIM plan flow is not completed.\r\n\r\nThis is expected behaviour. No platform bug or code defect was involved.\r\n\r\n## Possible remediation\r\n\r\nNo Hybris-side remediation is required. The customer did not complete the SIM plan form submission, which resulted in no SIM plan being added to the cart. The redirect to the product page is standard frontend behaviour for incomplete SIM plan flows.\r\n\r\nIf the customer wishes to purchase with the SIM plan, they should retry the SIM plan application from the product page. The reporter confirmed they could reproduce the flow up to the CHECKOUT_STEP_SIM_CONTRACT step, confirming the SIM plan checkout flow is functional.",
-        "sections": {
-          "issue": "Customer reported inability to apply a SIM plan to receive the AUD 800 discount for the S26 FE 512GB on the Samsung Australia storefront (shop.samsung.com/au). After filling out the SIM plan form, the customer was redirected to the S26 FE product detail page instead of proceeding to the SIM plan checkout step. The customer ultimately purchased the device without the SIM plan. No order was created with the SIM plan attached — only a cart with Cart ID existed in the Back Office with no SIM plan added.",
-          "rca": "The customer attempted to add a SIM plan (Vodafone carrier) during checkout for the S26 FE 512GB on the AU storefront. The checkout step flow for carts with SIM plans is managed by 'SimPlanServiceCheckoutStepController' and 'CartsController' in the tokocommercewebservices extension.\r\n\r\nWhen a customer selects a SIM plan, the frontend calls the '/simplan/add' endpoint (CartsController.addSimPlan()). This method validates the submitted SIM plan form data via 'tokoGlobalSimTypeFormStrategy.validateForm()', which delegates to the AU-specific 'VodaAUSimTypeDataHandlingStrategyImpl' for Vodafone AU SIM plans. If the form validation passes, the external service data is populated and added to the cart via 'tokoAcceleratorCheckoutFacade.updateExternalServiceForType()'. If validation fails, error messages are returned to the frontend, and the SIM plan external service entry is NOT created on the cart.\r\n\r\nThe checkout steps are determined dynamically by 'CartsController.getCheckoutSteps()'. The CHECKOUT_STEP_SIM_CONTRACT step is only added to the checkout flow when the cart has an existing SIM_PLAN external service entry, checked via 'tokoExternalServiceFacade.hasExternalServiceForExternalType(ExternalServiceType.SIM_PLAN)'. Without this entry, the SIM contract step is skipped entirely, and the checkout flow proceeds without the SIM plan step.\r\n\r\nBased on the reporter's findings, the Back Office confirmed that no SIM plan was added to the cart. This means the 'addSimPlan()' call either failed form validation or the customer abandoned the SIM plan form before submitting it. The DXA session review by the reporter confirmed that the customer did not complete the payment after filling out the SIM plan form, and the session showed a redirect to the S26 FE product page (the \"BC\" or Buy Click page).\r\n\r\nWhen the SIM plan form is not successfully submitted or validation fails, the frontend redirects the customer back to the product detail page. This is the standard frontend behaviour when the SIM plan addition flow is interrupted or incomplete. The customer's cart remains without a SIM_PLAN external service entry, so the checkout steps do not include the SIM contract step.\r\n\r\nNo backend errors are required for this scenario. The SIM plan form submission was not completed by the customer, which means the external service was never created on the cart. The redirect to the product page is the expected frontend behaviour when the SIM plan flow is not completed.\r\n\r\nThis is expected behaviour. No platform bug or code defect was involved.",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-11-29T06:34:02.663Z"
       }
     },
     {
@@ -432,7 +437,7 @@
       }
     ],
     "pid": 17848,
-    "uptime": 2435,
+    "uptime": 2473,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
@@ -440,38 +445,7 @@
     "version": "v3",
     "lastResponseAt": "2026-11-29T07:00:07.079Z",
     "lastResponseIssue": 1394,
-    "ideSessions": [
-      {
-        "pid": 16608,
-        "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 16542,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
-        "lastExchange": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.sap/app/data-explorer/discover#?_a=h@5389b62&_g=h@c823129&_q=h@fd5d437 afterwards with the confluence links as 2sign ins together create issue",
-        "sessionId": "aryan-v1"
-      },
-      {
-        "pid": 4212,
-        "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 16474,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "post the comment with 45m logs, assign back, put to LV and update labels",
-        "lastExchange": "post the comment with 45m logs, assign back, put to LV and update labels",
-        "sessionId": "bin"
-      },
-      {
-        "pid": 16372,
-        "cwd": "c:\\windows",
-        "ageSeconds": 16468,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "windows",
-        "lastExchange": null,
-        "sessionId": "windows"
-      }
-    ],
+    "ideSessions": [],
     "activityLog": [
       {
         "id": "1795935607082-09v336",
@@ -6287,17 +6261,17 @@
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-11-29T07:07:41.440Z",
-      "ageMs": 2425090
+      "ageMs": 2473246
     },
     "watchdogLogTail": "[2026-11-29T04:43:22.729Z] Dashboard started with PID 19968 (restart #4, 1 in last hour)\n[2026-11-29T04:43:28.920Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:29.158Z] Dashboard started with PID 19120 (restart #5, 2 in last hour)\n[2026-11-29T04:43:40.909Z] DUPLICATE jira-dashboard-server detected: PID 19968 — killing\n[2026-11-29T05:22:45.343Z] DUPLICATE watchdog detected: PID 37556 — killing\n[2026-11-29T07:07:18.458Z] RESTART NEEDED: No heartbeat file found\n[2026-11-29T07:07:21.060Z] Killed bridge PID 32088\n[2026-11-29T07:07:27.033Z] Starting bridge.js...\n[2026-11-29T07:07:27.191Z] Bridge started with PID 17848 (restart #10, 1 in last hour)\n[2026-11-29T07:07:41.438Z] DUPLICATE watchdog detected: PID 26220 — killing"
   },
   "mcps": [
     {
       "name": "Jira",
-      "status": "up",
-      "httpStatus": 200,
-      "lastCheck": "2026-11-29T07:46:59.170Z",
-      "downSince": null,
+      "status": "down",
+      "httpStatus": 401,
+      "lastCheck": "2026-11-29T07:48:03.447Z",
+      "downSince": "2026-11-29T07:48:03.447Z",
       "downDuration": 0,
       "alert": false
     },
@@ -6305,18 +6279,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-29T07:46:59.170Z",
+      "lastCheck": "2026-11-29T07:48:03.447Z",
       "downSince": "2026-11-29T04:43:30.573Z",
-      "downDuration": 11008597,
+      "downDuration": 11072874,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-29T07:46:59.170Z",
+      "lastCheck": "2026-11-29T07:48:03.447Z",
       "downSince": "2026-11-29T07:25:42.952Z",
-      "downDuration": 1276218,
+      "downDuration": 1340495,
       "alert": true
     }
   ],
@@ -6358,6 +6332,18 @@
   "actionItems": {
     "zero": [
       {
+        "key": "NPSM-93734",
+        "summary": "[112269458][AU] [Online Purchasing]Medallia Alert ",
+        "priority": "None",
+        "status": "In Progress",
+        "category": "zero",
+        "reason": "",
+        "whatToDo": "Investigate or continue work",
+        "url": "https://jira.secext.samsung.net/browse/NPSM-93734",
+        "updated": "2026-11-29T16:48:24.000+0900",
+        "statusChangedAt": "2026-11-27T23:40:03.255+0900"
+      },
+      {
         "key": "GMT-24331",
         "summary": "SMS | Long Garbage backgroundprocessing CPU Consumption- 99 %",
         "priority": "None",
@@ -6368,18 +6354,6 @@
         "url": "https://jira.secext.samsung.net/browse/GMT-24331",
         "updated": "2026-11-29T16:43:05.000+0900",
         "statusChangedAt": "2026-11-29T14:00:34.855+0900"
-      },
-      {
-        "key": "NPSM-93734",
-        "summary": "[112269458][AU] [Online Purchasing]Medallia Alert ",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/NPSM-93734",
-        "updated": "2026-11-29T16:40:32.000+0900",
-        "statusChangedAt": "2026-11-27T23:40:03.255+0900"
       },
       {
         "key": "GMT-24227",
@@ -6489,55 +6463,10 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": {
-    "byTicket": [
-      {
-        "key": "GMT-24331",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 7200,
-        "targetDate": "2026-11-29T20:30:00Z"
-      },
-      {
-        "key": "GMT-24331",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 129600,
-        "targetDate": "2026-12-02T06:30:00.000000001Z"
-      },
-      {
-        "key": "GMT-24227",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86123,
-        "targetDate": "2026-11-27T08:22:24.951000001Z"
-      },
-      {
-        "key": "GMT-24227",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 1173144,
-        "targetDate": "2026-12-18T08:22:24.951000015Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86357,
-        "targetDate": "2026-11-30T18:29:17.169000001Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 431957,
-        "targetDate": "2026-12-07T18:29:17.169000005Z"
-      }
-    ]
-  },
+  "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: no worklogs\nToday: GMT-24331, NPSM-93734, GMT-24227, GMT-24292, RT-722599\nBlockers: none"
+    "standupText": "Yesterday: no worklogs\nToday: NPSM-93734, GMT-24331, GMT-24227, GMT-24292, RT-722599\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
