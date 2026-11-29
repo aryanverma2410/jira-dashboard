@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-29T05:20:35.591Z",
-  "totalTickets": 8,
+  "generatedAt": "2026-11-29T05:21:22.901Z",
+  "totalTickets": 7,
   "tickets": [
     {
       "key": "GMT-24227",
@@ -63,50 +63,6 @@
         "status": "investigating",
         "issueNumber": null,
         "lockedAt": "2026-11-29T05:20:32.560Z"
-      }
-    },
-    {
-      "key": "NPSM-93537",
-      "summary": "[112130205][AU] [Online Purchasing]Medallia Alert ",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "NPS",
-      "projectKey": "NPSM",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-11-29T14:19:03.000+0900",
-      "created": "2026-11-26T10:00:11.000+0900",
-      "statusChangedAt": "2026-11-27T15:59:39.147+0900",
-      "assignedToMeAt": "",
-      "description": "Please check Reason for Score field for detail. Note The initial response time is tracked, so once you receive a ticket, please move it to “In Progress” or “Closed” within 48 hours. Issue URL: [Internal Link]",
-      "commentsCount": 4,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-29T14:19:03.842+0900",
-          "snippet": "Hi ~@email ,\n\nThanks for the follow-up. Please see the answers below:\n\n1. Authorization vs Capture: No authorization was created on the Hybris side. The customer remained on CHECKOUT_STEP_PAYMENT and the session expired during the PayPal redirect. The Kibana logs on the SMA cluster for the last 45 m"
-        },
-        {
-          "author": "Erika Yussi",
-          "date": "2026-11-27T15:59:32.714+0900",
-          "snippet": "Hi team , \n\nthanks for the investigation and clarification. We understand that the order was not placed because the Hybris session expired during the PayPal redirect.\n\nHowever, the customer reported that the payment was already deducted from their PayPal account. Could you please confirm:\n * Whether"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi ~@email ,\n\nThanks for the follow-up. Please see the answers below:\n\n1. Authorization vs Capture: No authorization was created on the Hybris side. The customer remained on CHECKOUT_STEP_PAYMENT and the session expired during the PayPal redirect. The Kibana logs on the SMA cluster for the last 45 m",
-      "lastCommentDate": "2026-11-29T14:19:03.842+0900",
-      "url": "https://jira.secext.samsung.net/browse/NPSM-93537",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 42",
-        "sections": {
-          "issue": "",
-          "rca": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 42",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-11-26T22:51:26.326Z"
       }
     },
     {
@@ -208,9 +164,15 @@
       "url": "https://jira.secext.samsung.net/browse/GMT-24331",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-11-29T19:41:00+05:30"
+        "status": "found",
+        "excerpt": "# RCA: GMT-24331\n\n**Ticket**: GMT-24331 — SMS | Long Garbage backgroundprocessing CPU Consumption- 99 %\n**Summary**: Multiple C360 report and indexer cronjobs fire simultaneously at 23:45 UTC and 23:55 UTC, causing Long GC on backgroundprocessing pods\n**Generated**: 2026-11-29T19:50:00+05:30\n\n## Root Cause\n\nCronjob schedule collision. 13+ TokoC360ReportJobPerformable cronjobs across PH, ID, SG, MY, NZ, TH stores all share the same cron expression `0 45 23 1/1 * ? *`, firing at 23:45:00 UTC daily. These are memory-intensive jobs (order queries → CSV generation → ZIP compression → SFTP upload). Running 13+ simultaneously creates heap pressure that the JVM cannot GC fast enough.\n\n10 minutes later at 23:55 UTC, 8+ Solr indexer cronjobs (update/delete) also align, adding more memory pressure.\n\n## Verified Evidence\n\n### DB: C360 Cronjob Triggers (SMS PROD)\n- 13+ C360 report cronjobs with cronExpression `0 45 23 1/1 * ? *`:\n  - ph-tradein, ph-offer, ph-refunds, ph-catalog, ph-ecom-flat, ph-payment, ph-smb, ph-upgrade\n  - id-tradein, id-offer, id-refunds, id-catalog, id-ecom-flat, id-payment, id-smb, id-upgrade\n  - my-offer, nz-offer, sg-offer, th-offer\n- All active (active=1)\n\n### DB: Indexer Cronjob Triggers\n- Multiple update/delete indexer cronjobs align at 5-minute intervals (`0 0/5 * ? * * *`)\n- 8+ indexer cronjobs fire simultaneously at 23:55 UTC\n\n### SAP Investigation (from ticket comments)\n- SAP confirmed: At Nov 28th 23:45 UTC, multiple TokoC360ReportJobPerformable jobs started concurrently\n- At Nov 28th 23:55:01 UTC, 8+ indexer cronjobs fired at the exact same time\n- SAP ticket created: 13999028/2026\n\n### Codebase\n- 18 C360 report job classes found in `custom/toko/tokocore/src/com/samsung/toko/core/jobs/`\n- Base class: `TokoC360ReportJobPerformable.java` (1110 lines)\n- Subclasses: TokoTradeInC360, TokoOfferC360, TokoRefundsC360, TokoReturnsC360, TokoCatalogC360, etc.\n- All extend AbstractJobPerformable<TokoC360ReportJobModel>\n- Each job queries orders for a specific store, generates CSV, compresses to ZIP, uploads via SFTP\n\n## Remediation\n\nStagger cronjob trigger times via ImpEx:\n1. Spread C360 report jobs across 30-minute window (23:45 to 00:15 UTC)\n2. Offset indexer cronjobs to avoid same-second alignment\n3. Deploy via PC ticket ImpEx update to Trigger cronExpression field\n\nNo code changes needed — only cronExpression schedule adjustments.\n\n## Data Sources\n- HAC FlexibleSearch (SMS PROD via hac-direct-sms.cjs): C360 cronjob triggers + indexer cronjob triggers\n- Jira ticket GMT-24331: description + 4 comments (SAP investigation findings)\n- Codebase: tokocore/src/com/samsung/toko/core/jobs/ — 18 C360 report job classes\n- Kibana SMS: No direct GC logs found in 24h window (GC events may not be logged at application level)",
+        "sections": {
+          "issue": "",
+          "rca": "# RCA: GMT-24331\n\n**Ticket**: GMT-24331 — SMS | Long Garbage backgroundprocessing CPU Consumption- 99 %\n**Summary**: Multiple C360 report and indexer cronjobs fire simultaneously at 23:45 UTC and 23:55 UTC, causing Long GC on backgroundprocessing pods\n**Generated**: 2026-11-29T19:50:00+05:30\n\n## Root Cause\n\nCronjob schedule collision. 13+ TokoC360ReportJobPerformable cronjobs across PH, ID, SG, MY, NZ, TH stores all share the same cron expression `0 45 23 1/1 * ? *`, firing at 23:45:00 UTC daily. These are memory-intensive jobs (order queries → CSV generation → ZIP compression → SFTP upload). Running 13+ simultaneously creates heap pressure that the JVM cannot GC fast enough.\n\n10 minutes later at 23:55 UTC, 8+ Solr indexer cronjobs (update/delete) also align, adding more memory pressure.\n\n## Verified Evidence\n\n### DB: C360 Cronjob Triggers (SMS PROD)\n- 13+ C360 report cronjobs with cronExpression `0 45 23 1/1 * ? *`:\n  - ph-tradein, ph-offer, ph-refunds, ph-catalog, ph-ecom-flat, ph-payment, ph-smb, ph-upgrade\n  - id-tradein, id-offer, id-refunds, id-catalog, id-ecom-flat, id-payment, id-smb, id-upgrade\n  - my-offer, nz-offer, sg-offer, th-offer\n- All active (active=1)\n\n### DB: Indexer Cronjob Triggers\n- Multiple update/delete indexer cronjobs align at 5-minute intervals (`0 0/5 * ? * * *`)\n- 8+ indexer cronjobs fire simultaneously at 23:55 UTC\n\n### SAP Investigation (from ticket comments)\n- SAP confirmed: At Nov 28th 23:45 UTC, multiple TokoC360ReportJobPerformable jobs started concurrently\n- At Nov 28th 23:55:01 UTC, 8+ indexer cronjobs fired at the exact same time\n- SAP ticket created: 13999028/2026\n\n### Codebase\n- 18 C360 report job classes found in `custom/toko/tokocore/src/com/samsung/toko/core/jobs/`\n- Base class: `TokoC360ReportJobPerformable.java` (1110 lines)\n- Subclasses: TokoTradeInC360, TokoOfferC360, TokoRefundsC360, TokoReturnsC360, TokoCatalogC360, etc.\n- All extend AbstractJobPerformable<TokoC360ReportJobModel>\n- Each job queries orders for a specific store, generates CSV, compresses to ZIP, uploads via SFTP\n\n## Remediation\n\nStagger cronjob trigger times via ImpEx:\n1. Spread C360 report jobs across 30-minute window (23:45 to 00:15 UTC)\n2. Offset indexer cronjobs to avoid same-second alignment\n3. Deploy via PC ticket ImpEx update to Trigger cronExpression field\n\nNo code changes needed — only cronExpression schedule adjustments.\n\n## Data Sources\n- HAC FlexibleSearch (SMS PROD via hac-direct-sms.cjs): C360 cronjob triggers + indexer cronjob triggers\n- Jira ticket GMT-24331: description + 4 comments (SAP investigation findings)\n- Codebase: tokocore/src/com/samsung/toko/core/jobs/ — 18 C360 report job classes\n- Kibana SMS: No direct GC logs found in 24h window (GC events may not be logged at application level)",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-29T05:20:36.066Z"
       }
     },
     {
@@ -351,9 +313,16 @@
     "online": true,
     "activeSessions": [],
     "stats": {
-      "totalProcessed": 370
+      "totalProcessed": 371
     },
     "recentActivity": [
+      {
+        "issueNum": 1390,
+        "title": "Investigate ticket GMT-24227",
+        "received": "2026-11-29T05:20:41.559Z",
+        "responded": "",
+        "responseSnippet": ""
+      },
       {
         "issueNum": 1389,
         "title": "Investigate ticket GMT-24292",
@@ -486,40 +455,40 @@
         "received": "2026-11-26T22:42:20.346Z",
         "responded": "",
         "responseSnippet": ""
-      },
-      {
-        "issueNum": 1248,
-        "title": "Investigate ticket NPSM-92535",
-        "received": "2026-11-26T22:40:44.279Z",
-        "responded": "",
-        "responseSnippet": ""
       }
     ],
     "pid": 32088,
-    "uptime": 2846,
+    "uptime": 2891,
     "failures": 0,
-    "activeJobCount": 3,
+    "activeJobCount": 4,
     "jobs": [
       {
         "issueNum": 1385,
         "issueTitle": "Investigate ticket GMT-24331",
         "snippet": "Auto-triggered investigation for new ticket GMT-24331.\n\nTicket: GMT-24331\nSummary: SMS | Long Garbage backgroundprocessi",
         "pid": 35440,
-        "elapsed": 2348
+        "elapsed": 2394
       },
       {
         "issueNum": 1388,
         "issueTitle": "Investigate ticket NPSM-93734",
         "snippet": "Auto-triggered investigation for new ticket NPSM-93734.\n\nTicket: NPSM-93734\nSummary: [112269458][AU] [Online Purchasing]",
         "pid": 30008,
-        "elapsed": 1054
+        "elapsed": 1100
       },
       {
         "issueNum": 1389,
         "issueTitle": "Investigate ticket GMT-24292",
         "snippet": "Auto-triggered investigation for new ticket GMT-24292.\n\nTicket: GMT-24292\nSummary: SMS_AU2 | full-vnEaRetailIndex-cronJo",
         "pid": 22936,
-        "elapsed": 84
+        "elapsed": 130
+      },
+      {
+        "issueNum": 1390,
+        "issueTitle": "Investigate ticket GMT-24227",
+        "snippet": "Auto-triggered investigation for new ticket GMT-24227.\n\nTicket: GMT-24227\nSummary: SMS | NERP SO CREATE ERRORS for Multi",
+        "pid": 38064,
+        "elapsed": 35
       }
     ],
     "startTime": "2026-11-29T04:33:07.158Z",
@@ -530,7 +499,7 @@
       {
         "pid": 16608,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 7700,
+        "ageSeconds": 7744,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -540,7 +509,7 @@
       {
         "pid": 4212,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 7631,
+        "ageSeconds": 7675,
         "status": "running",
         "isChild": false,
         "taskSummary": "post the comment with 45m logs, assign back and put to LV and update labels",
@@ -550,7 +519,7 @@
       {
         "pid": 16372,
         "cwd": "c:\\windows",
-        "ageSeconds": 7625,
+        "ageSeconds": 7670,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -6303,11 +6272,11 @@
         ]
       }
     },
-    "bridgeLogTail": "    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-11-29T05:20:24.277Z] STDOUT data for #1389: 106 bytes\n[2026-11-29T05:20:24.318Z] LIVE events write for #1389: 9 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1389.txt\n[2026-11-29T05:20:24.601Z] STDOUT data for #1389: 1281 bytes\n[2026-11-29T05:20:24.669Z] LIVE events write for #1389: 20 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1389.txt\n[2026-11-29T05:20:25.398Z] STDOUT data for #1389: 231 bytes\n[2026-11-29T05:20:25.408Z] LIVE events write for #1389: 21 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1389.txt\n[2026-11-29T05:20:25.439Z] STDOUT data for #1389: 1429 bytes\n[2026-11-29T05:20:25.451Z] LIVE events write for #1389: 24 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1389.txt\n[2026-11-29T05:20:41.559Z] INBOX <- #1390 from aryanverma2410: \"Investigate ticket GMT-24227\"\n[2026-11-29T05:20:42.409Z] Comment posted on #1390\n[2026-11-29T05:20:42.409Z] Auto-ack posted on #1390\n[2026-11-29T05:20:42.412Z] Spawning aipro for #1390: \"Investigate ticket GMT-24227\"\n[2026-11-29T05:20:42.423Z] Created new session d4871c2d-a5c2-44dd-85e5-eb3b9493823c for #1390\n[2026-11-29T05:20:43.075Z] 1 new message(s) added to inbox.",
+    "bridgeLogTail": "    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-11-29T05:21:29.601Z] aipro stderr for #1388: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-11-29T04:43:40.910Z",
-      "ageMs": 2225193
+      "ageMs": 2269373
     },
     "watchdogLogTail": "[2026-11-29T04:33:06.828Z] Bridge started with PID 32088 (restart #9, 8 in last hour)\n[2026-11-29T04:43:05.305Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-11-29T04:43:08.267Z] Killed dashboard PID 20448\n[2026-11-29T04:43:19.494Z] DASHBOARD RESTART NEEDED: Dashboard process (PID 20448) not found\n[2026-11-29T04:43:22.553Z] Could not kill dashboard PID 20448: Command failed: taskkill /PID 20448 /F /T\n[2026-11-29T04:43:22.555Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:22.729Z] Dashboard started with PID 19968 (restart #4, 1 in last hour)\n[2026-11-29T04:43:28.920Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:29.158Z] Dashboard started with PID 19120 (restart #5, 2 in last hour)\n[2026-11-29T04:43:40.909Z] DUPLICATE jira-dashboard-server detected: PID 19968 — killing",
     "jobOutputs": {}
@@ -6317,7 +6286,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-11-29T05:20:20.026Z",
+      "lastCheck": "2026-11-29T05:21:20.095Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6326,18 +6295,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-29T05:20:20.026Z",
+      "lastCheck": "2026-11-29T05:21:20.095Z",
       "downSince": "2026-11-29T04:43:30.573Z",
-      "downDuration": 2209453,
+      "downDuration": 2269522,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-29T05:20:20.026Z",
+      "lastCheck": "2026-11-29T05:21:20.095Z",
       "downSince": "2026-11-29T04:43:30.573Z",
-      "downDuration": 2209453,
+      "downDuration": 2269522,
       "alert": true
     }
   ],
@@ -6389,18 +6358,6 @@
         "url": "https://jira.secext.samsung.net/browse/GMT-24227",
         "updated": "2026-11-29T14:19:45.000+0900",
         "statusChangedAt": "2026-11-26T17:27:01.634+0900"
-      },
-      {
-        "key": "NPSM-93537",
-        "summary": "[112130205][AU] [Online Purchasing]Medallia Alert ",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/NPSM-93537",
-        "updated": "2026-11-29T14:19:03.000+0900",
-        "statusChangedAt": "2026-11-27T15:59:39.147+0900"
       },
       {
         "key": "GMT-24292",
@@ -6480,7 +6437,7 @@
     "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 7,
+      "zero": 6,
       "actionable": 1,
       "blocked": 0,
       "queued": 0
@@ -6537,7 +6494,7 @@
   "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: no worklogs\nToday: GMT-24227, NPSM-93537, GMT-24292, NPSM-93734, GMT-24331\nBlockers: none"
+    "standupText": "Yesterday: no worklogs\nToday: GMT-24227, GMT-24292, NPSM-93734, GMT-24331, TWME-7509\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
