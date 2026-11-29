@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T06:34:39.606Z",
+  "generatedAt": "2026-11-29T06:35:27.117Z",
   "totalTickets": 6,
   "tickets": [
     {
@@ -138,9 +138,15 @@
       "url": "https://jira.secext.samsung.net/browse/NPSM-93734",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-11-29T05:02:43.565Z"
+        "status": "found",
+        "excerpt": "[112269458][AU] [Online Purchasing] Medallia Alert\r\nGenerated: 2026-11-29T18:30:00+05:30\r\n\r\n## Issue\r\n\r\nCustomer reported inability to apply a SIM plan to receive the AUD 800 discount for the S26 FE 512GB on the Samsung Australia storefront (shop.samsung.com/au). After filling out the SIM plan form, the customer was redirected to the S26 FE product detail page instead of proceeding to the SIM plan checkout step. The customer ultimately purchased the device without the SIM plan. No order was created with the SIM plan attached — only a cart with Cart ID existed in the Back Office with no SIM plan added.\r\n\r\n## RCA\r\n\r\nThe customer attempted to add a SIM plan (Vodafone carrier) during checkout for the S26 FE 512GB on the AU storefront. The checkout step flow for carts with SIM plans is managed by 'SimPlanServiceCheckoutStepController' and 'CartsController' in the tokocommercewebservices extension.\r\n\r\nWhen a customer selects a SIM plan, the frontend calls the '/simplan/add' endpoint (CartsController.addSimPlan()). This method validates the submitted SIM plan form data via 'tokoGlobalSimTypeFormStrategy.validateForm()', which delegates to the AU-specific 'VodaAUSimTypeDataHandlingStrategyImpl' for Vodafone AU SIM plans. If the form validation passes, the external service data is populated and added to the cart via 'tokoAcceleratorCheckoutFacade.updateExternalServiceForType()'. If validation fails, error messages are returned to the frontend, and the SIM plan external service entry is NOT created on the cart.\r\n\r\nThe checkout steps are determined dynamically by 'CartsController.getCheckoutSteps()'. The CHECKOUT_STEP_SIM_CONTRACT step is only added to the checkout flow when the cart has an existing SIM_PLAN external service entry, checked via 'tokoExternalServiceFacade.hasExternalServiceForExternalType(ExternalServiceType.SIM_PLAN)'. Without this entry, the SIM contract step is skipped entirely, and the checkout flow proceeds without the SIM plan step.\r\n\r\nBased on the reporter's findings, the Back Office confirmed that no SIM plan was added to the cart. This means the 'addSimPlan()' call either failed form validation or the customer abandoned the SIM plan form before submitting it. The DXA session review by the reporter confirmed that the customer did not complete the payment after filling out the SIM plan form, and the session showed a redirect to the S26 FE product page (the \"BC\" or Buy Click page).\r\n\r\nWhen the SIM plan form is not successfully submitted or validation fails, the frontend redirects the customer back to the product detail page. This is the standard frontend behaviour when the SIM plan addition flow is interrupted or incomplete. The customer's cart remains without a SIM_PLAN external service entry, so the checkout steps do not include the SIM contract step.\r\n\r\nNo backend errors are required for this scenario. The SIM plan form submission was not completed by the customer, which means the external service was never created on the cart. The redirect to the product page is the expected frontend behaviour when the SIM plan flow is not completed.\r\n\r\nThis is expected behaviour. No platform bug or code defect was involved.\r\n\r\n## Possible remediation\r\n\r\nNo Hybris-side remediation is required. The customer did not complete the SIM plan form submission, which resulted in no SIM plan being added to the cart. The redirect to the product page is standard frontend behaviour for incomplete SIM plan flows.\r\n\r\nIf the customer wishes to purchase with the SIM plan, they should retry the SIM plan application from the product page. The reporter confirmed they could reproduce the flow up to the CHECKOUT_STEP_SIM_CONTRACT step, confirming the SIM plan checkout flow is functional.",
+        "sections": {
+          "issue": "Customer reported inability to apply a SIM plan to receive the AUD 800 discount for the S26 FE 512GB on the Samsung Australia storefront (shop.samsung.com/au). After filling out the SIM plan form, the customer was redirected to the S26 FE product detail page instead of proceeding to the SIM plan checkout step. The customer ultimately purchased the device without the SIM plan. No order was created with the SIM plan attached — only a cart with Cart ID existed in the Back Office with no SIM plan added.",
+          "rca": "The customer attempted to add a SIM plan (Vodafone carrier) during checkout for the S26 FE 512GB on the AU storefront. The checkout step flow for carts with SIM plans is managed by 'SimPlanServiceCheckoutStepController' and 'CartsController' in the tokocommercewebservices extension.\r\n\r\nWhen a customer selects a SIM plan, the frontend calls the '/simplan/add' endpoint (CartsController.addSimPlan()). This method validates the submitted SIM plan form data via 'tokoGlobalSimTypeFormStrategy.validateForm()', which delegates to the AU-specific 'VodaAUSimTypeDataHandlingStrategyImpl' for Vodafone AU SIM plans. If the form validation passes, the external service data is populated and added to the cart via 'tokoAcceleratorCheckoutFacade.updateExternalServiceForType()'. If validation fails, error messages are returned to the frontend, and the SIM plan external service entry is NOT created on the cart.\r\n\r\nThe checkout steps are determined dynamically by 'CartsController.getCheckoutSteps()'. The CHECKOUT_STEP_SIM_CONTRACT step is only added to the checkout flow when the cart has an existing SIM_PLAN external service entry, checked via 'tokoExternalServiceFacade.hasExternalServiceForExternalType(ExternalServiceType.SIM_PLAN)'. Without this entry, the SIM contract step is skipped entirely, and the checkout flow proceeds without the SIM plan step.\r\n\r\nBased on the reporter's findings, the Back Office confirmed that no SIM plan was added to the cart. This means the 'addSimPlan()' call either failed form validation or the customer abandoned the SIM plan form before submitting it. The DXA session review by the reporter confirmed that the customer did not complete the payment after filling out the SIM plan form, and the session showed a redirect to the S26 FE product page (the \"BC\" or Buy Click page).\r\n\r\nWhen the SIM plan form is not successfully submitted or validation fails, the frontend redirects the customer back to the product detail page. This is the standard frontend behaviour when the SIM plan addition flow is interrupted or incomplete. The customer's cart remains without a SIM_PLAN external service entry, so the checkout steps do not include the SIM contract step.\r\n\r\nNo backend errors are required for this scenario. The SIM plan form submission was not completed by the customer, which means the external service was never created on the cart. The redirect to the product page is the expected frontend behaviour when the SIM plan flow is not completed.\r\n\r\nThis is expected behaviour. No platform bug or code defect was involved.",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-29T06:34:02.663Z"
       }
     },
     {
@@ -285,6 +291,13 @@
     },
     "recentActivity": [
       {
+        "issueNum": 1388,
+        "title": "Investigate ticket NPSM-93734",
+        "received": "2026-11-29T05:02:57.670Z",
+        "responded": "2026-11-29T06:35:15.103Z",
+        "responseSnippet": "I'll investigate NPSM-93734 following the NPSM-RCA workflow. This is an NPSM ticket matching the pattern, so the NPSM-RCA skill applies.\n\nLet me start with Phase 0 pre-flight checks in parallel.Good. No existing RCA file or cache — lock file exists from a prior incomplete trigger. No `-rca.txt` found. Now I need to fetch the ticket and run the investigation. Let me try to find Jira scripts and fetch the ticket via available means.Good, I have the ticket details. Let me extract context:\n- Country"
+      },
+      {
         "issueNum": 1395,
         "title": "Investigate ticket VNME-30787",
         "received": "2026-11-29T06:02:05.050Z",
@@ -332,13 +345,6 @@
         "received": "2026-11-29T04:41:23.337Z",
         "responded": "2026-11-29T05:50:12.968Z",
         "responseSnippet": "Now let me start the investigation. I'll read past learnings, check for existing RCA files, create the lock file, and run the session-start scan for task observer.There's an existing lock file but no RCA or cache file - meaning a previous investigation was started but not completed. Let me read the lock and then proceed fresh.Lock is from today - the auto-trigger that created this session. Let me fetch the ticket and check for the Aryantone style file.Good, I have the ticket details and Aryanton"
-      },
-      {
-        "issueNum": 1388,
-        "title": "Investigate ticket NPSM-93734",
-        "received": "2026-11-29T05:02:57.670Z",
-        "responded": "",
-        "responseSnippet": ""
       },
       {
         "issueNum": 1346,
@@ -426,48 +432,41 @@
       }
     ],
     "pid": 32088,
-    "uptime": 7291,
+    "uptime": 7339,
     "failures": 0,
-    "activeJobCount": 4,
+    "activeJobCount": 3,
     "jobs": [
-      {
-        "issueNum": 1388,
-        "issueTitle": "Investigate ticket NPSM-93734",
-        "snippet": "Auto-triggered investigation for new ticket NPSM-93734.\n\nTicket: NPSM-93734\nSummary: [112269458][AU] [Online Purchasing]",
-        "pid": 30008,
-        "elapsed": 5500
-      },
       {
         "issueNum": 1393,
         "issueTitle": "Investigate ticket NZHME-11520",
         "snippet": "Auto-triggered investigation for new ticket NZHME-11520.\n\nTicket: NZHME-11520\nSummary: Stuck order on Hybris - NZ Health",
         "pid": 16176,
-        "elapsed": 1949
+        "elapsed": 1996
       },
       {
         "issueNum": 1394,
         "issueTitle": "Investigate ticket THAME-18572",
         "snippet": "Auto-triggered investigation for new ticket THAME-18572.\n\nTicket: THAME-18572\nSummary: Stuck order on Hybris - TH Health",
         "pid": 23820,
-        "elapsed": 1951
+        "elapsed": 1998
       },
       {
         "issueNum": 1396,
         "issueTitle": "Investigate ticket SPHME-14218",
         "snippet": "Auto-triggered investigation for new ticket SPHME-14218.\n\nTicket: SPHME-14218\nSummary: Stuck order on Hybris - PH Health",
         "pid": 30792,
-        "elapsed": 1953
+        "elapsed": 2001
       }
     ],
     "startTime": "2026-11-29T04:33:07.158Z",
     "version": "v3",
-    "lastResponseAt": "2026-11-29T06:24:51.958Z",
-    "lastResponseIssue": 1395,
+    "lastResponseAt": "2026-11-29T06:35:16.160Z",
+    "lastResponseIssue": 1388,
     "ideSessions": [
       {
         "pid": 16608,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 12145,
+        "ageSeconds": 12187,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -477,7 +476,7 @@
       {
         "pid": 4212,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 12076,
+        "ageSeconds": 12118,
         "status": "running",
         "isChild": false,
         "taskSummary": "triage these tickets to dedicated subs of these countries and log 25m extra on eac",
@@ -487,7 +486,7 @@
       {
         "pid": 16372,
         "cwd": "c:\\windows",
-        "ageSeconds": 12070,
+        "ageSeconds": 12112,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -496,6 +495,15 @@
       }
     ],
     "activityLog": [
+      {
+        "id": "1795934116253-bv7fu3",
+        "timestamp": "2026-11-29T06:35:16.253Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket NPSM-93734",
+        "detail": "I'll investigate NPSM-93734 following the NPSM-RCA workflow. This is an NPSM ticket matching the pattern, so the NPSM-RCA skill applies.\n\nLet me start with Phase 0 pre-flight checks in parallel.Good. ",
+        "status": "success"
+      },
       {
         "id": "1795933491989-jzfzfx",
         "timestamp": "2026-11-29T06:24:51.989Z",
@@ -751,15 +759,6 @@
       {
         "id": "1795733627338-ufkyzx",
         "timestamp": "2026-11-26T22:53:47.338Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket JPME-2328",
-        "detail": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 42",
-        "status": "success"
-      },
-      {
-        "id": "1795733627168-8df8b5",
-        "timestamp": "2026-11-26T22:53:47.168Z",
         "type": "agent-response",
         "source": "bridge",
         "title": "Investigate ticket JPME-2328",
@@ -6207,13 +6206,15 @@
         "issueNum": 1388,
         "title": "Investigate ticket NPSM-93734",
         "startTime": "2026-11-29T05:02:58.773Z",
-        "status": "thinking",
+        "status": "done",
         "commandHistory": [
           {
             "title": "Investigate ticket NPSM-93734",
             "time": "2026-11-29T05:02:58.773Z"
           }
-        ]
+        ],
+        "endTime": "2026-11-29T06:35:16.256Z",
+        "lastOutput": "I'll investigate NPSM-93734 following the NPSM-RCA workflow. This is an NPSM ticket matching the pattern, so the NPSM-RCA skill applies.\n\nLet me start with Phase 0 pre-flight checks in parallel.Good. No existing RCA file or cache — lock file exists from a prior incomplete trigger. No `-rca.txt` found. Now I need to fetch the ticket and run the investigation. Let me try to find Jira scripts and fetch the ticket via available means.Good, I have the ticket details. Let me extract context:\n- Country"
       },
       "1389": {
         "sessionId": "56d12697-e7b4-4723-ba71-b220379bad71",
@@ -6300,11 +6301,11 @@
         ]
       }
     },
-    "bridgeLogTail": "[2026-11-29T06:34:45.488Z] LIVE events write for #1394: 456 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:34:45.831Z] aipro stderr for #1394: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-11-29T06:34:48.232Z] STDOUT data for #1394: 493 bytes\n[2026-11-29T06:34:48.242Z] LIVE events write for #1394: 457 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:34:48.260Z] STDOUT data for #1394: 495 bytes\n[2026-11-29T06:34:48.270Z] LIVE events write for #1394: 458 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:34:48.275Z] aipro stderr for #1394: Error executing tool replace: Error: Failed to edit, could not find the string to replace.",
+    "bridgeLogTail": "[2026-11-29T06:35:31.003Z] STDOUT data for #1394: 119 bytes\n[2026-11-29T06:35:31.014Z] LIVE events write for #1394: 512 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:35:31.020Z] STDOUT data for #1394: 111 bytes\n[2026-11-29T06:35:31.030Z] LIVE events write for #1394: 513 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:35:31.036Z] STDOUT data for #1394: 110 bytes\n[2026-11-29T06:35:31.046Z] LIVE events write for #1394: 514 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:35:31.051Z] STDOUT data for #1394: 106 bytes\n[2026-11-29T06:35:31.060Z] LIVE events write for #1394: 515 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:35:31.065Z] STDOUT data for #1394: 117 bytes\n[2026-11-29T06:35:31.075Z] LIVE events write for #1394: 516 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:35:31.081Z] STDOUT data for #1394: 117 bytes\n[2026-11-29T06:35:31.091Z] LIVE events write for #1394: 517 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:35:31.096Z] STDOUT data for #1394: 107 bytes\n[2026-11-29T06:35:31.106Z] LIVE events write for #1394: 518 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:35:31.112Z] STDOUT data for #1394: 109 bytes\n[2026-11-29T06:35:31.122Z] LIVE events write for #1394: 519 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:35:31.130Z] STDOUT data for #1394: 111 bytes\n[2026-11-29T06:35:31.141Z] LIVE events write for #1394: 520 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:35:31.568Z] STDOUT data for #1394: 350 bytes\n[2026-11-29T06:35:31.578Z] LIVE events write for #1394: 521 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-11-29T05:22:45.347Z",
-      "ageMs": 4323617
+      "ageMs": 4376656
     },
     "watchdogLogTail": "[2026-11-29T04:43:05.305Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-11-29T04:43:08.267Z] Killed dashboard PID 20448\n[2026-11-29T04:43:19.494Z] DASHBOARD RESTART NEEDED: Dashboard process (PID 20448) not found\n[2026-11-29T04:43:22.553Z] Could not kill dashboard PID 20448: Command failed: taskkill /PID 20448 /F /T\n[2026-11-29T04:43:22.555Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:22.729Z] Dashboard started with PID 19968 (restart #4, 1 in last hour)\n[2026-11-29T04:43:28.920Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:29.158Z] Dashboard started with PID 19120 (restart #5, 2 in last hour)\n[2026-11-29T04:43:40.909Z] DUPLICATE jira-dashboard-server detected: PID 19968 — killing\n[2026-11-29T05:22:45.343Z] DUPLICATE watchdog detected: PID 37556 — killing",
     "jobOutputs": {}
@@ -6312,10 +6313,10 @@
   "mcps": [
     {
       "name": "Jira",
-      "status": "down",
-      "httpStatus": 401,
-      "lastCheck": "2026-11-29T06:34:03.999Z",
-      "downSince": "2026-11-29T06:34:03.999Z",
+      "status": "up",
+      "httpStatus": 200,
+      "lastCheck": "2026-11-29T06:35:03.446Z",
+      "downSince": null,
       "downDuration": 0,
       "alert": false
     },
@@ -6323,18 +6324,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-29T06:34:03.999Z",
+      "lastCheck": "2026-11-29T06:35:03.446Z",
       "downSince": "2026-11-29T04:43:30.573Z",
-      "downDuration": 6633426,
+      "downDuration": 6692873,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-29T06:34:03.999Z",
+      "lastCheck": "2026-11-29T06:35:03.446Z",
       "downSince": "2026-11-29T06:34:03.999Z",
-      "downDuration": 0,
+      "downDuration": 59447,
       "alert": false
     }
   ],
@@ -6460,8 +6461,8 @@
     }
   },
   "worklogTotals": {
-    "todayHours": 3,
-    "weekHours": 30,
+    "todayHours": 3.42,
+    "weekHours": 30.42,
     "dailyHours": [
       0,
       6.08,
@@ -6469,7 +6470,7 @@
       6,
       7.58,
       0,
-      3
+      3.42
     ],
     "dayLabels": [
       "Mon",
@@ -6485,9 +6486,9 @@
   },
   "tempoApproval": {
     "status": "open",
-    "workedHours": 93.42,
+    "workedHours": 93.83,
     "requiredHours": 168,
-    "deficitHours": 74.58,
+    "deficitHours": 74.17,
     "periodStart": "2026-11-01",
     "periodEnd": "2026-11-30"
   },
@@ -6507,7 +6508,52 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "GMT-24292",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86357,
+        "targetDate": "2026-11-30T18:29:17.169000001Z"
+      },
+      {
+        "key": "GMT-24292",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 431957,
+        "targetDate": "2026-12-07T18:29:17.169000005Z"
+      },
+      {
+        "key": "GMT-24227",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86123,
+        "targetDate": "2026-11-27T08:22:24.951000001Z"
+      },
+      {
+        "key": "GMT-24227",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1173144,
+        "targetDate": "2026-12-18T08:22:24.951000015Z"
+      },
+      {
+        "key": "GMT-24331",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 7200,
+        "targetDate": "2026-11-29T20:30:00Z"
+      },
+      {
+        "key": "GMT-24331",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 129600,
+        "targetDate": "2026-12-02T06:30:00.000000001Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: no worklogs\nToday: GMT-24227, GMT-24292, NPSM-93734, GMT-24331, RT-722599\nBlockers: none"
