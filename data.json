@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T06:06:56.702Z",
+  "generatedAt": "2026-11-29T06:07:50.994Z",
   "totalTickets": 10,
   "tickets": [
     {
@@ -192,9 +192,15 @@
         }
       ],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-11-29T05:23:27.897Z"
+        "status": "found",
+        "excerpt": "Summary: SMS | NERP SO CREATE ERRORS for Multiple tenants\r\nGenerated: 2026-11-29T11:00:00+05:30\r\n\r\nIssue:\r\nFive orders across three tenants (SG, VN, TH) are failing NERP Sales Order creation. The NERP system rejects the SO_CREATE interface calls with SAP-side validation errors. The errors have been retrying repeatedly (16-179 occurrences per order) over 4 days from 11/20 to 11/24/2026. The orders remain stuck in ORDER_SPLIT / WAITING_FOR_TRANSFER status as Hybris continues retrying the NERP_ORDER_CREATE interface.\r\n\r\nOrders affected:\r\n1. SG261120-98049665 (SG) - \"Material is not assigned to sales area\" - 179 occurrences (11/20-11/24)\r\n2. SG261121-98474364 (SG) - \"Material P-RE-AMXXR02 does not exist in storage location S516 WC91\" - 50 occurrences (11/23-11/24)\r\n3. 1130039439856036 (TH) - \"Failed to Delete data into ZTSDF01880\" - 35 occurrences (11/23-11/24)\r\n4. VN261124-99451786 (VN) - \"Condition 7003 is missing in pricing procedure A V Z5H310\" - 25 occurrences (11/24)\r\n5. VN261123-99051674 (VN) - \"Condition 7003 is missing in pricing procedure A V Z5H310\" - 16 occurrences (11/24)\r\n\r\nRCA:\r\nAll five errors are SAP/NERP-side rejections, not Hybris code defects. Hybris is correctly sending the NERP_ORDER_CREATE request; SAP NERP is rejecting each order with master data or configuration validation failures. The errors fall into three independent categories:\r\n\r\nCategory 1 - SAP Material Master Data Gaps (SG orders 1 and 2):\r\n- SG261120-98049665: The material/product on this order is not extended to the SG sales area in SAP NERP. This is a standard SAP SD error (message V1-361). The material master record needs to be created or extended in SAP for the relevant Sales Organization / Distribution Channel / Division combination. VERIFIED: Jira ticket GMT-23981 covers this exact order with the same error, and it was already remediated in SPHME-1417 (per comment by sumit.kumar3 on 2026-11-24). The order appears in both GMT-23981 and GMT-24227, suggesting it may have been re-reported after initial remediation, or the remediation was partial.\r\n- SG261121-98474364: Product code P-RE-AMXXR02 does not exist in storage location S516 at plant/WC91 in SAP. This is a SAP MM (Materials Management) master data issue. The material was either never extended to storage location S516, or the plant/storage location assignment is incorrect. Requires SAP MM team to create/extend the material in the correct storage location.\r\n\r\nCategory 2 - SAP Pricing Configuration Gap (VN orders 4 and 5):\r\n- VN261124-99451786 and VN261123-99051674: Both fail with \"Condition 7003 is missing in pricing procedure A V Z5H310\". Condition type 7003 is a delivery cost condition that Hybris sends to NERP as part of the SO create payload. The pricing procedure Z5H310 (Sales Org A, Distribution Channel V) in SAP NERP does not have condition records maintained for condition type 7003. VERIFIED from Jira cross-reference: CBME-4567 (Closed) documents the identical error pattern for a different region (CO tenant, pricing procedure Z81310). The root cause in CBME-4567 was that GERPConfig.deliveryCostAsSku was set to false on the site, causing Hybris to send condition type 7003 (delivery cost) as a pricing condition instead of as a separate SKU line item. The fix was to set GERPConfig.deliveryCostAsSku to true for the affected sites. VERIFIED from IDME-9600 (Closed): SEIN had the same Condition 7003 issue and resolved it by removing the 7003 condition check via config change (PC-45991). For the VN tenant, the fix is either: (a) Set GERPConfig.deliveryCostAsSku to true for the VN site(s) so delivery cost is sent as a SKU instead of a pricing condition, or (b) Maintain condition records for condition type 7003 in SAP pricing procedure Z5H310 for the VN sales area. Both VN orders share the identical error, confirming this is a systemic configuration gap, not an order-specific issue.\r\n\r\nCategory 3 - SAP Custom Table Operation Failure (TH order 3):\r\n- 1130039439856036: \"Failed to Delete data into ZTSDF01880\". ZTSDF01880 is a custom SAP table (Z-prefix = customer-specific enhancement). The NERP order creation BAPI/RFC is failing at a delete step on this custom table. This is a SAP ABAP-side issue that could be caused by a database lock, authorization problem, or data inconsistency within the custom enhancement code. Requires the SAP ABAP team to debug the NERP order creation function module and investigate the ZTSDF01880 delete operation. Note: The order code format (numeric only, no tenant prefix) suggests this may be a SAP-side reference number rather than a Hybris order code. The TH tenant Hybris order code may differ from what is listed in the ticket.\r\n\r\nCross-Order Correlation:\r\nThere is no single root cause linking all five errors. They are independent SAP-side issues affecting different tenants with different error types. The common thread is only that they all surface as NERP_ORDER_CREATE interface failures. The timing clustering around 11/23-11/24 may correlate with a recent product master data change, pricing configuration update, or SAP system patch.\r\n\r\nThe high retry count (179 occurrences for SG261120-98049665 over 4 days) indicates that the Hybris NERP retry mechanism (scheduled cronjob) continues to retry failed SO_CREATE calls without a maximum retry limit. This is expected behavior for transient errors but results in excessive retries for permanent SAP rejections that cannot be resolved by retrying.\r\n\r\nPossible remediation:\r\nThese errors require SAP/NERP-side fixes, not Hybris-side remediation scripts. The remediation path for each category:\r\n\r\n1. SG orders (Material Master Data):\r\n   - SG261120-98049665: Already remediated in SPHME-1417 per GMT-23981. Verify if the order has progressed. If not, coordinate with SAP team to confirm the material master extension is complete and re-trigger NERP_ORDER_CREATE from Hybris.\r\n   - SG261121-98474364: Raise a ticket with the SAP MM team to extend material P-RE-AMXXR02 to storage location S516 at plant WC91 in SAP NERP. Once the material master is extended, the NERP_ORDER_CREATE retry will succeed on the next cronjob run.\r\n\r\n2. VN orders (Pricing Configuration):\r\n   - Check the GERPConfig.deliveryCostAsSku flag for the VN site(s) in Hybris HAC. If set to false, set it to true (following the CBME-4567 precedent). This will send delivery cost as a separate SKU line item instead of condition type 7003, bypassing the missing pricing procedure condition.\r\n   - Alternatively, request the SAP pricing team to maintain condition records for condition type 7003 in pricing procedure Z5H310 for the VN sales area (Sales Org A, Distribution Channel V).\r\n   - The VNME team (cmc.thgiang2@partner.samsung.com per VNME-11511) may need to be involved for the shipping condition change.\r\n\r\n3. TH order (SAP Custom Table):\r\n   - Escalate to the SAP ABAP team to investigate the ZTSDF01880 delete failure during NERP order creation. The ABAP team should check for database locks, authorization issues, or data inconsistencies in the custom enhancement.\r\n   - Verify the correct Hybris order code for this TH order, as 1130039439856036 appears to be a SAP reference number, not a standard Hybris order code (TH orders typically have a TH260XXX-XXXXXXX format).\r\n\r\n4. General recommendation:\r\n   - Consider implementing a maximum retry limit for NERP_ORDER_CREATE calls in Hybris to prevent indefinite retries on permanent SAP rejections. The current behavior of 179 retries over 4 days for a permanent master data gap is excessive and generates unnecessary interface traffic.\r\n   - The recurring NERP SO CREATE error pattern (GMT-21751, GMT-21231, GMT-23827, GMT-22648, GMT-23981, GMT-24182, GMT-24227) suggests these errors are becoming a regular operational issue. A proactive monitoring alert for NERP_ORDER_CREATE failures, categorized by error type (master data gap vs pricing config vs SAP system error), would help route tickets to the correct team faster.\r\n\r\n## Remediation\r\nNo Hybris-side HAC/Groovy remediation script is applicable for this ticket. All five errors require SAP/NERP-side fixes (material master extension, pricing configuration, or ABAP debugging). The Hybris role is limited to verifying order status after SAP fixes are applied and potentially re-triggering NERP_ORDER_CREATE via the retry cronjob. No PC ticket is needed.",
+        "sections": {
+          "issue": "Five orders across three tenants (SG, VN, TH) are failing NERP Sales Order creation. The NERP system rejects the SO_CREATE interface calls with SAP-side validation errors. The errors have been retrying repeatedly (16-179 occurrences per order) over 4 days from 11/20 to 11/24/2026. The orders remain stuck in ORDER_SPLIT / WAITING_FOR_TRANSFER status as Hybris continues retrying the NERP_ORDER_CREATE interface.\r\n\r\nOrders affected:\r\n1. SG261120-98049665 (SG) - \"Material is not assigned to sales area\" - 179 occurrences (11/20-11/24)\r\n2. SG261121-98474364 (SG) - \"Material P-RE-AMXXR02 does not exist in storage location S516 WC91\" - 50 occurrences (11/23-11/24)\r\n3. 1130039439856036 (TH) - \"Failed to Delete data into ZTSDF01880\" - 35 occurrences (11/23-11/24)\r\n4. VN261124-99451786 (VN) - \"Condition 7003 is missing in pricing procedure A V Z5H310\" - 25 occurrences (11/24)\r\n5. VN261123-99051674 (VN) - \"Condition 7003 is missing in pricing procedure A V Z5H310\" - 16 occurrences (11/24)",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-29T06:07:01.713Z"
       }
     },
     {
@@ -546,7 +552,7 @@
       }
     ],
     "pid": 32088,
-    "uptime": 5627,
+    "uptime": 5683,
     "failures": 0,
     "activeJobCount": 7,
     "jobs": [
@@ -555,87 +561,56 @@
         "issueTitle": "Investigate ticket NPSM-93734",
         "snippet": "Auto-triggered investigation for new ticket NPSM-93734.\n\nTicket: NPSM-93734\nSummary: [112269458][AU] [Online Purchasing]",
         "pid": 30008,
-        "elapsed": 3835
+        "elapsed": 3891
       },
       {
         "issueNum": 1389,
         "issueTitle": "Investigate ticket GMT-24292",
         "snippet": "Auto-triggered investigation for new ticket GMT-24292.\n\nTicket: GMT-24292\nSummary: SMS_AU2 | full-vnEaRetailIndex-cronJo",
         "pid": 22936,
-        "elapsed": 2865
+        "elapsed": 2921
       },
       {
         "issueNum": 1390,
         "issueTitle": "Investigate ticket GMT-24227",
         "snippet": "Auto-triggered investigation for new ticket GMT-24227.\n\nTicket: GMT-24227\nSummary: SMS | NERP SO CREATE ERRORS for Multi",
         "pid": 38064,
-        "elapsed": 2771
+        "elapsed": 2827
       },
       {
         "issueNum": 1393,
         "issueTitle": "Investigate ticket NZHME-11520",
         "snippet": "Auto-triggered investigation for new ticket NZHME-11520.\n\nTicket: NZHME-11520\nSummary: Stuck order on Hybris - NZ Health",
         "pid": 16176,
-        "elapsed": 284
+        "elapsed": 340
       },
       {
         "issueNum": 1394,
         "issueTitle": "Investigate ticket THAME-18572",
         "snippet": "Auto-triggered investigation for new ticket THAME-18572.\n\nTicket: THAME-18572\nSummary: Stuck order on Hybris - TH Health",
         "pid": 23820,
-        "elapsed": 286
+        "elapsed": 342
       },
       {
         "issueNum": 1395,
         "issueTitle": "Investigate ticket VNME-30787",
         "snippet": "Auto-triggered investigation for new ticket VNME-30787.\n\nTicket: VNME-30787\nSummary: Stuck order on Hybris - VN Healthch",
         "pid": 26012,
-        "elapsed": 288
+        "elapsed": 343
       },
       {
         "issueNum": 1396,
         "issueTitle": "Investigate ticket SPHME-14218",
         "snippet": "Auto-triggered investigation for new ticket SPHME-14218.\n\nTicket: SPHME-14218\nSummary: Stuck order on Hybris - PH Health",
         "pid": 30792,
-        "elapsed": 289
+        "elapsed": 345
       }
     ],
     "startTime": "2026-11-29T04:33:07.158Z",
     "version": "v3",
     "lastResponseAt": "2026-11-29T05:50:12.991Z",
     "lastResponseIssue": 1385,
-    "ideSessions": [
-      {
-        "pid": 16608,
-        "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 10482,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
-        "lastExchange": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.sap/app/data-explorer/discover#?_a=h@5389b62&_g=h@c823129&_q=h@fd5d437 afterwards with the confluence links as 2sign ins together create issue",
-        "sessionId": "aryan-v1"
-      },
-      {
-        "pid": 4212,
-        "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 10414,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "draft comment",
-        "lastExchange": "draft comment",
-        "sessionId": "bin"
-      },
-      {
-        "pid": 16372,
-        "cwd": "c:\\windows",
-        "ageSeconds": 10408,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "windows",
-        "lastExchange": null,
-        "sessionId": "windows"
-      }
-    ],
+    "ideSessions": [],
     "activityLog": [
       {
         "id": "1795932128574-xm46yd",
@@ -6435,11 +6410,11 @@
         ]
       }
     },
-    "bridgeLogTail": "                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-11-29T06:07:00.679Z] STDOUT data for #1390: 8615 bytes\n[2026-11-29T06:07:00.685Z] LIVE events write for #1390: 271 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1390.txt\n[2026-11-29T06:07:02.569Z] STDOUT data for #1394: 895 bytes\n[2026-11-29T06:07:02.584Z] LIVE events write for #1394: 57 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1394.txt\n[2026-11-29T06:07:03.118Z] STDOUT data for #1390: 124 bytes\n[2026-11-29T06:07:03.121Z] LIVE events write for #1390: 272 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1390.txt\n[2026-11-29T06:07:06.136Z] STDOUT data for #1390: 153 bytes\n[2026-11-29T06:07:06.139Z] LIVE events write for #1390: 273 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1390.txt",
+    "bridgeLogTail": "[2026-11-29T06:07:26.024Z] STDOUT data for #1395: 138 bytes\n[2026-11-29T06:07:26.031Z] LIVE events write for #1395: 48 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1395.txt\n[2026-11-29T06:07:26.636Z] STDOUT data for #1395: 329 bytes\n[2026-11-29T06:07:26.644Z] LIVE events write for #1395: 49 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1395.txt\n[2026-11-29T06:07:26.779Z] STDOUT data for #1395: 963 bytes\n[2026-11-29T06:07:26.794Z] LIVE events write for #1395: 52 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1395.txt\n[2026-11-29T06:07:34.669Z] aipro stderr for #1388: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-11-29T05:22:45.347Z",
-      "ageMs": 2666830
+      "ageMs": 2716016
     },
     "watchdogLogTail": "[2026-11-29T04:43:05.305Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-11-29T04:43:08.267Z] Killed dashboard PID 20448\n[2026-11-29T04:43:19.494Z] DASHBOARD RESTART NEEDED: Dashboard process (PID 20448) not found\n[2026-11-29T04:43:22.553Z] Could not kill dashboard PID 20448: Command failed: taskkill /PID 20448 /F /T\n[2026-11-29T04:43:22.555Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:22.729Z] Dashboard started with PID 19968 (restart #4, 1 in last hour)\n[2026-11-29T04:43:28.920Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:29.158Z] Dashboard started with PID 19120 (restart #5, 2 in last hour)\n[2026-11-29T04:43:40.909Z] DUPLICATE jira-dashboard-server detected: PID 19968 — killing\n[2026-11-29T05:22:45.343Z] DUPLICATE watchdog detected: PID 37556 — killing",
     "jobOutputs": {}
@@ -6449,7 +6424,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-11-29T06:06:05.616Z",
+      "lastCheck": "2026-11-29T06:07:14.866Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6458,18 +6433,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-29T06:06:05.616Z",
+      "lastCheck": "2026-11-29T06:07:14.866Z",
       "downSince": "2026-11-29T04:43:30.573Z",
-      "downDuration": 4955043,
+      "downDuration": 5024293,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-29T06:06:05.616Z",
+      "lastCheck": "2026-11-29T06:07:14.866Z",
       "downSince": "2026-11-29T05:39:32.589Z",
-      "downDuration": 1593027,
+      "downDuration": 1662277,
       "alert": true
     }
   ],
