@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T06:16:46.427Z",
+  "generatedAt": "2026-11-29T06:17:34.176Z",
   "totalTickets": 10,
   "tickets": [
     {
@@ -231,9 +231,15 @@
       "url": "https://jira.secext.samsung.net/browse/GMT-24292",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-11-29T05:18:54.012Z"
+        "status": "found",
+        "excerpt": "SMS_AU2 | full-vnEaRetailIndex-cronJob | ABORTED\r\nGenerated: 2026-11-29T00:00:00Z\r\n\r\nIssue:\r\nThe full-vnEaRetailIndex-cronJob on the SMS_AU2 (Vietnam) cluster aborted with the error \"Error during indexer call: vnEaRetailIndex\". This is a recurring issue with 8 prior tickets raised over the past 12 months (GMT-24149, GMT-23533, GMT-19481, GMT-7703, GMT-7462, GMT-7349, GMT-5642), indicating an ongoing systemic problem with the Solr retail index for the Vietnam EA site.\r\n\r\nRCA:\r\nThe cronjob aborts due to an IndexerRuntimeException thrown by the Solr indexing pipeline when resolving the BackOrderMessage indexed property for certain products.\r\n\r\nThe root cause was definitively identified in the linked ticket VNME-25884. The error chain is:\r\n\r\n1. The full-vnEaRetailIndex-cronJob runs the Solr full indexer for the vnEaRetailIndex indexed type.\r\n2. During indexing, the Solr pipeline resolves indexed properties for each product using configured value resolvers.\r\n3. The BackOrderMessage property uses the resolver tokoProductBackOrderMessageResolver (class: TokoProductBackOrderMessageResolver), which calls TokoCommerceStockServiceImpl.getBackOrderMessage().\r\n4. The getBackOrderMessage() method requires site and catalog context to resolve backorder messaging components. When a product being indexed belongs to a catalog that is not part of the current site (vn_ea_showcase_loyalty), the CMS relation lookup fails.\r\n5. This throws de.hybris.platform.cms2.exceptions.CMSItemNotFoundException: \"Catalog [CatalogModel (...)] is not part of current site [vn_ea_showcase_loyalty]\".\r\n6. The exception propagates up as de.hybris.platform.solrfacetsearch.indexer.exceptions.IndexerRuntimeException: \"Failed to index item with PK ...: Failed to resolve values for item with PK: ..., by resolver: tokoProductBackOrderMessageResolver, for properties: [BackOrderMessage]\".\r\n7. The indexer aborts the entire cronjob run due to the unhandled exception.\r\n\r\nThe code path (verified):\r\n- TokoProductBackOrderMessageResolver.getAttributeValue() (line 13) delegates to tokoCommerceStockService.getBackOrderMessage(model)\r\n- TokoCommerceStockServiceImpl.getBackOrderMessage(ProductModel) (line 1442) delegates to getBackOrderMessage(product, DEFAULT_PRODUCT_QTY)\r\n- TokoCommerceStockServiceImpl.getBackOrderMessage(ProductModel, int) (line 1446) calls baseStoreService.getCurrentBaseStore() and then queries backorder config and CMS components\r\n- The CMS component lookup fails when the product catalog does not match the current site catalog, throwing CMSItemNotFoundException\r\n\r\nThis is a configuration issue, not a code bug. The Solr index configuration (vnEaRetailIndex) attempts to index products across catalogs, but the BackOrderMessage resolver requires products to be in a catalog that is associated with the current site (vn_ea_showcase_loyalty). When a product from an unrelated catalog is encountered during the full index, the resolver crashes.\r\n\r\nIn VNME-25884, the fix was to remove the Solr config for the vn_ea_showcase_loyalty site. However, the issue has recurred 8 times since then, indicating the fix was either temporary or a different trigger exists. The previous tickets show the cronjob typically succeeds on the next scheduled run, suggesting intermittent triggers (specific products in transient states or catalog synchronization timing).\r\n\r\nAll previous tickets were closed without code changes — either the next run succeeded or config adjustments were made by the Vietnam site team.\r\n\r\nPossible remediation:\r\n1. Immediate: Manually re-trigger the full-vnEaRetailIndex-cronJob from Backoffice. Based on 8 prior occurrences, the cronjob typically succeeds on the next run, suggesting the problematic product/catalog state is transient.\r\n2. Short-term: Review the cronjob logs (attachment 20261127_114906-7a11ff4b-5da0-4ea0-8266-512a534ad5d8.zip in the ticket) to identify the specific product PK that caused this abort. Check if that product's catalog assignment is incorrect.\r\n3. Long-term (code fix): Add a try-catch in TokoProductBackOrderMessageResolver.getAttributeValue() or TokoCommerceStockServiceImpl.getBackOrderMessage() to catch CMSItemNotFoundException and return null instead of propagating the exception. This would make the indexer skip the BackOrderMessage property for products whose catalogs don't match the current site, rather than aborting the entire index run. The getBackOrderMessage() method already returns null for products that are not in backorder state, so returning null for CMS-unresolvable products is consistent behaviour.\r\n4. Long-term (config fix): Ensure the vnEaRetailIndex Solr configuration only indexes products from catalogs that are properly associated with the vn_ea_showcase_loyalty site, preventing cross-catalog product indexing from triggering the CMS lookup failure.\r\n\r\nThis is the same recurring issue documented in VNME-25884, GMT-7703, GMT-7462, GMT-7349, GMT-5642, GMT-19481, GMT-23533, and GMT-24149. The Vietnam site team (t.animesh@samsung.com, manikanta.v1@samsung.com) previously resolved it by adjusting Solr config. Recommend escalating to them for a permanent fix.",
+        "sections": {
+          "issue": "The full-vnEaRetailIndex-cronJob on the SMS_AU2 (Vietnam) cluster aborted with the error \"Error during indexer call: vnEaRetailIndex\". This is a recurring issue with 8 prior tickets raised over the past 12 months (GMT-24149, GMT-23533, GMT-19481, GMT-7703, GMT-7462, GMT-7349, GMT-5642), indicating an ongoing systemic problem with the Solr retail index for the Vietnam EA site.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-29T06:16:53.990Z"
       }
     },
     {
@@ -411,6 +417,13 @@
     },
     "recentActivity": [
       {
+        "issueNum": 1389,
+        "title": "Investigate ticket GMT-24292",
+        "received": "2026-11-29T05:19:07.419Z",
+        "responded": "2026-11-29T06:17:32.848Z",
+        "responseSnippet": "Let me start the investigation. I'll read learnings, check for existing RCA files, and search for relevant scripts and codebase references in parallel.Lock file already exists from the auto-trigger. No RCA or cache yet — first investigation. This is a cronjob ABORTED issue, not a stuck order. Let me fetch the ticket details using the workflow MCP and look for relevant cronjob code.Ticket fetched. This is a cronjob abort issue — `full-vnEaRetailIndex-cronJob` on SMS_AU2 cluster, recurring with \"E"
+      },
+      {
         "issueNum": 1390,
         "title": "Investigate ticket GMT-24227",
         "received": "2026-11-29T05:20:41.559Z",
@@ -451,13 +464,6 @@
         "received": "2026-11-29T04:41:23.337Z",
         "responded": "2026-11-29T05:50:12.968Z",
         "responseSnippet": "Now let me start the investigation. I'll read past learnings, check for existing RCA files, create the lock file, and run the session-start scan for task observer.There's an existing lock file but no RCA or cache file - meaning a previous investigation was started but not completed. Let me read the lock and then proceed fresh.Lock is from today - the auto-trigger that created this session. Let me fetch the ticket and check for the Aryantone style file.Good, I have the ticket details and Aryanton"
-      },
-      {
-        "issueNum": 1389,
-        "title": "Investigate ticket GMT-24292",
-        "received": "2026-11-29T05:19:07.419Z",
-        "responded": "",
-        "responseSnippet": ""
       },
       {
         "issueNum": 1388,
@@ -552,59 +558,92 @@
       }
     ],
     "pid": 32088,
-    "uptime": 6216,
+    "uptime": 6266,
     "failures": 0,
-    "activeJobCount": 6,
+    "activeJobCount": 5,
     "jobs": [
       {
         "issueNum": 1388,
         "issueTitle": "Investigate ticket NPSM-93734",
         "snippet": "Auto-triggered investigation for new ticket NPSM-93734.\n\nTicket: NPSM-93734\nSummary: [112269458][AU] [Online Purchasing]",
         "pid": 30008,
-        "elapsed": 4424
-      },
-      {
-        "issueNum": 1389,
-        "issueTitle": "Investigate ticket GMT-24292",
-        "snippet": "Auto-triggered investigation for new ticket GMT-24292.\n\nTicket: GMT-24292\nSummary: SMS_AU2 | full-vnEaRetailIndex-cronJo",
-        "pid": 22936,
-        "elapsed": 3454
+        "elapsed": 4475
       },
       {
         "issueNum": 1393,
         "issueTitle": "Investigate ticket NZHME-11520",
         "snippet": "Auto-triggered investigation for new ticket NZHME-11520.\n\nTicket: NZHME-11520\nSummary: Stuck order on Hybris - NZ Health",
         "pid": 16176,
-        "elapsed": 873
+        "elapsed": 924
       },
       {
         "issueNum": 1394,
         "issueTitle": "Investigate ticket THAME-18572",
         "snippet": "Auto-triggered investigation for new ticket THAME-18572.\n\nTicket: THAME-18572\nSummary: Stuck order on Hybris - TH Health",
         "pid": 23820,
-        "elapsed": 875
+        "elapsed": 926
       },
       {
         "issueNum": 1395,
         "issueTitle": "Investigate ticket VNME-30787",
         "snippet": "Auto-triggered investigation for new ticket VNME-30787.\n\nTicket: VNME-30787\nSummary: Stuck order on Hybris - VN Healthch",
         "pid": 26012,
-        "elapsed": 877
+        "elapsed": 927
       },
       {
         "issueNum": 1396,
         "issueTitle": "Investigate ticket SPHME-14218",
         "snippet": "Auto-triggered investigation for new ticket SPHME-14218.\n\nTicket: SPHME-14218\nSummary: Stuck order on Hybris - PH Health",
         "pid": 30792,
-        "elapsed": 878
+        "elapsed": 928
       }
     ],
     "startTime": "2026-11-29T04:33:07.158Z",
     "version": "v3",
-    "lastResponseAt": "2026-11-29T06:08:42.883Z",
-    "lastResponseIssue": 1390,
-    "ideSessions": [],
+    "lastResponseAt": "2026-11-29T06:17:32.888Z",
+    "lastResponseIssue": 1389,
+    "ideSessions": [
+      {
+        "pid": 16608,
+        "cwd": "c:\\users\\aryan.v1",
+        "ageSeconds": 11119,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
+        "lastExchange": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.sap/app/data-explorer/discover#?_a=h@5389b62&_g=h@c823129&_q=h@fd5d437 afterwards with the confluence links as 2sign ins together create issue",
+        "sessionId": "aryan-v1"
+      },
+      {
+        "pid": 4212,
+        "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
+        "ageSeconds": 11050,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "assign all these 4 tickets to me",
+        "lastExchange": "assign all these 4 tickets to me",
+        "sessionId": "bin"
+      },
+      {
+        "pid": 16372,
+        "cwd": "c:\\windows",
+        "ageSeconds": 11044,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "windows",
+        "lastExchange": null,
+        "sessionId": "windows"
+      }
+    ],
     "activityLog": [
+      {
+        "id": "1795933052894-8bzr71",
+        "timestamp": "2026-11-29T06:17:32.894Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket GMT-24292",
+        "detail": "Let me start the investigation. I'll read learnings, check for existing RCA files, and search for relevant scripts and codebase references in parallel.Lock file already exists from the auto-trigger. N",
+        "status": "success"
+      },
       {
         "id": "1795932522888-qbyqzn",
         "timestamp": "2026-11-29T06:08:42.888Z",
@@ -863,15 +902,6 @@
         "type": "agent-response",
         "source": "bridge",
         "title": "Investigate ticket THAME-18544",
-        "detail": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 42",
-        "status": "success"
-      },
-      {
-        "id": "1795733626901-kje309",
-        "timestamp": "2026-11-26T22:53:46.901Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket NPSM-92407",
         "detail": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 42",
         "status": "success"
       }
@@ -6329,13 +6359,15 @@
         "issueNum": 1389,
         "title": "Investigate ticket GMT-24292",
         "startTime": "2026-11-29T05:19:08.722Z",
-        "status": "thinking",
+        "status": "done",
         "commandHistory": [
           {
             "title": "Investigate ticket GMT-24292",
             "time": "2026-11-29T05:19:08.722Z"
           }
-        ]
+        ],
+        "endTime": "2026-11-29T06:17:32.898Z",
+        "lastOutput": "Let me start the investigation. I'll read learnings, check for existing RCA files, and search for relevant scripts and codebase references in parallel.Lock file already exists from the auto-trigger. No RCA or cache yet — first investigation. This is a cronjob ABORTED issue, not a stuck order. Let me fetch the ticket details using the workflow MCP and look for relevant cronjob code.Ticket fetched. This is a cronjob abort issue — `full-vnEaRetailIndex-cronJob` on SMS_AU2 cluster, recurring with \"E"
       },
       "1390": {
         "sessionId": "d4871c2d-a5c2-44dd-85e5-eb3b9493823c",
@@ -6405,11 +6437,11 @@
         ]
       }
     },
-    "bridgeLogTail": "[2026-11-29T06:16:44.006Z] LIVE events write for #1389: 321 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1389.txt\n[2026-11-29T06:16:44.395Z] aipro stderr for #1389: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\n[2026-11-29T06:16:53.905Z] STDOUT data for #1389: 5406 bytes\n[2026-11-29T06:16:53.907Z] LIVE events write for #1389: 322 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1389.txt\n[2026-11-29T06:16:54.041Z] STDOUT data for #1389: 124 bytes\n[2026-11-29T06:16:54.043Z] LIVE events write for #1389: 323 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1389.txt\n[2026-11-29T06:16:55.645Z] STDOUT data for #1389: 178 bytes\n[2026-11-29T06:16:55.652Z] LIVE events write for #1389: 324 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1389.txt",
+    "bridgeLogTail": "[2026-11-29T06:17:34.339Z] STDOUT data for #1388: 111 bytes\n[2026-11-29T06:17:34.343Z] LIVE events write for #1388: 397 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:17:34.360Z] STDOUT data for #1388: 117 bytes\n[2026-11-29T06:17:34.364Z] LIVE events write for #1388: 398 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:17:34.376Z] STDOUT data for #1388: 107 bytes\n[2026-11-29T06:17:34.385Z] LIVE events write for #1388: 399 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:17:34.399Z] STDOUT data for #1388: 112 bytes\n[2026-11-29T06:17:34.402Z] LIVE events write for #1388: 400 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:17:34.414Z] STDOUT data for #1388: 118 bytes\n[2026-11-29T06:17:34.432Z] LIVE events write for #1388: 401 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:17:34.444Z] STDOUT data for #1388: 107 bytes\n[2026-11-29T06:17:34.450Z] LIVE events write for #1388: 402 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:17:34.458Z] STDOUT data for #1388: 108 bytes\n[2026-11-29T06:17:34.469Z] LIVE events write for #1388: 403 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:17:34.487Z] STDOUT data for #1388: 115 bytes\n[2026-11-29T06:17:34.561Z] LIVE events write for #1388: 404 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:17:35.931Z] STDOUT data for #1388: 497 bytes\n[2026-11-29T06:17:35.939Z] LIVE events write for #1388: 405 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt\n[2026-11-29T06:17:36.385Z] STDOUT data for #1388: 988 bytes\n[2026-11-29T06:17:37.023Z] LIVE events write for #1388: 407 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1388.txt",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-11-29T05:22:45.347Z",
-      "ageMs": 3251498
+      "ageMs": 3299221
     },
     "watchdogLogTail": "[2026-11-29T04:43:05.305Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-11-29T04:43:08.267Z] Killed dashboard PID 20448\n[2026-11-29T04:43:19.494Z] DASHBOARD RESTART NEEDED: Dashboard process (PID 20448) not found\n[2026-11-29T04:43:22.553Z] Could not kill dashboard PID 20448: Command failed: taskkill /PID 20448 /F /T\n[2026-11-29T04:43:22.555Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:22.729Z] Dashboard started with PID 19968 (restart #4, 1 in last hour)\n[2026-11-29T04:43:28.920Z] Starting jira-dashboard-server.js...\n[2026-11-29T04:43:29.158Z] Dashboard started with PID 19120 (restart #5, 2 in last hour)\n[2026-11-29T04:43:40.909Z] DUPLICATE jira-dashboard-server detected: PID 19968 — killing\n[2026-11-29T05:22:45.343Z] DUPLICATE watchdog detected: PID 37556 — killing",
     "jobOutputs": {}
@@ -6419,7 +6451,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-11-29T06:16:21.694Z",
+      "lastCheck": "2026-11-29T06:17:22.141Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6428,18 +6460,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-29T06:16:21.694Z",
+      "lastCheck": "2026-11-29T06:17:22.141Z",
       "downSince": "2026-11-29T04:43:30.573Z",
-      "downDuration": 5571121,
+      "downDuration": 5631568,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-29T06:16:21.694Z",
+      "lastCheck": "2026-11-29T06:17:22.141Z",
       "downSince": "2026-11-29T05:39:32.589Z",
-      "downDuration": 2209105,
+      "downDuration": 2269552,
       "alert": true
     }
   ],
