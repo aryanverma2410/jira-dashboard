@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T13:47:15.520Z",
+  "generatedAt": "2026-11-30T13:48:03.305Z",
   "totalTickets": 12,
   "tickets": [
     {
@@ -281,9 +281,15 @@
       "url": "https://jira.secext.samsung.net/browse/TWME-7546",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-11-30T13:01:51.909Z"
+        "status": "found",
+        "excerpt": "# RCA: TWME-7546\nHealthcheck Order Stuck - Taiwan - 30/11/2026\nGenerated: 2026-11-30T19:17:18.888Z\n\nIssue:\nOrder TW261128-01365659 (created 2026/11/28) is stuck at ORDER_SPLIT status. The consignment process errored at the sendConsignmentToWarehouse action with an Internal Error. The consignment is at WAITING_FOR_TRANSFER status. This is a healthcheck-flagged order requiring remediation.\n\nRCA:\nThe consignment business process for order TW261128-01365659 failed at the sendConsignmentToWarehouse action node. This action delegates to TokoWarehouseAdapter.sendConsignmentToWarehouse() which communicates with the downstream warehouse system (GERP or Bifrost depending on the region configuration). The \"Internal Error\" message indicates the warehouse adapter encountered a transient integration failure during this call — most commonly an I/O timeout, connection reset, or socket timeout when communicating with the external warehouse/ERP system.\n\nThis is a well-known and well-documented error pattern across the Samsung Toko platform. Jira cross-reference found 1033 resolved tickets with the same sendConsignmentToWarehouse error across all regions (TW, TR, PK, MX, CL, PL, NG, ID, AU, UAME, EHME). In the Taiwan region specifically, TWME-5987 (order TW251013-87154216, same error: \"sendConsignmentToWarehouse: I/O error: Read timed out\") and TWME-6512 (20 orders stuck at ORDER_SPLIT, same pattern) were both resolved by retriggering the consignment process from the waitForSendToWarehouse wait node.\n\nThe root cause is a transient external system communication failure at the sendConsignmentToWarehouse action. The consignment process enters ERROR state because the warehouse adapter call fails. The order remains at ORDER_SPLIT because the consignment never progresses past WAITING_FOR_TRANSFER. No data corruption or configuration defect is involved — the order and consignment data are intact, and the process can be safely restarted from the waitForSendToWarehouse wait node.\n\nIMPORTANT LIMITATION: HAC PROD authentication was unavailable during this investigation (auth failed for hac-direct.cjs and flexi-order-full.cjs). DB state could not be verified directly. The RCA is based on: (1) the ticket description and comment confirming the error, (2) 1033 Jira cross-referenced tickets with identical error patterns, (3) codebase trace of the sendConsignmentToWarehouse action path. The DB state should be verified before executing remediation to confirm the consignment process is still in ERROR state and has not been auto-remediated.\n\nPossible remediation:\n1. Verify the consignment process state via HAC (once auth is restored) — confirm the consignment for TW261128-01365659 is still in ERROR state at sendConsignmentToWarehouse.\n2. Reuse the approved REUSABLE PC ticket PC-54582 (Closed, approved) which has an idempotent script for exactly this error pattern: script-PKHME-942-retrigger-consignment-process.groovy. The script restarts the consignment process from the waitForSendToWarehouse wait node.\n3. Copy the script, update the order list to include TW261128-01365659, update the ITGC header to reference PC-54582(TWME-7546), and execute on PROD HAC.\n4. The script is idempotent — it only restarts consignment processes that are in ERROR state at sendConsignmentToWarehouse. Consignments that have already progressed are skipped.\n5. After execution, verify the order moves past ORDER_SPLIT to the next status (typically SHIPPING_REQUESTED or READY for pickup).\n\nReusable PC ticket: PC-54582 (https://jira.secext.samsung.net/browse/PC-54582)\nScript template: script-PKHME-942-retrigger-consignment-process.groovy\nSimilar PC for reference: PC-54800 (https://jira.secext.samsung.net/browse/PC-54800)\n\n## Remediation\nRemediation type: consignment-retrigger (sendConsignmentToWarehouse ERROR restart)\nReusable PC: PC-54582 (Closed, REUSABLE label, approved by D2C team)\nScript: script-PKHME-942-retrigger-consignment-process.groovy — copy and update order list to TW261128-01365659, update ITGC header to PC-54582(TWME-7546)",
+        "sections": {
+          "issue": "Order TW261128-01365659 (created 2026/11/28) is stuck at ORDER_SPLIT status. The consignment process errored at the sendConsignmentToWarehouse action with an Internal Error. The consignment is at WAITING_FOR_TRANSFER status. This is a healthcheck-flagged order requiring remediation.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-30T13:47:19.232Z"
       }
     },
     {
@@ -500,6 +506,13 @@
     },
     "recentActivity": [
       {
+        "issueNum": 1439,
+        "title": "Investigate ticket TWME-7546",
+        "received": "2026-11-30T13:02:04.391Z",
+        "responded": "2026-11-30T13:47:40.159Z",
+        "responseSnippet": "Let me read the existing lock file and fetch the ticket details in parallel.Good, I have the ticket details. Order: TW261128-01365659, stuck at ORDER_SPLIT with \"sendConsignmentToWarehouse: Internal Error\". Now launching the parallel investigation fan-out.HAC authentication failed. Let me set up the HAC environment properly and find the Aryantone reference.Now let me retry HAC with proper env setup and also search Jira for similar tickets and find Aryantone.HAC auth is failing. Let me search for"
+      },
+      {
         "issueNum": 1444,
         "title": "Investigate ticket SPHME-14222",
         "received": "2026-11-30T13:05:01.586Z",
@@ -531,13 +544,6 @@
         "issueNum": 1440,
         "title": "Investigate ticket IDME-11854",
         "received": "2026-11-30T13:03:27.079Z",
-        "responded": "",
-        "responseSnippet": ""
-      },
-      {
-        "issueNum": 1439,
-        "title": "Investigate ticket TWME-7546",
-        "received": "2026-11-30T13:02:04.391Z",
         "responded": "",
         "responseSnippet": ""
       },
@@ -641,48 +647,41 @@
       }
     ],
     "pid": 21100,
-    "uptime": 5415,
+    "uptime": 5460,
     "failures": 0,
-    "activeJobCount": 4,
+    "activeJobCount": 3,
     "jobs": [
       {
         "issueNum": 1438,
         "issueTitle": "Investigate ticket VNME-30821",
         "snippet": "Auto-triggered investigation for new ticket VNME-30821.\n\nTicket: VNME-30821\nSummary: Healthcheck Order Stuck - Vietnam -",
         "pid": 1596,
-        "elapsed": 2756
-      },
-      {
-        "issueNum": 1439,
-        "issueTitle": "Investigate ticket TWME-7546",
-        "snippet": "Auto-triggered investigation for new ticket TWME-7546.\n\nTicket: TWME-7546\nSummary: Healthcheck Order Stuck - Taiwan - 30",
-        "pid": 26772,
-        "elapsed": 2709
+        "elapsed": 2802
       },
       {
         "issueNum": 1440,
         "issueTitle": "Investigate ticket IDME-11854",
         "snippet": "Auto-triggered investigation for new ticket IDME-11854.\n\nTicket: IDME-11854\nSummary: Healthcheck Order Stuck - Indonesia",
         "pid": 19104,
-        "elapsed": 2626
+        "elapsed": 2672
       },
       {
         "issueNum": 1441,
         "issueTitle": "Investigate ticket NZHME-11526",
         "snippet": "Auto-triggered investigation for new ticket NZHME-11526.\n\nTicket: NZHME-11526\nSummary: Healthcheck Order Stuck - New Zea",
         "pid": 14620,
-        "elapsed": 2579
+        "elapsed": 2625
       }
     ],
     "startTime": "2026-11-30T12:17:00.565Z",
     "version": "v3",
-    "lastResponseAt": "2026-11-30T13:35:09.849Z",
-    "lastResponseIssue": 1444,
+    "lastResponseAt": "2026-11-30T13:47:40.407Z",
+    "lastResponseIssue": 1439,
     "ideSessions": [
       {
         "pid": 20900,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 9245,
+        "ageSeconds": 9292,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -692,7 +691,7 @@
       {
         "pid": 20872,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 7292,
+        "ageSeconds": 7338,
         "status": "running",
         "isChild": false,
         "taskSummary": "close THAME-18587 with comment saying that the orders have moved forward. remove duplicated order...",
@@ -702,7 +701,7 @@
       {
         "pid": 28480,
         "cwd": "c:\\windows",
-        "ageSeconds": 7289,
+        "ageSeconds": 7335,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -711,6 +710,15 @@
       }
     ],
     "activityLog": [
+      {
+        "id": "1796046460452-c89ysi",
+        "timestamp": "2026-11-30T13:47:40.452Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket TWME-7546",
+        "detail": "Let me read the existing lock file and fetch the ticket details in parallel.Good, I have the ticket details. Order: TW261128-01365659, stuck at ORDER_SPLIT with \"sendConsignmentToWarehouse: Internal E",
+        "status": "success"
+      },
       {
         "id": "1796045709860-pr3bw6",
         "timestamp": "2026-11-30T13:35:09.860Z",
@@ -970,15 +978,6 @@
         "source": "aryanverma2410",
         "title": "Investigate ticket VNME-30787",
         "detail": "#1395",
-        "status": "pending"
-      },
-      {
-        "id": "1795932124677-m182ke",
-        "timestamp": "2026-11-29T06:02:04.677Z",
-        "type": "command",
-        "source": "aryanverma2410",
-        "title": "Investigate ticket SPHME-14218",
-        "detail": "#1396",
         "status": "pending"
       }
     ],
@@ -6613,13 +6612,15 @@
         "issueNum": 1439,
         "title": "Investigate ticket TWME-7546",
         "startTime": "2026-11-30T13:02:05.573Z",
-        "status": "thinking",
+        "status": "done",
         "commandHistory": [
           {
             "title": "Investigate ticket TWME-7546",
             "time": "2026-11-30T13:02:05.573Z"
           }
-        ]
+        ],
+        "endTime": "2026-11-30T13:47:40.500Z",
+        "lastOutput": "Let me read the existing lock file and fetch the ticket details in parallel.Good, I have the ticket details. Order: TW261128-01365659, stuck at ORDER_SPLIT with \"sendConsignmentToWarehouse: Internal Error\". Now launching the parallel investigation fan-out.HAC authentication failed. Let me set up the HAC environment properly and find the Aryantone reference.Now let me retry HAC with proper env setup and also search Jira for similar tickets and find Aryantone.HAC auth is failing. Let me search for"
       },
       "1440": {
         "sessionId": "0683e666-80e7-4d74-9d5f-e9a8c671a1ea",
@@ -6693,11 +6694,11 @@
         "lastOutput": "I'll investigate ticket SPHME-14222 using the investigate workflow. Let me start by activating the required skills and fetching the ticket details.Now let me execute Phase 0 — read past learnings, check for existing RCA/cache files, and fetch the ticket. I'll run these in parallel.Found a lock file. Let me check if it's stale (older than 2 hours) and read its content.The lock is fresh from the auto-trigger. No existing RCA or cache files — this is a fresh investigation. Let me fetch the Jira tic"
       }
     },
-    "bridgeLogTail": "[2026-11-30T13:47:15.643Z] LIVE events write for #1439: 188 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1439.txt\n[2026-11-30T13:47:15.658Z] STDOUT data for #1439: 182 bytes\n[2026-11-30T13:47:15.672Z] LIVE events write for #1439: 189 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1439.txt\n[2026-11-30T13:47:18.825Z] STDOUT data for #1439: 149 bytes\n[2026-11-30T13:47:18.836Z] LIVE events write for #1439: 190 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1439.txt\n[2026-11-30T13:47:20.737Z] STDOUT data for #1439: 193 bytes\n[2026-11-30T13:47:20.845Z] LIVE events write for #1439: 191 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1439.txt\n[2026-11-30T13:47:24.640Z] aipro stderr for #1439: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49",
+    "bridgeLogTail": "[2026-11-30T13:48:03.503Z] STDOUT data for #1440: 105 bytes\n[2026-11-30T13:48:03.513Z] LIVE events write for #1440: 202 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:48:03.518Z] STDOUT data for #1440: 239 bytes\n[2026-11-30T13:48:03.528Z] LIVE events write for #1440: 204 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:48:03.533Z] STDOUT data for #1440: 113 bytes\n[2026-11-30T13:48:03.542Z] LIVE events write for #1440: 205 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:48:03.547Z] STDOUT data for #1440: 233 bytes\n[2026-11-30T13:48:03.559Z] LIVE events write for #1440: 207 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:48:03.565Z] STDOUT data for #1440: 241 bytes\n[2026-11-30T13:48:03.579Z] LIVE events write for #1440: 209 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:48:03.585Z] STDOUT data for #1440: 232 bytes\n[2026-11-30T13:48:03.595Z] LIVE events write for #1440: 211 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:48:03.602Z] STDOUT data for #1440: 108 bytes\n[2026-11-30T13:48:03.617Z] LIVE events write for #1440: 212 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:48:03.625Z] STDOUT data for #1440: 339 bytes\n[2026-11-30T13:48:03.637Z] LIVE events write for #1440: 215 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:48:04.315Z] STDOUT data for #1440: 355 bytes\n[2026-11-30T13:48:04.328Z] LIVE events write for #1440: 216 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:48:04.344Z] STDOUT data for #1440: 878 bytes\n[2026-11-30T13:48:04.355Z] LIVE events write for #1440: 218 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-11-30T12:17:00.199Z",
-      "ageMs": 5425539
+      "ageMs": 5471377
     },
     "watchdogLogTail": "[2026-11-30T12:16:25.258Z] Bridge started with PID 29592 (restart #9, 8 in last hour)\n[2026-11-30T12:16:27.170Z] RESTART NEEDED: Bridge process (PID 29592) not found\n[2026-11-30T12:16:29.367Z] Could not kill PID 29592: Command failed: taskkill /PID 29592 /F /T\n[2026-11-30T12:16:42.547Z] Starting bridge.js...\n[2026-11-30T12:16:42.730Z] Bridge started with PID 23788 (restart #10, 9 in last hour)\n[2026-11-30T12:16:46.301Z] DUPLICATE \\\\bridge.js detected: PID 26228 — killing\n[2026-11-30T12:16:48.496Z] RESTART NEEDED: Bridge process (PID 23788) not found\n[2026-11-30T12:16:50.941Z] Could not kill PID 23788: Command failed: taskkill /PID 23788 /F /T\n[2026-11-30T12:16:59.947Z] Starting bridge.js...\n[2026-11-30T12:17:00.198Z] Bridge started with PID 21100 (restart #11, 10 in last hour)",
     "jobOutputs": {}
@@ -6707,7 +6708,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-11-30T13:47:00.071Z",
+      "lastCheck": "2026-11-30T13:48:00.033Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6716,18 +6717,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-30T13:47:00.071Z",
+      "lastCheck": "2026-11-30T13:48:00.033Z",
       "downSince": "2026-11-30T07:57:22.161Z",
-      "downDuration": 20977910,
+      "downDuration": 21037872,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-30T13:47:00.071Z",
+      "lastCheck": "2026-11-30T13:48:00.033Z",
       "downSince": "2026-11-30T07:57:22.161Z",
-      "downDuration": 20977910,
+      "downDuration": 21037872,
       "alert": true
     }
   ],
