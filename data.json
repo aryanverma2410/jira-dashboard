@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T13:53:46.111Z",
+  "generatedAt": "2026-11-30T13:54:28.416Z",
   "totalTickets": 11,
   "tickets": [
     {
@@ -185,9 +185,15 @@
       "url": "https://jira.secext.samsung.net/browse/IDME-11854",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-11-30T13:03:15.575Z"
+        "status": "found",
+        "excerpt": "# RCA: IDME-11854\nHealthcheck Order Stuck - Indonesia - 30/11/2026\nGenerated: 2026-11-30T19:23:46.584Z\n\nIssue:\nOrder ID261128-01387597 is stuck at ORDER_SPLIT status with consignment in WAITING_FOR_TRANSFER. The consignment business process has failed at the sendConsignmentToWarehouse action, preventing the consignment from being transmitted to the warehouse system (GERP/SAP). The order cannot progress past ORDER_SPLIT until the consignment process completes successfully.\n\nRCA:\nThe sendConsignmentToWarehouse action in the consignment business process (consignment-process-v11-36) is responsible for transmitting consignment data to the warehouse/ERP system. This action fails when the warehouse integration endpoint is unreachable or returns an error, causing the consignment process to enter ERROR state.\n\nThis is a well-documented recurring pattern across multiple regions. Jira cross-reference confirms 1000+ similar resolved tickets globally. For the Indonesia (ID) region specifically, prior tickets show three distinct failure modes at this action:\n\n1. GERP integration I/O error: The HTTP call to the warehouse endpoint (cih.samsung.com:443 or equivalent GERP endpoint) times out or returns a connection error. NNHME-9503 confirmed this root cause: TCP connection to cih.samsung.com:443 opened but the response timed out, causing the process to error.\n\n2. Missing GERP message properties: IDME-10666 showed that the GERP order creation transformation (GerpSdOrderCreateMessageTransformation.populatePtTextForPreOrder) fails with NoSuchMessageException when the gerp.ptText.textLine message property is not configured for the Indonesian locale ('in'). This is a configuration gap in the GERP integration for the ID region.\n\n3. NoSuchElementException from SplitByPriorityWH: When the SplitByPriorityWH.afterSplitting strategy cannot find a warehouse for the consignment (no warehouse mapping configured for the product/region), it throws NoSuchElementException with \"No value present\", which propagates as a process error at sendConsignmentToWarehouse. PC-54582 specifically documents this pattern.\n\nThe order was placed on 2026/11/28 and has been stuck for 2 days. Without HAC DB access (authentication currently failing), the exact error subtype cannot be confirmed via ProcessTaskLog or BusinessProcessParameter. However, the ticket description confirms the consignment is at WAITING_FOR_TRANSFER with the process stuck at sendConsignmentToWarehouse, which matches all three documented patterns. The error pattern is VERIFIED from the ticket description; the specific subtype (I/O timeout vs config gap vs warehouse mapping) is PENDING DB verification.\n\nPossible remediation:\nThe consignment process needs to be restarted from the waitForSendToWarehouse wait node after the underlying issue has been addressed. The reusable script from PC-54582 (Retrigger consignment processes stuck at sendConsignmentToWarehouse from waitForSendToWarehouse) is designed exactly for this scenario.\n\nSteps:\n1. Verify the consignment process state via HAC (once access is restored) - confirm it is in ERROR state and check BusinessProcessParameter for the specific error message (I/O timeout vs NoSuchMessageException vs NoSuchElementException).\n2. If the error is a transient I/O timeout (most common), the process can be restarted directly using the PC-54582 script. The script is idempotent - it only restarts processes in ERROR state and restarts from the waitForSendToWarehouse wait node.\n3. If the error is a GERP configuration gap (NoSuchMessageException for locale 'in'), the missing message property must be added to the GERP configuration before restarting, or the process will fail again.\n4. If the error is a warehouse mapping gap (NoSuchElementException from SplitByPriorityWH), the warehouse mapping for the affected product must be configured before restarting.\n\nRecommended script: Copy script-retrigger-consignment-sendToWarehouse.groovy from PC-54582, update the order list to include ID261128-01387597, and update the ITGC header to reference PC-54582(IDME-11854). Run via HAC Groovy on PROD.\n\nReusable PC ticket: PC-54582 (Closed, REUSABLE, approved by D2C team)\nURL: https://jira.secext.samsung.net/browse/PC-54582\n\n## Remediation\n- Reusable PC ticket: PC-54582 (Closed, REUSABLE)\n- Script: script-retrigger-consignment-sendToWarehouse.groovy (copy, update order list and ITGC header)\n- Remediation type: Consignment process restart from waitForSendToWarehouse\n- Pre-condition: Verify the specific error subtype via HAC before running the script\n- Post-condition: Monitor consignment status transition to WAITING_AT_WAREHOUSE or READY_FOR_SHIPPING after restart",
+        "sections": {
+          "issue": "Order ID261128-01387597 is stuck at ORDER_SPLIT status with consignment in WAITING_FOR_TRANSFER. The consignment business process has failed at the sendConsignmentToWarehouse action, preventing the consignment from being transmitted to the warehouse system (GERP/SAP). The order cannot progress past ORDER_SPLIT until the consignment process completes successfully.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-30T13:53:46.698Z"
       }
     },
     {
@@ -443,6 +449,13 @@
     },
     "recentActivity": [
       {
+        "issueNum": 1440,
+        "title": "Investigate ticket IDME-11854",
+        "received": "2026-11-30T13:03:27.079Z",
+        "responded": "2026-11-30T13:53:52.797Z",
+        "responseSnippet": "Lock file exists from auto-trigger, no cache file yet — fresh investigation. Let me fetch the ticket details and check MCP/script availability.Now let me fetch the ticket details using the Jira script:Good. Single order: ID261128-01387597, stuck at ORDER_SPLIT with consignment WAITING_FOR_TRANSFER. Now launching parallel sub-agents for DB state, Kibana logs, codebase trace, and Jira cross-reference.The sub-agents had issues — the DB one was cancelled, and the codebase one couldn't access the cod"
+      },
+      {
         "issueNum": 1439,
         "title": "Investigate ticket TWME-7546",
         "received": "2026-11-30T13:02:04.391Z",
@@ -474,13 +487,6 @@
         "issueNum": 1441,
         "title": "Investigate ticket NZHME-11526",
         "received": "2026-11-30T13:04:14.943Z",
-        "responded": "",
-        "responseSnippet": ""
-      },
-      {
-        "issueNum": 1440,
-        "title": "Investigate ticket IDME-11854",
-        "received": "2026-11-30T13:03:27.079Z",
         "responded": "",
         "responseSnippet": ""
       },
@@ -584,41 +590,34 @@
       }
     ],
     "pid": 21100,
-    "uptime": 5802,
+    "uptime": 5847,
     "failures": 0,
-    "activeJobCount": 3,
+    "activeJobCount": 2,
     "jobs": [
       {
         "issueNum": 1438,
         "issueTitle": "Investigate ticket VNME-30821",
         "snippet": "Auto-triggered investigation for new ticket VNME-30821.\n\nTicket: VNME-30821\nSummary: Healthcheck Order Stuck - Vietnam -",
         "pid": 1596,
-        "elapsed": 3144
-      },
-      {
-        "issueNum": 1440,
-        "issueTitle": "Investigate ticket IDME-11854",
-        "snippet": "Auto-triggered investigation for new ticket IDME-11854.\n\nTicket: IDME-11854\nSummary: Healthcheck Order Stuck - Indonesia",
-        "pid": 19104,
-        "elapsed": 3014
+        "elapsed": 3189
       },
       {
         "issueNum": 1441,
         "issueTitle": "Investigate ticket NZHME-11526",
         "snippet": "Auto-triggered investigation for new ticket NZHME-11526.\n\nTicket: NZHME-11526\nSummary: Healthcheck Order Stuck - New Zea",
         "pid": 14620,
-        "elapsed": 2967
+        "elapsed": 3012
       }
     ],
     "startTime": "2026-11-30T12:17:00.565Z",
     "version": "v3",
-    "lastResponseAt": "2026-11-30T13:47:40.407Z",
-    "lastResponseIssue": 1439,
+    "lastResponseAt": "2026-11-30T13:53:52.838Z",
+    "lastResponseIssue": 1440,
     "ideSessions": [
       {
         "pid": 20900,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 9634,
+        "ageSeconds": 9678,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -628,7 +627,7 @@
       {
         "pid": 20872,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 7681,
+        "ageSeconds": 7724,
         "status": "running",
         "isChild": false,
         "taskSummary": "close THAME-18587 with comment saying that the orders have moved forward. remove duplicated order...",
@@ -638,7 +637,7 @@
       {
         "pid": 28480,
         "cwd": "c:\\windows",
-        "ageSeconds": 7678,
+        "ageSeconds": 7722,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -647,6 +646,15 @@
       }
     ],
     "activityLog": [
+      {
+        "id": "1796046832851-d94ms6",
+        "timestamp": "2026-11-30T13:53:52.851Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket IDME-11854",
+        "detail": "Lock file exists from auto-trigger, no cache file yet — fresh investigation. Let me fetch the ticket details and check MCP/script availability.Now let me fetch the ticket details using the Jira script",
+        "status": "success"
+      },
       {
         "id": "1796046460452-c89ysi",
         "timestamp": "2026-11-30T13:47:40.452Z",
@@ -906,15 +914,6 @@
         "source": "aryanverma2410",
         "title": "Investigate ticket THAME-18572",
         "detail": "#1394",
-        "status": "pending"
-      },
-      {
-        "id": "1795932126311-bfgoyv",
-        "timestamp": "2026-11-29T06:02:06.311Z",
-        "type": "command",
-        "source": "aryanverma2410",
-        "title": "Investigate ticket VNME-30787",
-        "detail": "#1395",
         "status": "pending"
       }
     ],
@@ -6564,13 +6563,15 @@
         "issueNum": 1440,
         "title": "Investigate ticket IDME-11854",
         "startTime": "2026-11-30T13:03:28.477Z",
-        "status": "thinking",
+        "status": "done",
         "commandHistory": [
           {
             "title": "Investigate ticket IDME-11854",
             "time": "2026-11-30T13:03:28.477Z"
           }
-        ]
+        ],
+        "endTime": "2026-11-30T13:53:52.857Z",
+        "lastOutput": "Lock file exists from auto-trigger, no cache file yet — fresh investigation. Let me fetch the ticket details and check MCP/script availability.Now let me fetch the ticket details using the Jira script:Good. Single order: ID261128-01387597, stuck at ORDER_SPLIT with consignment WAITING_FOR_TRANSFER. Now launching parallel sub-agents for DB state, Kibana logs, codebase trace, and Jira cross-reference.The sub-agents had issues — the DB one was cancelled, and the codebase one couldn't access the cod"
       },
       "1441": {
         "sessionId": "e6274b8b-9961-495e-aa11-311901809c85",
@@ -6631,11 +6632,11 @@
         "lastOutput": "I'll investigate ticket SPHME-14222 using the investigate workflow. Let me start by activating the required skills and fetching the ticket details.Now let me execute Phase 0 — read past learnings, check for existing RCA/cache files, and fetch the ticket. I'll run these in parallel.Found a lock file. Let me check if it's stale (older than 2 hours) and read its content.The lock is fresh from the auto-trigger. No existing RCA or cache files — this is a fresh investigation. Let me fetch the Jira tic"
       }
     },
-    "bridgeLogTail": "[2026-11-30T13:53:47.732Z] STDOUT data for #1440: 228 bytes\n[2026-11-30T13:53:47.745Z] LIVE events write for #1440: 542 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:53:47.751Z] STDOUT data for #1440: 225 bytes\n[2026-11-30T13:53:47.766Z] LIVE events write for #1440: 544 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:53:47.772Z] STDOUT data for #1440: 218 bytes\n[2026-11-30T13:53:47.787Z] LIVE events write for #1440: 546 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:53:47.793Z] STDOUT data for #1440: 242 bytes\n[2026-11-30T13:53:47.806Z] LIVE events write for #1440: 548 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:53:47.813Z] STDOUT data for #1440: 371 bytes\n[2026-11-30T13:53:47.831Z] LIVE events write for #1440: 551 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:53:47.839Z] STDOUT data for #1440: 221 bytes\n[2026-11-30T13:53:47.860Z] LIVE events write for #1440: 553 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:53:47.866Z] STDOUT data for #1440: 369 bytes\n[2026-11-30T13:53:47.881Z] LIVE events write for #1440: 556 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:53:47.887Z] STDOUT data for #1440: 226 bytes\n[2026-11-30T13:53:47.903Z] LIVE events write for #1440: 558 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:53:47.910Z] STDOUT data for #1440: 221 bytes\n[2026-11-30T13:53:47.926Z] LIVE events write for #1440: 560 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:53:47.939Z] STDOUT data for #1440: 347 bytes\n[2026-11-30T13:53:47.956Z] LIVE events write for #1440: 561 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt",
+    "bridgeLogTail": "[2026-11-30T13:53:47.956Z] LIVE events write for #1440: 561 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1440.txt\n[2026-11-30T13:53:51.692Z] aipro completed for #1440 (6370 chars)\n[2026-11-30T13:53:52.796Z] Comment posted on #1440\n[2026-11-30T13:54:01.094Z] STDOUT data for #1438: 124 bytes\n[2026-11-30T13:54:01.108Z] LIVE events write for #1438: 266 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1438.txt\n[2026-11-30T13:54:01.485Z] aipro stderr for #1438: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\n[2026-11-30T13:54:10.246Z] STDOUT data for #1438: 500 bytes\n[2026-11-30T13:54:10.258Z] LIVE events write for #1438: 267 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1438.txt",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-11-30T12:17:00.199Z",
-      "ageMs": 5810848
+      "ageMs": 5853911
     },
     "watchdogLogTail": "[2026-11-30T12:16:25.258Z] Bridge started with PID 29592 (restart #9, 8 in last hour)\n[2026-11-30T12:16:27.170Z] RESTART NEEDED: Bridge process (PID 29592) not found\n[2026-11-30T12:16:29.367Z] Could not kill PID 29592: Command failed: taskkill /PID 29592 /F /T\n[2026-11-30T12:16:42.547Z] Starting bridge.js...\n[2026-11-30T12:16:42.730Z] Bridge started with PID 23788 (restart #10, 9 in last hour)\n[2026-11-30T12:16:46.301Z] DUPLICATE \\\\bridge.js detected: PID 26228 — killing\n[2026-11-30T12:16:48.496Z] RESTART NEEDED: Bridge process (PID 23788) not found\n[2026-11-30T12:16:50.941Z] Could not kill PID 23788: Command failed: taskkill /PID 23788 /F /T\n[2026-11-30T12:16:59.947Z] Starting bridge.js...\n[2026-11-30T12:17:00.198Z] Bridge started with PID 21100 (restart #11, 10 in last hour)",
     "jobOutputs": {}
@@ -6645,7 +6646,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-11-30T13:53:08.726Z",
+      "lastCheck": "2026-11-30T13:54:09.529Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6654,18 +6655,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-30T13:53:08.726Z",
+      "lastCheck": "2026-11-30T13:54:09.529Z",
       "downSince": "2026-11-30T07:57:22.161Z",
-      "downDuration": 21346565,
+      "downDuration": 21407368,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-30T13:53:08.726Z",
+      "lastCheck": "2026-11-30T13:54:09.529Z",
       "downSince": "2026-11-30T07:57:22.161Z",
-      "downDuration": 21346565,
+      "downDuration": 21407368,
       "alert": true
     }
   ],
@@ -6899,136 +6900,7 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": {
-    "byTicket": [
-      {
-        "key": "SPHME-14222",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T12:50:46.700000001Z"
-      },
-      {
-        "key": "SPHME-14222",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2588222,
-        "targetDate": "2027-01-13T12:50:47.832000030Z"
-      },
-      {
-        "key": "PME-14353",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T12:50:52.036000001Z"
-      },
-      {
-        "key": "PME-14353",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2588227,
-        "targetDate": "2027-01-13T12:50:53.147000030Z"
-      },
-      {
-        "key": "IDME-11854",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T12:50:36.989000001Z"
-      },
-      {
-        "key": "IDME-11854",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2588212,
-        "targetDate": "2027-01-13T12:50:37.981000030Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T18:30:00.000000001Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 362174,
-        "targetDate": "2026-12-07T18:30:00.000000005Z"
-      },
-      {
-        "key": "TWME-7546",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T12:51:02.597000001Z"
-      },
-      {
-        "key": "TWME-7546",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2588238,
-        "targetDate": "2027-01-13T12:51:03.635000030Z"
-      },
-      {
-        "key": "VNME-30821",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T12:51:07.343000001Z"
-      },
-      {
-        "key": "VNME-30821",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2588242,
-        "targetDate": "2027-01-13T12:51:07.866000030Z"
-      },
-      {
-        "key": "NZHME-11526",
-        "slaName": "Maintenance Response (GMT+12)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T12:50:41.443000001Z"
-      },
-      {
-        "key": "NZHME-11526",
-        "slaName": "Maintenance Resolution (GMT+12)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2588217,
-        "targetDate": "2027-01-13T12:50:42.574000030Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86357,
-        "targetDate": "2026-11-30T18:29:17.169000001Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 362131,
-        "targetDate": "2026-12-07T18:29:17.169000005Z"
-      },
-      {
-        "key": "TWME-7516",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86197,
-        "targetDate": "2026-11-23T03:09:09.559000001Z"
-      },
-      {
-        "key": "TWME-7516",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 166451,
-        "targetDate": "2026-11-27T06:28:05.882000005Z"
-      }
-    ]
-  },
+  "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: 0.58h on GMT-24292, 0.58h on SAM-18531, 0.42h on TWME-7509, 1.75h on GMT-24331, 0.75h on NPSM-93734, 0.75h on VNME-30787, 0.75h on THAME-18572, 0.75h on SPHME-14218, 0.75h on NZHME-11520, 1.17h on GMT-24227\nToday: PME-14353, SPHME-14222, TWME-7516, NZHME-11526, IDME-11854\nBlockers: none"
