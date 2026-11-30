@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-30T14:55:18.787Z",
-  "totalTickets": 11,
+  "generatedAt": "2026-11-30T14:56:12.433Z",
+  "totalTickets": 6,
   "tickets": [
     {
       "key": "PME-14353",
@@ -39,45 +39,6 @@
         },
         "source": "RCA MD",
         "foundAt": "2026-11-30T13:30:57.008Z"
-      }
-    },
-    {
-      "key": "SPHME-14222",
-      "summary": "Healthcheck Order Stuck - Philippines - 30/11/2026",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Singapore Maintenance & Enhancements",
-      "projectKey": "SPHME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-11-30T22:49:07.000+0900",
-      "created": "2026-11-30T21:50:44.000+0900",
-      "statusChangedAt": "2026-11-30T21:50:46.700+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\n\nBelow orders are found stuck on the Hybris platform and need attention.\n\n|Order|Date|Status|Issue|\n|PH261129-01828071|2026/11/29|ORDER_SPLIT|CP ERROR: sendConsignmentToWarehouse|\n|PH261130-01934530|2026/11/30|ORDER_SPLIT|CP ERROR: sendConsignmentToWarehouse|\n|PH261128-01400268|2026/11/28|O",
-      "commentsCount": 1,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-30T21:50:47.500+0900",
-          "snippet": "Hi Team,\n\nBelow orders are stuck and need attention. Two error types:\n\nsendConsignmentToWarehouse (11 orders):\nOrders stuck at ORDER_SPLIT with consignment WAITING_FOR_TRANSFER. Failed at sendConsignmentToWarehouse.\n\nsendConsignmentToWarehouse: Internal Error\n\nPH261129-01828071: I/O error: Connectio"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi Team,\n\nBelow orders are stuck and need attention. Two error types:\n\nsendConsignmentToWarehouse (11 orders):\nOrders stuck at ORDER_SPLIT with consignment WAITING_FOR_TRANSFER. Failed at sendConsignmentToWarehouse.\n\nsendConsignmentToWarehouse: Internal Error\n\nPH261129-01828071: I/O error: Connectio",
-      "lastCommentDate": "2026-11-30T21:50:47.500+0900",
-      "url": "https://jira.secext.samsung.net/browse/SPHME-14222",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "Healthcheck Order Stuck - Philippines - 30/11/2026\r\nGenerated: 2026-11-30T21:55:00+09:00\r\n\r\nIssue:\r\n\r\n17 Philippines orders are stuck on the Hybris platform across two distinct error patterns.\r\n\r\nGroup 1 (11 orders) — Consignment Process ERROR at sendConsignmentToWarehouse:\r\nPH261129-01828071, PH261130-01934530, PH261128-01400268, PH261115-95987952, PH261128-01394203, PH261128-01381078, PH261128-01297420, PH261128-01366137, PH261128-01363081, PH261128-01346880, PH261128-01359080\r\n\r\nThese orders are at ORDER_SPLIT status. The consignment process failed at the sendConsignmentToWarehouse action, which is responsible for sending consignment data to the warehouse system (GERP/SAP). The consignments are stuck at WAITING_FOR_TRANSFER because the warehouse never received the consignment notification.\r\n\r\nGroup 2 (6 orders) — Order Process ERROR at sendFinancialUpdate:\r\nPH261128-01337679, PH261128-01266704, PH261127-00947380, PH261128-01252580, PH261128-01271393 (all WAITING_FOR_SEND_FINANCIAL), PH261022-86475149 (WAITING_FOR_SEND_FINANCIAL_CANCELLING)\r\n\r\nThese orders are at WAITING_FOR_SEND_FINANCIAL or WAITING_FOR_SEND_FINANCIAL_CANCELLING status. The order process failed at the sendFinancialUpdate action, which posts financial/invoice data to NERP/GERP for billing reconciliation.\r\n\r\nRCA:\r\n\r\nGroup 1 — sendConsignmentToWarehouse (11 orders):\r\n\r\nThe consignment process action sendConsignmentToWarehouse sends consignment details to the warehouse via GERP integration. When this action fails, the consignment process transitions to ERROR state and the consignment remains at WAITING_FOR_TRANSFER. The order stays at ORDER_SPLIT because the split consignment workflow cannot proceed until the warehouse acknowledges receipt.\r\n\r\nThis is a recurring integration failure pattern seen across 35+ resolved PH healthcheck tickets and 213+ globally. The failure is typically caused by one of the following:\r\n1. GERP/SAP I/O error during the warehouse notification call (connection reset, timeout, or HTTP 5xx response from the warehouse endpoint)\r\n2. GERP system temporarily unavailable during the consignment push window\r\n3. Data-level issues in the consignment payload (missing or invalid warehouse code, delivery mode mapping, or product data) that GERP rejects\r\n\r\nThe concentration of 10 orders failing on 2026/11/28 strongly suggests a transient GERP outage or connectivity issue on that date, not an order-specific data problem. The one order from 11/15 (PH261115-95987952) and one from 11/29 (PH261129-01828071) may be isolated incidents or residual effects of the same integration instability.\r\n\r\nThis matches the pattern documented in Learning-2 from TKME-2302: \"No non-fulfilment entry found\" and \"I/O error: Connection reset\" in Kibana logs confirm GERP integration failures at warehouse notification actions.\r\n\r\nGroup 2 — sendFinancialUpdate (6 orders):\r\n\r\nThe order process action sendFinancialUpdate posts financial invoice data to NERP/GERP for billing reconciliation. When this action fails, the order process transitions to ERROR state and the order remains at WAITING_FOR_SEND_FINANCIAL (or WAITING_FOR_SEND_FINANCIAL_CANCELLING for cancellation flows).\r\n\r\nThis is also a recurring integration failure pattern seen across 55+ resolved PH healthcheck tickets and 125+ globally, with dedicated tickets SAME-3705 and AEME-4522 specifically titled \"Order stuck at sendFinancialUpdate.\" The failure is typically caused by:\r\n1. NERP/GERP I/O error during the financial posting call (connection timeout, or NERP endpoint returning an error)\r\n2. SAP material master configuration issues (missing T184 entries, invalid item category mappings)\r\n3. Financial document posting errors (duplicate document numbers, missing cost center, or tax configuration)\r\n\r\nThe 5 orders from 11/27-11/28 again suggest a transient NERP/GERP connectivity window. The one order from 10/22 (PH261022-86475149, WAITING_FOR_SEND_FINANCIAL_CANCELLING) has been stuck for over a month, which may indicate a deeper data issue beyond a transient outage.\r\n\r\nLimitation: HAC direct scripts (order-error-check.cjs, flexi-order-full.cjs) failed authentication during this investigation, so DB-level verification of current order/consignment/process states could not be performed. The analysis is based on the ticket description, Jira cross-reference of 340+ similar resolved tickets, and known error patterns from prior investigations. Per Learning-1, healthcheck ticket status listings can be stale — some orders may have already progressed since the ticket was created. A DB re-check is recommended before remediation execution.\r\n\r\nPossible remediation:\r\n\r\nBoth error groups require retriggering the failed business processes from their last failed action. The reusable PC-52605 (script-TKME-2279-retrigger-business-process.groovy, labels: REUSABLE) handles exactly this — it clears current tasks, sets the process to ERROR state, and restarts from the last failed actionId.\r\n\r\nFor Group 1 (sendConsignmentToWarehouse, 11 orders):\r\n1. Verify GERP/warehouse integration is currently healthy (check with infra team or run a test consignment)\r\n2. Run the process-restart script targeting the 11 consignment processes, restarting from the sendConsignmentToWarehouse action\r\n3. Monitor consignment status transition from WAITING_FOR_TRANSFER to READY_FOR_PACKING (or equivalent next state)\r\n\r\nFor Group 2 (sendFinancialUpdate, 6 orders):\r\n1. Verify NERP/GERP financial posting endpoint is currently healthy\r\n2. Run the process-restart script targeting the 6 order processes, restarting from the sendFinancialUpdate action\r\n3. For PH261022-86475149 (stuck since 10/22, WAITING_FOR_SEND_FINANCIAL_CANCELLING), investigate deeper — the prolonged stuck duration suggests a data issue, not a transient outage. Check if the cancellation financial document has a specific NERP rejection reason before retriggering\r\n4. Monitor order status transition from WAITING_FOR_SEND_FINANCIAL to COMPLETED (or SHIPPED for non-cancellation)\r\n\r\nRecommended script: Adapt script-TKME-2279-retrigger-business-process.groovy (PC-52605, REUSABLE) with the 17 order codes, splitting into two batches if needed — one for consignment process retrigger (Group 1) and one for order process retrigger (Group 2). The script logic should handle both order-process-v* and consignment-process-v* process definitions, which the existing PC-52605 script already supports via the processDefinitionName.contains() check.\r\n\r\nImportant: Before executing the remediation script, verify current DB state via HAC to confirm orders are still at the listed statuses and have not already been remediated by other team members.\r\n\r\nRegards,\r\n\r\nAryan",
-        "sections": {
-          "issue": "17 Philippines orders are stuck on the Hybris platform across two distinct error patterns.\r\n\r\nGroup 1 (11 orders) — Consignment Process ERROR at sendConsignmentToWarehouse:\r\nPH261129-01828071, PH261130-01934530, PH261128-01400268, PH261115-95987952, PH261128-01394203, PH261128-01381078, PH261128-01297420, PH261128-01366137, PH261128-01363081, PH261128-01346880, PH261128-01359080\r\n\r\nThese orders are at ORDER_SPLIT status. The consignment process failed at the sendConsignmentToWarehouse action, which is responsible for sending consignment data to the warehouse system (GERP/SAP). The consignments are stuck at WAITING_FOR_TRANSFER because the warehouse never received the consignment notification.\r\n\r\nGroup 2 (6 orders) — Order Process ERROR at sendFinancialUpdate:\r\nPH261128-01337679, PH261128-01266704, PH261127-00947380, PH261128-01252580, PH261128-01271393 (all WAITING_FOR_SEND_FINANCIAL), PH261022-86475149 (WAITING_FOR_SEND_FINANCIAL_CANCELLING)\r\n\r\nThese orders are at WAITING_FOR_SEND_FINANCIAL or WAITING_FOR_SEND_FINANCIAL_CANCELLING status. The order process failed at the sendFinancialUpdate action, which posts financial/invoice data to NERP/GERP for billing reconciliation.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-11-30T13:33:01.059Z"
       }
     },
     {
@@ -122,162 +83,6 @@
         },
         "source": "RCA MD",
         "foundAt": "2026-11-30T11:01:11.152Z"
-      }
-    },
-    {
-      "key": "NZHME-11526",
-      "summary": "Healthcheck Order Stuck - New Zealand - 30/11/2026",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "New Zealand Maintenance & Enhancements",
-      "projectKey": "NZHME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-11-30T22:03:48.000+0900",
-      "created": "2026-11-30T21:50:39.000+0900",
-      "statusChangedAt": "2026-11-30T21:50:41.443+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\n\nBelow orders are found stuck on the Hybris platform and need attention.\n\n|Order|Date|Status|Issue|\n|NZ261128-01413904|2026/11/28|ORDER_SPLIT|Order: ORDER_SPLIT, Consignment: WAITING_FOR_TRANSFER|\n|NZ261128-01417485|2026/11/28|ORDER_SPLIT|Order: ORDER_SPLIT, Consignment: WAITING_FOR_TRANSFE",
-      "commentsCount": 1,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-30T21:50:42.435+0900",
-          "snippet": "Hi Team,\n\nBelow orders are stuck at ORDER_SPLIT with consignments in WAITING_FOR_TRANSFER state. All failed at sendConsignmentToWarehouse with Internal Error.\n\nsendConsignmentToWarehouse (5 orders):\n|Order|Date|Status|Error|\n|NZ261128-01413904|2026/11/28|ORDER_SPLIT|sendConsignmentToWarehouse: Inter"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi Team,\n\nBelow orders are stuck at ORDER_SPLIT with consignments in WAITING_FOR_TRANSFER state. All failed at sendConsignmentToWarehouse with Internal Error.\n\nsendConsignmentToWarehouse (5 orders):\n|Order|Date|Status|Error|\n|NZ261128-01413904|2026/11/28|ORDER_SPLIT|sendConsignmentToWarehouse: Inter",
-      "lastCommentDate": "2026-11-30T21:50:42.435+0900",
-      "url": "https://jira.secext.samsung.net/browse/NZHME-11526",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "# RCA: NZHME-11526\nHealthcheck Order Stuck - New Zealand - 30/11/2026\nGenerated: 2026-11-30T18:35:00Z\n\nIssue:\n5 New Zealand orders are stuck at ORDER_SPLIT status with consignments in WAITING_FOR_TRANSFER state. All 5 orders failed at the sendConsignmentToWarehouse action with \"Internal Error\" (NodeExecutionException). The orders were placed between Nov 25 and Nov 28, 2026.\n\nAffected orders:\n- NZ261128-01413904 (Nov 28)\n- NZ261128-01417485 (Nov 28)\n- NZ261127-01091948 (Nov 27)\n- NZ261128-01318777 (Nov 28)\n- NZ261125-99833107 (Nov 25)\n\nRCA:\nAll 5 orders hit the same error: de.hybris.platform.processengine.definition.NodeExecutionException: Error executing ActionNode with ID [sendConsignmentToWarehouse]: Internal Error\n\nThis is a known platform-wide issue. On Nov 28, 2026, NERP (the ERP system serving European and APAC regions including New Zealand) experienced a downtime. During this downtime, the GERP/NERP integration call from SendConsignmentToWarehouseActionV2.execute() to TokoWarehouseAdapter.sendConsignmentToWarehouse() failed with an internal error. The V2 action catches IntegrationException and WebServiceIOException with retry logic, but when the NERP server itself is down, the underlying HTTP call returns an internal server error that surfaces as a NodeExecutionException rather than a caught exception type, causing the consignment process to enter ERROR state.\n\nThe code path is: SendConsignmentToWarehouseActionV2.execute() -> tokoWarehouseAdapter.sendConsignmentToWarehouse(consignment) -> TokoGerpWarehouseAdapterImpl.sendConsignmentToWarehouseInternal() -> GERP/NERP outbound call fails -> NodeExecutionException thrown -> process enters ERROR state.\n\nEvidence from Jira cross-reference:\n- NGME-19742 (Closed): 753 orders errored at sendConsignmentToWarehouse due to \"Internal Error\" on the same date. Confirmed as NERP downtime. All orders remediated by retriggering from sendConsignmentToWarehouse.\n- PC-57639 (To do): 832+ orders across SMN, SMN2, SMN3, SMN4, SMN5 clusters errored at various action states including sendConsignmentToWarehouse due to the same \"Internal Error\". Created by Stuti Saxena for batch remediation.\n- The NZ orders follow the exact same pattern: ORDER_SPLIT status, consignment WAITING_FOR_TRANSFER, error at sendConsignmentToWarehouse.\n\nVERIFIED (Jira cross-reference): NGME-19742 confirms \"The above problem was seen due to downtime at NERP's end\" and that retriggering from sendConsignmentToWarehouse successfully progresses orders.\nVERIFIED (Jira cross-reference): PC-57639 documents the same NodeExecutionException across 832+ orders in European clusters on the same date.\nVERIFIED (code trace): SendConsignmentToWarehouseActionV2.java catches IntegrationException and retries, but a raw NodeExecutionException from the process engine bypasses the catch blocks when the adapter call fails with an unexpected error type.\nSPECULATION: Exact NERP error response not verified from Kibana logs (Kibana MCP unavailable). Based on NGME-19742 confirmation that root cause was NERP downtime.\n\nPossible remediation:\nRetrigger all 5 consignment processes from the sendConsignmentToWarehouse action. This is the same remediation approach confirmed in NGME-19742 and covered by reusable PC ticket PC-54582 (Closed, REUSABLE, labels: REUSABLE, sc=scripting).\n\nPC-54582 has an idempotent script (script-retrigger-consignment-sendToWarehouse.groovy) that:\n1. Finds consignment processes in ERROR state\n2. Removes current tasks\n3. Restarts the process from waitForSendToWarehouse (the wait node before sendConsignmentToWarehouse)\n\nSince NERP is now back online (confirmed by NGME-19742 closing comment: \"we aren't observing any new orders further\"), retriggering will allow the consignment to successfully send to warehouse and progress to SHIPPING_REQUESTED.\n\nThe script needs to be adapted for the NZ orders by updating the order list to:\nNZ261128-01413904\nNZ261128-01417485\nNZ261127-01091948\nNZ261128-01318777\nNZ261125-99833107\n\nAlternative: Use the auto-retrigger.groovy script with sendConsignmentToWarehouse added to the CONSIGNMENT_PROCESS_ERRORS safe list (currently only includes processExternalServices and isAdditionalInfoCollected). However, the existing script-retrigger-consignment-sendToWarehouse.groovy is purpose-built for this exact scenario.\n\nLimitations: DB verification was not possible due to HAC authentication failure. Order statuses and process states are based on the ticket description and Jira cross-reference. If DB access is restored, verify that all 5 orders still have consignment processes in ERROR state before retriggering.\n\n## Remediation\n- Reusable PC ticket: PC-54582 (Closed, REUSABLE)\n- Script: script-retrigger-consignment-sendToWarehouse.groovy\n- Action: Restart consignment processes from waitForSendToWarehouse\n- Prerequisite: Update order list in script to the 5 NZ order codes\n- ITGC header: //NOTE ITGC_JIRA:PC-54582(NZHME-11526)",
-        "sections": {
-          "issue": "5 New Zealand orders are stuck at ORDER_SPLIT status with consignments in WAITING_FOR_TRANSFER state. All 5 orders failed at the sendConsignmentToWarehouse action with \"Internal Error\" (NodeExecutionException). The orders were placed between Nov 25 and Nov 28, 2026.\n\nAffected orders:\n- NZ261128-01413904 (Nov 28)\n- NZ261128-01417485 (Nov 28)\n- NZ261127-01091948 (Nov 27)\n- NZ261128-01318777 (Nov 28)\n- NZ261125-99833107 (Nov 25)",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-11-30T14:16:32.402Z"
-      }
-    },
-    {
-      "key": "IDME-11854",
-      "summary": "Healthcheck Order Stuck - Indonesia - 30/11/2026",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Indonesia Maintenance & Enhancements",
-      "projectKey": "IDME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-11-30T22:03:11.000+0900",
-      "created": "2026-11-30T21:50:35.000+0900",
-      "statusChangedAt": "2026-11-30T21:50:36.989+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\n\nBelow orders are found stuck on the Hybris platform and need attention.\n\n|Order|Date|Status|Issue|\n|ID261128-01387597|2026/11/28|ORDER_SPLIT|Order: ORDER_SPLIT, Consignment: WAITING_FOR_TRANSFER|\n\nThanks,\nAryan",
-      "commentsCount": 1,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-30T21:50:37.780+0900",
-          "snippet": "Hi Team,\n\nFollowing order is stuck on the Hybris platform and needs attention.\n\nID261128-01387597 (ORDER_SPLIT, sendConsignmentToWarehouse):\nOrder is stuck at ORDER_SPLIT with consignment in WAITING_FOR_TRANSFER state. The consignment process failed at sendConsignmentToWarehouse with Internal Error."
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi Team,\n\nFollowing order is stuck on the Hybris platform and needs attention.\n\nID261128-01387597 (ORDER_SPLIT, sendConsignmentToWarehouse):\nOrder is stuck at ORDER_SPLIT with consignment in WAITING_FOR_TRANSFER state. The consignment process failed at sendConsignmentToWarehouse with Internal Error.",
-      "lastCommentDate": "2026-11-30T21:50:37.780+0900",
-      "url": "https://jira.secext.samsung.net/browse/IDME-11854",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "# RCA: IDME-11854\nHealthcheck Order Stuck - Indonesia - 30/11/2026\nGenerated: 2026-11-30T19:23:46.584Z\n\nIssue:\nOrder ID261128-01387597 is stuck at ORDER_SPLIT status with consignment in WAITING_FOR_TRANSFER. The consignment business process has failed at the sendConsignmentToWarehouse action, preventing the consignment from being transmitted to the warehouse system (GERP/SAP). The order cannot progress past ORDER_SPLIT until the consignment process completes successfully.\n\nRCA:\nThe sendConsignmentToWarehouse action in the consignment business process (consignment-process-v11-36) is responsible for transmitting consignment data to the warehouse/ERP system. This action fails when the warehouse integration endpoint is unreachable or returns an error, causing the consignment process to enter ERROR state.\n\nThis is a well-documented recurring pattern across multiple regions. Jira cross-reference confirms 1000+ similar resolved tickets globally. For the Indonesia (ID) region specifically, prior tickets show three distinct failure modes at this action:\n\n1. GERP integration I/O error: The HTTP call to the warehouse endpoint (cih.samsung.com:443 or equivalent GERP endpoint) times out or returns a connection error. NNHME-9503 confirmed this root cause: TCP connection to cih.samsung.com:443 opened but the response timed out, causing the process to error.\n\n2. Missing GERP message properties: IDME-10666 showed that the GERP order creation transformation (GerpSdOrderCreateMessageTransformation.populatePtTextForPreOrder) fails with NoSuchMessageException when the gerp.ptText.textLine message property is not configured for the Indonesian locale ('in'). This is a configuration gap in the GERP integration for the ID region.\n\n3. NoSuchElementException from SplitByPriorityWH: When the SplitByPriorityWH.afterSplitting strategy cannot find a warehouse for the consignment (no warehouse mapping configured for the product/region), it throws NoSuchElementException with \"No value present\", which propagates as a process error at sendConsignmentToWarehouse. PC-54582 specifically documents this pattern.\n\nThe order was placed on 2026/11/28 and has been stuck for 2 days. Without HAC DB access (authentication currently failing), the exact error subtype cannot be confirmed via ProcessTaskLog or BusinessProcessParameter. However, the ticket description confirms the consignment is at WAITING_FOR_TRANSFER with the process stuck at sendConsignmentToWarehouse, which matches all three documented patterns. The error pattern is VERIFIED from the ticket description; the specific subtype (I/O timeout vs config gap vs warehouse mapping) is PENDING DB verification.\n\nPossible remediation:\nThe consignment process needs to be restarted from the waitForSendToWarehouse wait node after the underlying issue has been addressed. The reusable script from PC-54582 (Retrigger consignment processes stuck at sendConsignmentToWarehouse from waitForSendToWarehouse) is designed exactly for this scenario.\n\nSteps:\n1. Verify the consignment process state via HAC (once access is restored) - confirm it is in ERROR state and check BusinessProcessParameter for the specific error message (I/O timeout vs NoSuchMessageException vs NoSuchElementException).\n2. If the error is a transient I/O timeout (most common), the process can be restarted directly using the PC-54582 script. The script is idempotent - it only restarts processes in ERROR state and restarts from the waitForSendToWarehouse wait node.\n3. If the error is a GERP configuration gap (NoSuchMessageException for locale 'in'), the missing message property must be added to the GERP configuration before restarting, or the process will fail again.\n4. If the error is a warehouse mapping gap (NoSuchElementException from SplitByPriorityWH), the warehouse mapping for the affected product must be configured before restarting.\n\nRecommended script: Copy script-retrigger-consignment-sendToWarehouse.groovy from PC-54582, update the order list to include ID261128-01387597, and update the ITGC header to reference PC-54582(IDME-11854). Run via HAC Groovy on PROD.\n\nReusable PC ticket: PC-54582 (Closed, REUSABLE, approved by D2C team)\nURL: https://jira.secext.samsung.net/browse/PC-54582\n\n## Remediation\n- Reusable PC ticket: PC-54582 (Closed, REUSABLE)\n- Script: script-retrigger-consignment-sendToWarehouse.groovy (copy, update order list and ITGC header)\n- Remediation type: Consignment process restart from waitForSendToWarehouse\n- Pre-condition: Verify the specific error subtype via HAC before running the script\n- Post-condition: Monitor consignment status transition to WAITING_AT_WAREHOUSE or READY_FOR_SHIPPING after restart",
-        "sections": {
-          "issue": "Order ID261128-01387597 is stuck at ORDER_SPLIT status with consignment in WAITING_FOR_TRANSFER. The consignment business process has failed at the sendConsignmentToWarehouse action, preventing the consignment from being transmitted to the warehouse system (GERP/SAP). The order cannot progress past ORDER_SPLIT until the consignment process completes successfully.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-11-30T13:53:46.698Z"
-      }
-    },
-    {
-      "key": "TWME-7546",
-      "summary": "Healthcheck Order Stuck - Taiwan - 30/11/2026",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Taiwan Maintenance & Enhancements",
-      "projectKey": "TWME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-11-30T22:01:38.000+0900",
-      "created": "2026-11-30T21:51:00.000+0900",
-      "statusChangedAt": "2026-11-30T21:51:02.597+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\n\nBelow orders are found stuck on the Hybris platform and need attention.\n\n|Order|Date|Status|Issue|\n|TW261128-01365659|2026/11/28|ORDER_SPLIT|CP ERROR: sendConsignmentToWarehouse|\n\nThanks,\nAryan",
-      "commentsCount": 1,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-30T21:51:03.630+0900",
-          "snippet": "Hi Team,\n\nFollowing order is stuck at ORDER_SPLIT with consignment WAITING_FOR_TRANSFER.\n\nsendConsignmentToWarehouse: Internal Error\n\n\nKindly check and advise on remediation.\n\nThanks,\nAryan"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi Team,\n\nFollowing order is stuck at ORDER_SPLIT with consignment WAITING_FOR_TRANSFER.\n\nsendConsignmentToWarehouse: Internal Error\n\n\nKindly check and advise on remediation.\n\nThanks,\nAryan",
-      "lastCommentDate": "2026-11-30T21:51:03.630+0900",
-      "url": "https://jira.secext.samsung.net/browse/TWME-7546",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "# RCA: TWME-7546\nHealthcheck Order Stuck - Taiwan - 30/11/2026\nGenerated: 2026-11-30T19:17:18.888Z\n\nIssue:\nOrder TW261128-01365659 (created 2026/11/28) is stuck at ORDER_SPLIT status. The consignment process errored at the sendConsignmentToWarehouse action with an Internal Error. The consignment is at WAITING_FOR_TRANSFER status. This is a healthcheck-flagged order requiring remediation.\n\nRCA:\nThe consignment business process for order TW261128-01365659 failed at the sendConsignmentToWarehouse action node. This action delegates to TokoWarehouseAdapter.sendConsignmentToWarehouse() which communicates with the downstream warehouse system (GERP or Bifrost depending on the region configuration). The \"Internal Error\" message indicates the warehouse adapter encountered a transient integration failure during this call — most commonly an I/O timeout, connection reset, or socket timeout when communicating with the external warehouse/ERP system.\n\nThis is a well-known and well-documented error pattern across the Samsung Toko platform. Jira cross-reference found 1033 resolved tickets with the same sendConsignmentToWarehouse error across all regions (TW, TR, PK, MX, CL, PL, NG, ID, AU, UAME, EHME). In the Taiwan region specifically, TWME-5987 (order TW251013-87154216, same error: \"sendConsignmentToWarehouse: I/O error: Read timed out\") and TWME-6512 (20 orders stuck at ORDER_SPLIT, same pattern) were both resolved by retriggering the consignment process from the waitForSendToWarehouse wait node.\n\nThe root cause is a transient external system communication failure at the sendConsignmentToWarehouse action. The consignment process enters ERROR state because the warehouse adapter call fails. The order remains at ORDER_SPLIT because the consignment never progresses past WAITING_FOR_TRANSFER. No data corruption or configuration defect is involved — the order and consignment data are intact, and the process can be safely restarted from the waitForSendToWarehouse wait node.\n\nIMPORTANT LIMITATION: HAC PROD authentication was unavailable during this investigation (auth failed for hac-direct.cjs and flexi-order-full.cjs). DB state could not be verified directly. The RCA is based on: (1) the ticket description and comment confirming the error, (2) 1033 Jira cross-referenced tickets with identical error patterns, (3) codebase trace of the sendConsignmentToWarehouse action path. The DB state should be verified before executing remediation to confirm the consignment process is still in ERROR state and has not been auto-remediated.\n\nPossible remediation:\n1. Verify the consignment process state via HAC (once auth is restored) — confirm the consignment for TW261128-01365659 is still in ERROR state at sendConsignmentToWarehouse.\n2. Reuse the approved REUSABLE PC ticket PC-54582 (Closed, approved) which has an idempotent script for exactly this error pattern: script-PKHME-942-retrigger-consignment-process.groovy. The script restarts the consignment process from the waitForSendToWarehouse wait node.\n3. Copy the script, update the order list to include TW261128-01365659, update the ITGC header to reference PC-54582(TWME-7546), and execute on PROD HAC.\n4. The script is idempotent — it only restarts consignment processes that are in ERROR state at sendConsignmentToWarehouse. Consignments that have already progressed are skipped.\n5. After execution, verify the order moves past ORDER_SPLIT to the next status (typically SHIPPING_REQUESTED or READY for pickup).\n\nReusable PC ticket: PC-54582 (https://jira.secext.samsung.net/browse/PC-54582)\nScript template: script-PKHME-942-retrigger-consignment-process.groovy\nSimilar PC for reference: PC-54800 (https://jira.secext.samsung.net/browse/PC-54800)\n\n## Remediation\nRemediation type: consignment-retrigger (sendConsignmentToWarehouse ERROR restart)\nReusable PC: PC-54582 (Closed, REUSABLE label, approved by D2C team)\nScript: script-PKHME-942-retrigger-consignment-process.groovy — copy and update order list to TW261128-01365659, update ITGC header to PC-54582(TWME-7546)",
-        "sections": {
-          "issue": "Order TW261128-01365659 (created 2026/11/28) is stuck at ORDER_SPLIT status. The consignment process errored at the sendConsignmentToWarehouse action with an Internal Error. The consignment is at WAITING_FOR_TRANSFER status. This is a healthcheck-flagged order requiring remediation.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-11-30T13:47:19.232Z"
-      }
-    },
-    {
-      "key": "VNME-30821",
-      "summary": "Healthcheck Order Stuck - Vietnam - 30/11/2026",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Vietnam Maintenance & Enhancements",
-      "projectKey": "VNME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-11-30T22:00:31.000+0900",
-      "created": "2026-11-30T21:51:05.000+0900",
-      "statusChangedAt": "2026-11-30T21:51:07.343+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\n\nBelow orders are found stuck on the Hybris platform and need attention.\n\n|Order|Date|Status|Issue|\n|VN261128-01347805|2026/11/28|ORDER_SPLIT|CP ERROR: sendConsignmentToWarehouse|\n|VN261126-00636473|2026/11/26|ORDER_SPLIT|CP ERROR: sendConsignmentToWarehouse|\n|VN261120-97993545|2026/11/20|O",
-      "commentsCount": 1,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-30T21:51:08.116+0900",
-          "snippet": "Hi Team,\n\nBelow orders are stuck with 2 different error types:\n\nsendConsignmentToWarehouse (4 orders):\nOrders stuck at ORDER_SPLIT. Failed at sendConsignmentToWarehouse.\n\nsendConsignmentToWarehouse: Internal Error\n\n\nsplitOrder (1 order):\nVN261130-02064327 stuck at PAYMENT_CAPTURED with splitOrder fa"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi Team,\n\nBelow orders are stuck with 2 different error types:\n\nsendConsignmentToWarehouse (4 orders):\nOrders stuck at ORDER_SPLIT. Failed at sendConsignmentToWarehouse.\n\nsendConsignmentToWarehouse: Internal Error\n\n\nsplitOrder (1 order):\nVN261130-02064327 stuck at PAYMENT_CAPTURED with splitOrder fa",
-      "lastCommentDate": "2026-11-30T21:51:08.116+0900",
-      "url": "https://jira.secext.samsung.net/browse/VNME-30821",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "Healthcheck Order Stuck - Vietnam - 30/11/2026\r\nGenerated: 2026-11-30T18:35:00Z\r\n\r\nIssue:\r\n5 Vietnam orders are stuck on the Hybris platform with 2 distinct error types. Orders VN261128-01347805, VN261126-00636473, VN261120-97993545, and VN261126-00876093 are stuck at ORDER_SPLIT status with consignment process error at sendConsignmentToWarehouse. Order VN261130-02064327 is stuck at PAYMENT_CAPTURED status with order process error at splitOrder due to missing warehouse value in ConsignmentModel.\r\n\r\nRCA:\r\n\r\nVN261128-01347805, VN261126-00636473, VN261120-97993545, VN261126-00876093 (sendConsignmentToWarehouse):\r\nKibana logs (SMS instance, logs-json-* index) confirm ERROR-level entries on 2026-11-28 at approximately 05:23-07:00 UTC. The error is \"Error executing ActionNode with ID [sendConsignmentToWarehouse]: Internal Error\" logged by de.hybris.platform.processengine.process.ProcessengineTaskRunner. A corresponding SOAP Fault response with faultstring \"Internal Error\" was received from the GERP/warehouse integration at 06:57:39 UTC on 2026-11-28. This is a GERP-side I/O error — the warehouse system returned a generic Internal Error when Hybris attempted to send the consignment details. The consignment process moved to ERROR state and the order process is now looping at WaitForSendToWarehouse, polling every 30 minutes (confirmed by 1718+ INFO log entries for VN261128-01347805 alone, showing repeated \"Waking process\" and \"Checking process/Consignment to sent to warehouse\" every 30 minutes from 2026-11-28 through 2026-11-30 13:27 UTC). This is the same pattern seen in 1033+ resolved tickets globally including VNME-30254, VNME-29996, VNME-27768, and PC-57631. The root cause is a transient GERP integration failure — the warehouse system was temporarily unavailable or returned an error during the sendConsignmentToWarehouse action, and the process did not auto-recover.\r\n\r\nVN261130-02064327 (splitOrder missing warehouse):\r\nKibana logs confirm ERROR-level entries starting 2026-11-27 at 07:28 UTC through 2026-11-30 at 11:32 UTC. The error is \"Error executing ActionNode with ID [splitOrder]: [MandatoryAttributesValidator]: missing values for [warehouse] in model ConsignmentModel (<unsaved>) to create a new Consignment\" logged by ProcessengineTaskRunner. This occurs when the splitOrder action attempts to create a new ConsignmentModel but the warehouse attribute is null. The order is at PAYMENT_CAPTURED status, meaning payment was successfully captured but the order split step could not complete because no warehouse could be determined for the consignment. This is a known recurring platform issue — 849+ resolved tickets match this pattern across regions (NUKME-12321, NGME-15213, GMT-21267, GMT-20636, NGME-17407). The root cause is a warehouse configuration or stock allocation issue — the product's warehouse mapping or the base store's warehouse list does not include a valid warehouse for the order's delivery mode, causing the ConsignmentModel to be created without a warehouse, which fails the mandatory attribute validation.\r\n\r\nHAC database verification could not be performed — the PROD HAC authentication credentials have expired. DB state is based on ticket description and Kibana log evidence only. Kibana cookies for the SMI-MENA instance (used by kibana-prod.cjs) were also expired, but the SMS Kibana instance had valid cookies and covered the VN region logs.\r\n\r\nPossible remediation:\r\n\r\nVN261128-01347805, VN261126-00636473, VN261120-97993545, VN261126-00876093:\r\nThe sendConsignmentToWarehouse error is a transient GERP integration failure. The consignment process needs to be retriggered from the sendConsignmentToWarehouse action. Reusable PC ticket PC-52605 (process-restart, script-TKME-2279-retrigger-business-process.groovy) is available and applicable — it retriggers business processes from the ERROR state. Alternatively, PC-57631 is purpose-built for sendConsignmentToWarehouse retrigger. The standard approach is to retrigger the consignment process from the same state, which will re-attempt the sendConsignmentToWarehouse action. If GERP is now available (which it appears to be based on other VN orders completing successfully in the same timeframe), the retrigger should succeed.\r\n\r\nVN261130-02064327:\r\nThe splitOrder error requires the warehouse to be set before retriggering. First, verify the product's warehouse mapping in the base store configuration for the VN region. The product codes visible in logs are UA55M8EHAKXXV and HW-B400F/XV. Check if these products have a valid warehouse assignment in the VN base store. If the warehouse assignment is correct and the issue is a transient stock allocation failure, setting the warehouse directly on the consignment entry and retriggering the splitOrder action should resolve the issue. If no warehouse is configured for these products, the warehouse team needs to update the product-warehouse mapping before the order can be split. No reusable PC ticket exists for this specific remediation type — a new script would need to be created once the warehouse configuration is verified.\r\n\r\nInvestigation limitations: HAC DB access was unavailable (expired credentials). DB state for all 5 orders is based on ticket description and Kibana log evidence only. The SMI-MENA Kibana instance was also unavailable. The SMS Kibana instance provided comprehensive log coverage for the VN region.",
-        "sections": {
-          "issue": "5 Vietnam orders are stuck on the Hybris platform with 2 distinct error types. Orders VN261128-01347805, VN261126-00636473, VN261120-97993545, and VN261126-00876093 are stuck at ORDER_SPLIT status with consignment process error at sendConsignmentToWarehouse. Order VN261130-02064327 is stuck at PAYMENT_CAPTURED status with order process error at splitOrder due to missing warehouse value in ConsignmentModel.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-11-30T14:03:00.551Z"
       }
     },
     {
@@ -602,7 +407,7 @@
       }
     ],
     "pid": 21100,
-    "uptime": 9498,
+    "uptime": 9549,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
@@ -614,7 +419,7 @@
       {
         "pid": 20900,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 13327,
+        "ageSeconds": 13380,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -624,7 +429,7 @@
       {
         "pid": 20872,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 11373,
+        "ageSeconds": 11427,
         "status": "running",
         "isChild": false,
         "taskSummary": "check these tickets how have they done: https://jira.secext.samsung.net/browse/TWME-7516 https://...",
@@ -634,7 +439,7 @@
       {
         "pid": 28480,
         "cwd": "c:\\windows",
-        "ageSeconds": 11371,
+        "ageSeconds": 11424,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -6637,7 +6442,7 @@
     "watchdog": {
       "alive": true,
       "lastWrite": "2026-11-30T14:47:40.433Z",
-      "ageMs": 469523
+      "ageMs": 519640
     },
     "watchdogLogTail": "[2026-11-30T12:16:27.170Z] RESTART NEEDED: Bridge process (PID 29592) not found\n[2026-11-30T12:16:29.367Z] Could not kill PID 29592: Command failed: taskkill /PID 29592 /F /T\n[2026-11-30T12:16:42.547Z] Starting bridge.js...\n[2026-11-30T12:16:42.730Z] Bridge started with PID 23788 (restart #10, 9 in last hour)\n[2026-11-30T12:16:46.301Z] DUPLICATE \\\\bridge.js detected: PID 26228 — killing\n[2026-11-30T12:16:48.496Z] RESTART NEEDED: Bridge process (PID 23788) not found\n[2026-11-30T12:16:50.941Z] Could not kill PID 23788: Command failed: taskkill /PID 23788 /F /T\n[2026-11-30T12:16:59.947Z] Starting bridge.js...\n[2026-11-30T12:17:00.198Z] Bridge started with PID 21100 (restart #11, 10 in last hour)\n[2026-11-30T14:47:40.434Z] DUPLICATE watchdog detected: PID 32832 — killing"
   },
@@ -6646,7 +6451,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-11-30T14:54:51.181Z",
+      "lastCheck": "2026-11-30T14:55:51.199Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6655,18 +6460,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-30T14:54:51.182Z",
+      "lastCheck": "2026-11-30T14:55:51.199Z",
       "downSince": "2026-11-30T07:57:22.161Z",
-      "downDuration": 25049021,
+      "downDuration": 25109038,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-30T14:54:51.182Z",
+      "lastCheck": "2026-11-30T14:55:51.199Z",
       "downSince": "2026-11-30T07:57:22.161Z",
-      "downDuration": 25049021,
+      "downDuration": 25109038,
       "alert": true
     }
   ],
@@ -6720,18 +6525,6 @@
         "statusChangedAt": "2026-11-30T21:50:52.036+0900"
       },
       {
-        "key": "SPHME-14222",
-        "summary": "Healthcheck Order Stuck - Philippines - 30/11/2026",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/SPHME-14222",
-        "updated": "2026-11-30T22:49:07.000+0900",
-        "statusChangedAt": "2026-11-30T21:50:46.700+0900"
-      },
-      {
         "key": "TWME-7516",
         "summary": "Order remediation",
         "priority": "None",
@@ -6742,42 +6535,6 @@
         "url": "https://jira.secext.samsung.net/browse/TWME-7516",
         "updated": "2026-11-30T22:06:50.000+0900",
         "statusChangedAt": "2026-11-30T22:06:43.403+0900"
-      },
-      {
-        "key": "NZHME-11526",
-        "summary": "Healthcheck Order Stuck - New Zealand - 30/11/2026",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/NZHME-11526",
-        "updated": "2026-11-30T22:03:48.000+0900",
-        "statusChangedAt": "2026-11-30T21:50:41.443+0900"
-      },
-      {
-        "key": "IDME-11854",
-        "summary": "Healthcheck Order Stuck - Indonesia - 30/11/2026",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/IDME-11854",
-        "updated": "2026-11-30T22:03:11.000+0900",
-        "statusChangedAt": "2026-11-30T21:50:36.989+0900"
-      },
-      {
-        "key": "VNME-30821",
-        "summary": "Healthcheck Order Stuck - Vietnam - 30/11/2026",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/VNME-30821",
-        "updated": "2026-11-30T22:00:31.000+0900",
-        "statusChangedAt": "2026-11-30T21:51:07.343+0900"
       },
       {
         "key": "GMT-24292",
@@ -6830,25 +6587,12 @@
         "statusChangedAt": "2026-09-28T15:10:33.048+0900"
       }
     ],
-    "blocked": [
-      {
-        "key": "TWME-7546",
-        "summary": "Healthcheck Order Stuck - Taiwan - 30/11/2026",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "blocked",
-        "reason": "Waiting for someone to respond",
-        "whatToDo": "",
-        "url": "https://jira.secext.samsung.net/browse/TWME-7546",
-        "updated": "2026-11-30T22:01:38.000+0900",
-        "statusChangedAt": "2026-11-30T21:51:02.597+0900"
-      }
-    ],
+    "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 9,
+      "zero": 5,
       "actionable": 1,
-      "blocked": 1,
+      "blocked": 0,
       "queued": 0
     }
   },
@@ -6900,10 +6644,69 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "TWME-7516",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86197,
+        "targetDate": "2026-11-23T03:09:09.559000001Z"
+      },
+      {
+        "key": "TWME-7516",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 166451,
+        "targetDate": "2026-11-27T06:28:05.882000005Z"
+      },
+      {
+        "key": "PME-14353",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:50:52.036000001Z"
+      },
+      {
+        "key": "PME-14353",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2584481,
+        "targetDate": "2027-01-13T12:50:53.147000030Z"
+      },
+      {
+        "key": "GMT-24292",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86357,
+        "targetDate": "2026-11-30T18:29:17.169000001Z"
+      },
+      {
+        "key": "GMT-24292",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 358385,
+        "targetDate": "2026-12-07T18:29:17.169000005Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T18:30:00.000000001Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 358428,
+        "targetDate": "2026-12-07T18:30:00.000000005Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 0.58h on GMT-24292, 0.58h on SAM-18531, 0.42h on TWME-7509, 1.75h on GMT-24331, 0.75h on NPSM-93734, 0.75h on VNME-30787, 0.75h on THAME-18572, 0.75h on SPHME-14218, 0.75h on NZHME-11520, 1.17h on GMT-24227\nToday: PME-14353, SPHME-14222, TWME-7516, NZHME-11526, IDME-11854\nBlockers: none"
+    "standupText": "Yesterday: 0.58h on GMT-24292, 0.58h on SAM-18531, 0.42h on TWME-7509, 1.75h on GMT-24331, 0.75h on NPSM-93734, 0.75h on VNME-30787, 0.75h on THAME-18572, 0.75h on SPHME-14218, 0.75h on NZHME-11520, 1.17h on GMT-24227\nToday: PME-14353, TWME-7516, GMT-24292, GMT-24342, RT-722599\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
