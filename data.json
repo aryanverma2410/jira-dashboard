@@ -1,7 +1,51 @@
 {
-  "generatedAt": "2026-11-30T02:34:09.141Z",
-  "totalTickets": 5,
+  "generatedAt": "2026-11-30T02:34:49.799Z",
+  "totalTickets": 6,
   "tickets": [
+    {
+      "key": "VNME-30787",
+      "summary": "Stuck order on Hybris - VN Healthcheck 29-Nov-2026",
+      "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Vietnam Maintenance & Enhancements",
+      "projectKey": "VNME",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-11-30T11:34:29.000+0900",
+      "created": "2026-11-29T15:01:45.000+0900",
+      "statusChangedAt": "2026-11-29T15:01:47.301+0900",
+      "assignedToMeAt": "",
+      "description": "Hi Team,\n\nFollowing order was found to be stuck.\nKindly check remediation is required for these.\n\n|Order|Creation_Date|Status|\n|VN261125-27307296|2026/11/25|SHIPPING_REQUESTED|\n\n\nThanks",
+      "commentsCount": 2,
+      "recentComments": [
+        {
+          "author": "Le Dinh Quang Truong",
+          "date": "2026-11-30T11:34:24.121+0900",
+          "snippet": "Hi ~@email ,\nI can't find this order on hybris.\nCould you please help to check the PO number again?\n\nThanks."
+        },
+        {
+          "author": "Aryan Verma",
+          "date": "2026-11-29T15:01:46.323+0900",
+          "snippet": "Hi Team,\n\nFollowing order was found to be stuck on the SMS cluster during the automated healthcheck.\n\nThis order is stuck at SHIPPING_REQUESTED because the consignment process failed at commitStock. No stock level found for product P-GT-AKXCS0MF in warehouse MX_South (WV10-S520).\n\nError: commitStock"
+        }
+      ],
+      "lastCommentBy": "Le Dinh Quang Truong",
+      "lastCommentSnippet": "Hi ~@email ,\nI can't find this order on hybris.\nCould you please help to check the PO number again?\n\nThanks.",
+      "lastCommentDate": "2026-11-30T11:34:24.121+0900",
+      "url": "https://jira.secext.samsung.net/browse/VNME-30787",
+      "linkedTickets": [],
+      "solution": {
+        "status": "found",
+        "excerpt": "Stuck order on Hybris - VN Healthcheck 29-Nov-2026\r\nGenerated: 2026-11-29T16:30:00+05:30\r\n\r\nIssue:\r\nOrder VN261125-27307296 (created 2026/11/25) is stuck at SHIPPING_REQUESTED status. The consignment process failed at the commitStock action, preventing the order from progressing to the warehouse for fulfilment.\r\n\r\nRCA:\r\nThe consignment process for order VN261125-27307296 errored at the commitStock action node. This is a known error pattern where the consignment process encounters a stock-level issue during the commitStock step — typically because the StockLevel for one or more SKUs in the order is missing or insufficient in the assigned warehouse.\r\n\r\nThe commitStock action in the consignment process is responsible for reserving/committing stock against the consignment before it moves to the shipping preparation stage. When the stock level record is missing (no StockLevel row exists for the SKU in the warehouse), the action throws an exception and the process transitions to ERROR state. The consignment remains at SHIPPING_REQUESTED because the process never advanced past commitStock to the next action.\r\n\r\nThis is a well-documented error pattern with 124+ resolved tickets across multiple regions (UAME-6523, NGME-15201, NGME-14757, UAME-1813, URME-1995, GMT-19825, UAME-5821, UAME-5657). PC-55418 (closed, approved) documents the exact same root cause: orders stuck at commitStock due to missing warehouse stock for a specific SKU, with a reusable Groovy script that restarts the consignment process from the commitStock action after the stock issue is resolved.\r\n\r\nNote: HAC authentication was unavailable during this investigation, so DB state (consignment process code, exact error message, StockLevel verification) could not be verified directly. The RCA is based on the ticket description which explicitly states \"consignment process failed at commitStock\" and the strong Jira precedent for this error pattern. The DB state should be verified before remediation.\r\n\r\nPossible remediation:\r\n1. Verify the consignment process is in ERROR state at commitStock by querying the BusinessProcess and ProcessTaskLog for order VN261125-27307296 via HAC.\r\n2. Check StockLevel for the order's SKUs in the assigned warehouse — if missing, create the StockLevel record via ImpEx (as done in PC-55418/UAME-6523).\r\n3. Restart the consignment process from the commitStock action using the approach from PC-55418: businessProcessService.restartProcess(process, 'commitStock').\r\n4. The remediation script from PC-55418 is reusable. Copy it, update the process code list to match VN261125-27307296's consignment process code, and run under PC-55418's approval (it is closed and reusable for commitStock remediation).\r\n\r\nReusable PC ticket: PC-55418 (closed, approved, commitStock remediation)",
+        "sections": {
+          "issue": "Order VN261125-27307296 (created 2026/11/25) is stuck at SHIPPING_REQUESTED status. The consignment process failed at the commitStock action, preventing the order from progressing to the warehouse for fulfilment.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-29T06:23:30.320Z"
+      }
+    },
     {
       "key": "GMT-24292",
       "summary": "SMS_AU2 | full-vnEaRetailIndex-cronJob | ABORTED",
@@ -368,7 +412,7 @@
       }
     ],
     "pid": 36668,
-    "uptime": 45560,
+    "uptime": 45600,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
@@ -380,7 +424,7 @@
       {
         "pid": 16608,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 84108,
+        "ageSeconds": 84149,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -390,7 +434,7 @@
       {
         "pid": 4212,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 84039,
+        "ageSeconds": 84080,
         "status": "running",
         "isChild": false,
         "taskSummary": "check logs again and create fresh table",
@@ -400,7 +444,7 @@
       {
         "pid": 16372,
         "cwd": "c:\\windows",
-        "ageSeconds": 84033,
+        "ageSeconds": 84074,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -6237,10 +6281,10 @@
     "bridgeLogTail": "[2026-11-29T11:26:58.752Z] ==========================================\n[2026-11-29T11:26:58.755Z] === Hardened GitHub Bridge v3 Started ===\n[2026-11-29T11:26:58.756Z] === with Aipro Auto-Launch ===\n[2026-11-29T11:26:58.757Z] ==========================================\n[2026-11-29T11:26:58.758Z] PID: 44680\n[2026-11-29T11:26:58.759Z] Repo: aryanverma2410/agent-bridge\n[2026-11-29T11:26:58.759Z] Poll interval: 10000ms\n[2026-11-29T11:26:58.760Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-11-29T11:26:58.761Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-11-29T11:26:58.762Z] Waiting for messages...\n[2026-11-29T13:54:46.011Z] ==========================================\n[2026-11-29T13:54:46.014Z] === Hardened GitHub Bridge v3 Started ===\n[2026-11-29T13:54:46.015Z] === with Aipro Auto-Launch ===\n[2026-11-29T13:54:46.016Z] ==========================================\n[2026-11-29T13:54:46.017Z] PID: 36668\n[2026-11-29T13:54:46.018Z] Repo: aryanverma2410/agent-bridge\n[2026-11-29T13:54:46.019Z] Poll interval: 10000ms\n[2026-11-29T13:54:46.020Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-11-29T13:54:46.021Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-11-29T13:54:46.023Z] Waiting for messages...",
     "watchdog": {
       "alive": true,
-      "lastWrite": "2026-11-30T02:34:00.067Z",
-      "ageMs": 11942
+      "lastWrite": "2026-11-30T02:34:45.079Z",
+      "ageMs": 7660
     },
-    "watchdogLogTail": "[2026-11-30T02:31:44.984Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:31:59.996Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:32:15.007Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:32:30.010Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:32:45.024Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:33:00.031Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:33:15.040Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:33:30.050Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:33:45.062Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:34:00.065Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
+    "watchdogLogTail": "[2026-11-30T02:32:30.010Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:32:45.024Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:33:00.031Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:33:15.040Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:33:30.050Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:33:45.062Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:34:00.065Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:34:15.074Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:34:30.075Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-11-30T02:34:45.078Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
   },
   "mcps": [
     {
@@ -6309,6 +6353,18 @@
   "actionItems": {
     "zero": [
       {
+        "key": "VNME-30787",
+        "summary": "Stuck order on Hybris - VN Healthcheck 29-Nov-2026",
+        "priority": "None",
+        "status": "In Progress",
+        "category": "zero",
+        "reason": "",
+        "whatToDo": "Investigate or continue work",
+        "url": "https://jira.secext.samsung.net/browse/VNME-30787",
+        "updated": "2026-11-30T11:34:29.000+0900",
+        "statusChangedAt": "2026-11-29T15:01:47.301+0900"
+      },
+      {
         "key": "GMT-24292",
         "summary": "SMS_AU2 | full-vnEaRetailIndex-cronJob | ABORTED",
         "priority": "None",
@@ -6374,7 +6430,7 @@
     "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 4,
+      "zero": 5,
       "actionable": 1,
       "blocked": 0,
       "queued": 0
@@ -6428,10 +6484,69 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "GMT-24292",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86357,
+        "targetDate": "2026-11-30T18:29:17.169000001Z"
+      },
+      {
+        "key": "GMT-24292",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 402868,
+        "targetDate": "2026-12-07T18:29:17.169000005Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T18:30:00.000000001Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 402910,
+        "targetDate": "2026-12-07T18:30:00.000000005Z"
+      },
+      {
+        "key": "GMT-24331",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 7200,
+        "targetDate": "2026-11-29T20:30:00Z"
+      },
+      {
+        "key": "GMT-24331",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 100510,
+        "targetDate": "2026-12-02T06:30:00.000000001Z"
+      },
+      {
+        "key": "VNME-30787",
+        "slaName": "Maintenance Response (GMT+7)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-11-30T17:00:00.000000001Z"
+      },
+      {
+        "key": "VNME-30787",
+        "slaName": "Maintenance Resolution (GMT+7)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2591979,
+        "targetDate": "2027-01-13T02:34:29.178000030Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 0.58h on GMT-24292, 0.58h on SAM-18531, 0.42h on TWME-7509, 1.75h on GMT-24331, 0.75h on NPSM-93734, 0.75h on VNME-30787, 0.75h on THAME-18572, 0.75h on SPHME-14218, 0.75h on NZHME-11520, 1.17h on GMT-24227\nToday: GMT-24292, GMT-24331, GMT-24342, RT-722599, RT-664743\nBlockers: none"
+    "standupText": "Yesterday: 0.58h on GMT-24292, 0.58h on SAM-18531, 0.42h on TWME-7509, 1.75h on GMT-24331, 0.75h on NPSM-93734, 0.75h on VNME-30787, 0.75h on THAME-18572, 0.75h on SPHME-14218, 0.75h on NZHME-11520, 1.17h on GMT-24227\nToday: VNME-30787, GMT-24292, GMT-24331, GMT-24342, RT-722599\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
