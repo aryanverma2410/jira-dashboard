@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T10:53:34.736Z",
+  "generatedAt": "2026-11-30T10:54:19.035Z",
   "totalTickets": 9,
   "tickets": [
     {
@@ -62,9 +62,15 @@
       "url": "https://jira.secext.samsung.net/browse/VNME-30808",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-11-30T10:34:46.022Z"
+        "status": "found",
+        "excerpt": "# RCA: VNME-30808\n[SAVINA] FAIL PO ON CYBER\nGenerated: 2026-11-30T16:23:47.382Z\n\nIssue:\nOrder VN261125-99862910 was reported as a failed purchase order on Cybersource (Cyber) for the Vietnam (VN) region. The reporter (thao.dtp2@partner.samsung.com) requested investigation of the failed order and confirmation of the transaction mapping on H6/BO so they can process a manual refund for the remaining transaction.\n\nRCA:\nThis is a recurring pattern seen across 49+ tickets in the VNME project with the same title \"[SAVINA] FAIL PO ON CYBER\", all reported by thao.dtp2. Based on investigation of 6 resolved/closed similar tickets (VNME-28229, VNME-26069, VNME-28307, VNME-28546, VNME-29092, VNME-27129), the root cause falls into one of two categories:\n\n1. Cart not converted to temp order: The Cybersource payment was declined (DREJECT) before the order was created in Hybris. The cart remains in Hybris as a cart entity and was never converted to a temporary order. No payment was captured at the Hybris level. This was the finding in VNME-28546, VNME-29092, and partially in VNME-28307.\n\n2. Payment declined by Cybersource: The order was created in Hybris but the Cybersource payment was declined with a specific reason code (e.g., reason code 481 in VNME-28229). The order may have progressed to a certain status (e.g., SHIPPING_REQUESTED in VNME-28307) despite the payment decline, or the order may not be found in Hybris BO at all (VNME-26069).\n\nFor order VN261125-99862910 specifically, HAC and Kibana were both unavailable during this investigation (HAC authentication failed, Kibana relay timed out), so direct DB verification and log analysis could not be performed. However, the ticket description follows the exact same pattern as all prior SAVINA FAIL PO ON CYBER tickets: a single VN-region order code with a request to confirm transaction mapping for manual refund.\n\nThe \"FAIL PO ON CYBER\" designation indicates the Cybersource payment processor rejected the transaction (DREJECT flag), meaning the card issuer or Cybersource fraud screening declined the payment. This is not a Hybris platform issue but a payment gateway decline.\n\nPossible remediation:\n1. Verify the order status in Hybris BO/HAC once HAC is available - check if VN261125-99862910 exists as an order, temp order, or only as a cart.\n2. If the order exists in Hybris, confirm the transaction ID mapped in BO (like SAVINA0001EW... format seen in VNME-28307) and share it with the reporter for manual refund processing.\n3. If the order does not exist in Hybris (only as a cart), confirm that no payment was captured at the Hybris level and advise the reporter to process the refund directly via Cybersource merchant portal.\n4. No Hybris-side remediation script is needed - this is a payment decline at the Cybersource gateway level, not a Hybris platform issue.\n\nNote: HAC authentication was failing and Kibana was timing out (RELAY_TIMEOUT) during this investigation. DB state and log analysis should be re-verified once these services are restored.",
+        "sections": {
+          "issue": "Order VN261125-99862910 was reported as a failed purchase order on Cybersource (Cyber) for the Vietnam (VN) region. The reporter (thao.dtp2@partner.samsung.com) requested investigation of the failed order and confirmation of the transaction mapping on H6/BO so they can process a manual refund for the remaining transaction.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-30T10:53:47.452Z"
       }
     },
     {
@@ -370,6 +376,13 @@
     },
     "recentActivity": [
       {
+        "issueNum": 1436,
+        "title": "Investigate ticket VNME-30808",
+        "received": "2026-11-30T10:34:52.360Z",
+        "responded": "2026-11-30T10:54:01.100Z",
+        "responseSnippet": "Starting investigation of VNME-30808. Running Phase 0 pre-flight checks in parallel: reading past learnings, running task-observer session scan, checking for existing RCA/cache files.The bash scripts need the full Git path in PowerShell. Let me read the existing lock file and start the ticket investigation. I'll also check for available investigation scripts and try to fetch the Jira ticket.Ticket fetched. Order code: VN261125-99862910. VN region, \"FAIL PO ON CYBER\" - likely Cybersource payment "
+      },
+      {
         "issueNum": 1434,
         "title": "Investigate ticket TWME-7544",
         "received": "2026-11-30T10:34:53.461Z",
@@ -387,13 +400,6 @@
         "issueNum": 1437,
         "title": "Investigate ticket TWME-7516",
         "received": "2026-11-30T10:35:05.875Z",
-        "responded": "",
-        "responseSnippet": ""
-      },
-      {
-        "issueNum": 1436,
-        "title": "Investigate ticket VNME-30808",
-        "received": "2026-11-30T10:34:52.360Z",
         "responded": "",
         "responseSnippet": ""
       },
@@ -511,38 +517,40 @@
       }
     ],
     "pid": 15040,
-    "uptime": 10577,
+    "uptime": 10622,
     "failures": 0,
-    "activeJobCount": 3,
+    "activeJobCount": 2,
     "jobs": [
       {
         "issueNum": 1435,
         "issueTitle": "Investigate ticket THAME-18581",
         "snippet": "Backfill-triggered investigation for existing ticket THAME-18581.\n\nTicket: THAME-18581\nSummary: [TSE] Order stuck- 30112",
         "pid": 14148,
-        "elapsed": 1102
-      },
-      {
-        "issueNum": 1436,
-        "issueTitle": "Investigate ticket VNME-30808",
-        "snippet": "Backfill-triggered investigation for existing ticket VNME-30808.\n\nTicket: VNME-30808\nSummary: [SAVINA] FAIL PO ON CYBER\n",
-        "pid": 12640,
-        "elapsed": 1120
+        "elapsed": 1147
       },
       {
         "issueNum": 1437,
         "issueTitle": "Investigate ticket TWME-7516",
         "snippet": "Backfill-triggered investigation for existing ticket TWME-7516.\n\nTicket: TWME-7516\nSummary: Order remediation\n\nThis tick",
         "pid": 20144,
-        "elapsed": 1103
+        "elapsed": 1148
       }
     ],
     "startTime": "2026-11-30T07:57:17.005Z",
     "version": "v3",
-    "lastResponseAt": "2026-11-30T10:51:01.938Z",
-    "lastResponseIssue": 1434,
+    "lastResponseAt": "2026-11-30T10:54:01.122Z",
+    "lastResponseIssue": 1436,
     "ideSessions": [],
     "activityLog": [
+      {
+        "id": "1796036041125-bbo4g1",
+        "timestamp": "2026-11-30T10:54:01.125Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket VNME-30808",
+        "detail": "Starting investigation of VNME-30808. Running Phase 0 pre-flight checks in parallel: reading past learnings, running task-observer session scan, checking for existing RCA/cache files.The bash scripts ",
+        "status": "success"
+      },
       {
         "id": "1796035861943-d8atsl",
         "timestamp": "2026-11-30T10:51:01.943Z",
@@ -803,15 +811,6 @@
         "title": "Investigate ticket NPSM-93688",
         "detail": "#1346",
         "status": "pending"
-      },
-      {
-        "id": "1795735671250-eaaru4",
-        "timestamp": "2026-11-26T23:27:51.250Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket NPSM-93242",
-        "detail": "I'll investigate ticket NPSM-93242 using the NPSM-RCA workflow. Let me activate the relevant skills and begin.Let me fix the bash command quoting and start the investigation workflow in parallel.Now l",
-        "status": "success"
       }
     ],
     "sessionMeta": {
@@ -6400,13 +6399,15 @@
         "issueNum": 1436,
         "title": "Investigate ticket VNME-30808",
         "startTime": "2026-11-30T10:34:53.453Z",
-        "status": "thinking",
+        "status": "done",
         "commandHistory": [
           {
             "title": "Investigate ticket VNME-30808",
             "time": "2026-11-30T10:34:53.453Z"
           }
-        ]
+        ],
+        "endTime": "2026-11-30T10:54:01.126Z",
+        "lastOutput": "Starting investigation of VNME-30808. Running Phase 0 pre-flight checks in parallel: reading past learnings, running task-observer session scan, checking for existing RCA/cache files.The bash scripts need the full Git path in PowerShell. Let me read the existing lock file and start the ticket investigation. I'll also check for available investigation scripts and try to fetch the Jira ticket.Ticket fetched. Order code: VN261125-99862910. VN region, \"FAIL PO ON CYBER\" - likely Cybersource payment "
       },
       "1437": {
         "sessionId": "490a6ce6-3559-4bb8-bd9b-df8880f353c9",
@@ -6422,11 +6423,11 @@
         ]
       }
     },
-    "bridgeLogTail": "[2026-11-30T10:52:45.271Z] STDOUT data for #1437: 136 bytes\n[2026-11-30T10:52:45.274Z] LIVE events write for #1437: 145 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1437.txt\n[2026-11-30T10:52:45.280Z] STDOUT data for #1437: 119 bytes\n[2026-11-30T10:52:45.282Z] LIVE events write for #1437: 146 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1437.txt\n[2026-11-30T10:52:45.290Z] STDOUT data for #1437: 114 bytes\n[2026-11-30T10:52:45.292Z] LIVE events write for #1437: 147 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1437.txt\n[2026-11-30T10:52:45.298Z] STDOUT data for #1437: 116 bytes\n[2026-11-30T10:52:45.300Z] LIVE events write for #1437: 148 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1437.txt\n[2026-11-30T10:52:45.309Z] STDOUT data for #1437: 127 bytes\n[2026-11-30T10:52:45.311Z] LIVE events write for #1437: 149 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1437.txt\n[2026-11-30T10:52:45.319Z] STDOUT data for #1437: 122 bytes\n[2026-11-30T10:52:45.321Z] LIVE events write for #1437: 150 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1437.txt\n[2026-11-30T10:52:45.328Z] STDOUT data for #1437: 128 bytes\n[2026-11-30T10:52:45.331Z] LIVE events write for #1437: 151 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1437.txt\n[2026-11-30T10:52:45.343Z] STDOUT data for #1437: 115 bytes\n[2026-11-30T10:52:45.346Z] LIVE events write for #1437: 152 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1437.txt\n[2026-11-30T10:52:45.946Z] STDOUT data for #1437: 340 bytes\n[2026-11-30T10:52:45.949Z] LIVE events write for #1437: 153 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1437.txt\n[2026-11-30T10:52:45.950Z] STDOUT data for #1437: 673 bytes\n[2026-11-30T10:52:45.952Z] LIVE events write for #1437: 155 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1437.txt",
+    "bridgeLogTail": "    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-11-30T10:54:02.774Z] aipro stderr for #1437: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-11-30T10:54:05.093Z] STDOUT data for #1437: 370 bytes\n[2026-11-30T10:54:05.095Z] LIVE events write for #1437: 159 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1437.txt\n[2026-11-30T10:54:05.096Z] STDOUT data for #1437: 773 bytes\n[2026-11-30T10:54:05.098Z] LIVE events write for #1437: 161 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1437.txt",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-11-30T10:16:39.085Z",
-      "ageMs": 2222271
+      "ageMs": 2266970
     },
     "watchdogLogTail": "[2026-11-30T09:14:21.550Z] Dashboard is degraded (failures: 78). Will not restart yet.\n[2026-11-30T09:15:21.536Z] Dashboard is degraded (failures: 79). Will not restart yet.\n[2026-11-30T09:16:22.471Z] Dashboard is degraded (failures: 80). Will not restart yet.\n[2026-11-30T09:17:22.144Z] Dashboard is degraded (failures: 81). Will not restart yet.\n[2026-11-30T09:18:22.631Z] Dashboard is degraded (failures: 82). Will not restart yet.\n[2026-11-30T09:19:23.097Z] Dashboard is degraded (failures: 83). Will not restart yet.\n[2026-11-30T09:20:22.204Z] Dashboard is degraded (failures: 84). Will not restart yet.\n[2026-11-30T10:13:37.601Z] Dashboard is degraded (failures: 137). Will not restart yet.\n[2026-11-30T10:15:38.772Z] Dashboard is degraded (failures: 139). Will not restart yet.\n[2026-11-30T10:16:39.084Z] Dashboard is degraded (failures: 140). Will not restart yet.",
     "jobOutputs": {}
@@ -6665,108 +6666,7 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": {
-    "byTicket": [
-      {
-        "key": "VNME-30808",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 84190,
-        "targetDate": "2026-12-01T08:57:32.649000001Z"
-      },
-      {
-        "key": "VNME-30808",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 1289039,
-        "targetDate": "2026-12-21T08:57:32.649000015Z"
-      },
-      {
-        "key": "TWME-7516",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86197,
-        "targetDate": "2026-11-23T03:09:09.559000001Z"
-      },
-      {
-        "key": "TWME-7516",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 166451,
-        "targetDate": "2026-11-27T06:28:05.882000005Z"
-      },
-      {
-        "key": "VNME-30787",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-11-30T17:00:00.000000001Z"
-      },
-      {
-        "key": "VNME-30787",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2562055,
-        "targetDate": "2027-01-13T02:34:29.178000030Z"
-      },
-      {
-        "key": "THAME-18581",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 85966,
-        "targetDate": "2026-12-01T07:38:15.490000001Z"
-      },
-      {
-        "key": "THAME-18581",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 1284281,
-        "targetDate": "2026-12-21T07:38:15.490000015Z"
-      },
-      {
-        "key": "TWME-7544",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86283,
-        "targetDate": "2026-12-01T08:08:48.061000001Z"
-      },
-      {
-        "key": "TWME-7544",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2582114,
-        "targetDate": "2027-01-13T08:08:48.061000030Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T18:30:00.000000001Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 372986,
-        "targetDate": "2026-12-07T18:30:00.000000005Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86357,
-        "targetDate": "2026-11-30T18:29:17.169000001Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 372943,
-        "targetDate": "2026-12-07T18:29:17.169000005Z"
-      }
-    ]
-  },
+  "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: 0.58h on GMT-24292, 0.58h on SAM-18531, 0.42h on TWME-7509, 1.75h on GMT-24331, 0.75h on NPSM-93734, 0.75h on VNME-30787, 0.75h on THAME-18572, 0.75h on SPHME-14218, 0.75h on NZHME-11520, 1.17h on GMT-24227\nToday: TWME-7516, VNME-30808, TWME-7544, THAME-18581, VNME-30787\nBlockers: none"
