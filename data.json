@@ -1,51 +1,7 @@
 {
-  "generatedAt": "2026-11-30T15:10:41.318Z",
-  "totalTickets": 7,
+  "generatedAt": "2026-11-30T15:11:22.487Z",
+  "totalTickets": 5,
   "tickets": [
-    {
-      "key": "TWME-7546",
-      "summary": "Healthcheck Order Stuck - Taiwan - 30/11/2026",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Taiwan Maintenance & Enhancements",
-      "projectKey": "TWME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-12-01T00:06:36.000+0900",
-      "created": "2026-11-30T21:51:00.000+0900",
-      "statusChangedAt": "2026-11-30T21:51:02.597+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\n\nBelow orders are found stuck on the Hybris platform and need attention.\n\n|Order|Date|Status|Issue|\n|TW261128-01365659|2026/11/28|ORDER_SPLIT|CP ERROR: sendConsignmentToWarehouse|\n\nThanks,\nAryan",
-      "commentsCount": 2,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-30T23:56:02.143+0900",
-          "snippet": "Hi Team,\n\nWe have retriggered the consignment process for TW261128-01365659. The order has moved from ORDER_SPLIT to SHIPPING_REQUESTED.\n\nThanks,\nAryan"
-        },
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-30T21:51:03.630+0900",
-          "snippet": "Hi Team,\n\nFollowing order is stuck at ORDER_SPLIT with consignment WAITING_FOR_TRANSFER.\n\nsendConsignmentToWarehouse: Internal Error\n\n\nKindly check and advise on remediation.\n\nThanks,\nAryan"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi Team,\n\nWe have retriggered the consignment process for TW261128-01365659. The order has moved from ORDER_SPLIT to SHIPPING_REQUESTED.\n\nThanks,\nAryan",
-      "lastCommentDate": "2026-11-30T23:56:02.143+0900",
-      "url": "https://jira.secext.samsung.net/browse/TWME-7546",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "# RCA: TWME-7546\nHealthcheck Order Stuck - Taiwan - 30/11/2026\nGenerated: 2026-11-30T19:17:18.888Z\n\nIssue:\nOrder TW261128-01365659 (created 2026/11/28) is stuck at ORDER_SPLIT status. The consignment process errored at the sendConsignmentToWarehouse action with an Internal Error. The consignment is at WAITING_FOR_TRANSFER status. This is a healthcheck-flagged order requiring remediation.\n\nRCA:\nThe consignment business process for order TW261128-01365659 failed at the sendConsignmentToWarehouse action node. This action delegates to TokoWarehouseAdapter.sendConsignmentToWarehouse() which communicates with the downstream warehouse system (GERP or Bifrost depending on the region configuration). The \"Internal Error\" message indicates the warehouse adapter encountered a transient integration failure during this call — most commonly an I/O timeout, connection reset, or socket timeout when communicating with the external warehouse/ERP system.\n\nThis is a well-known and well-documented error pattern across the Samsung Toko platform. Jira cross-reference found 1033 resolved tickets with the same sendConsignmentToWarehouse error across all regions (TW, TR, PK, MX, CL, PL, NG, ID, AU, UAME, EHME). In the Taiwan region specifically, TWME-5987 (order TW251013-87154216, same error: \"sendConsignmentToWarehouse: I/O error: Read timed out\") and TWME-6512 (20 orders stuck at ORDER_SPLIT, same pattern) were both resolved by retriggering the consignment process from the waitForSendToWarehouse wait node.\n\nThe root cause is a transient external system communication failure at the sendConsignmentToWarehouse action. The consignment process enters ERROR state because the warehouse adapter call fails. The order remains at ORDER_SPLIT because the consignment never progresses past WAITING_FOR_TRANSFER. No data corruption or configuration defect is involved — the order and consignment data are intact, and the process can be safely restarted from the waitForSendToWarehouse wait node.\n\nIMPORTANT LIMITATION: HAC PROD authentication was unavailable during this investigation (auth failed for hac-direct.cjs and flexi-order-full.cjs). DB state could not be verified directly. The RCA is based on: (1) the ticket description and comment confirming the error, (2) 1033 Jira cross-referenced tickets with identical error patterns, (3) codebase trace of the sendConsignmentToWarehouse action path. The DB state should be verified before executing remediation to confirm the consignment process is still in ERROR state and has not been auto-remediated.\n\nPossible remediation:\n1. Verify the consignment process state via HAC (once auth is restored) — confirm the consignment for TW261128-01365659 is still in ERROR state at sendConsignmentToWarehouse.\n2. Reuse the approved REUSABLE PC ticket PC-54582 (Closed, approved) which has an idempotent script for exactly this error pattern: script-PKHME-942-retrigger-consignment-process.groovy. The script restarts the consignment process from the waitForSendToWarehouse wait node.\n3. Copy the script, update the order list to include TW261128-01365659, update the ITGC header to reference PC-54582(TWME-7546), and execute on PROD HAC.\n4. The script is idempotent — it only restarts consignment processes that are in ERROR state at sendConsignmentToWarehouse. Consignments that have already progressed are skipped.\n5. After execution, verify the order moves past ORDER_SPLIT to the next status (typically SHIPPING_REQUESTED or READY for pickup).\n\nReusable PC ticket: PC-54582 (https://jira.secext.samsung.net/browse/PC-54582)\nScript template: script-PKHME-942-retrigger-consignment-process.groovy\nSimilar PC for reference: PC-54800 (https://jira.secext.samsung.net/browse/PC-54800)\n\n## Remediation\nRemediation type: consignment-retrigger (sendConsignmentToWarehouse ERROR restart)\nReusable PC: PC-54582 (Closed, REUSABLE label, approved by D2C team)\nScript: script-PKHME-942-retrigger-consignment-process.groovy — copy and update order list to TW261128-01365659, update ITGC header to PC-54582(TWME-7546)",
-        "sections": {
-          "issue": "Order TW261128-01365659 (created 2026/11/28) is stuck at ORDER_SPLIT status. The consignment process errored at the sendConsignmentToWarehouse action with an Internal Error. The consignment is at WAITING_FOR_TRANSFER status. This is a healthcheck-flagged order requiring remediation.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-11-30T13:47:19.232Z"
-      }
-    },
     {
       "key": "TWME-7516",
       "summary": "Order remediation",
@@ -88,45 +44,6 @@
         },
         "source": "RCA MD",
         "foundAt": "2026-11-30T11:01:11.152Z"
-      }
-    },
-    {
-      "key": "PME-14353",
-      "summary": "Healthcheck Order Stuck - Singapore - 30/11/2026",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Philippines Maintenance & Enhancements",
-      "projectKey": "PME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-11-30T22:52:07.000+0900",
-      "created": "2026-11-30T21:50:49.000+0900",
-      "statusChangedAt": "2026-11-30T21:50:52.036+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\n\nBelow order is found stuck on the Hybris platform and needs attention.\n\n|Order|Date|Status|Issue|\n|SG261130-02016649|2026/11/30|WAITING_FOR_EXTERNAL_SERVICE_PROCESS|OP ERROR: processExternalServicesAction|\n\nThanks,\nAryan",
-      "commentsCount": 1,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-30T22:52:07.760+0900",
-          "snippet": "Hi Team,\n\nprocessExternalServicesAction:\nOrders stuck at WAITING_FOR_EXTERNAL_SERVICE_PROCESS.\nSG261130-02016649\n\nThanks,\nAryan"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi Team,\n\nprocessExternalServicesAction:\nOrders stuck at WAITING_FOR_EXTERNAL_SERVICE_PROCESS.\nSG261130-02016649\n\nThanks,\nAryan",
-      "lastCommentDate": "2026-11-30T22:52:07.760+0900",
-      "url": "https://jira.secext.samsung.net/browse/PME-14353",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "Healthcheck Order Stuck - Singapore - 30/11/2026\r\nGenerated: 2026-11-30T18:35:00Z\r\n\r\nIssue:\r\n7 Singapore region orders are stuck on the Hybris platform across 4 different order process error patterns. All orders were placed between Nov 26-30, 2026. The ticket was auto-generated by the healthcheck monitoring system.\r\n\r\nOrders and error types:\r\n1. SG261130-02016649 (Nov 30) — WAITING_FOR_EXTERNAL_SERVICE_PROCESS — OP ERROR: processExternalServicesAction\r\n2. SG261127-01075573 (Nov 27) — WAITING_FOR_EXTERNAL_SERVICE_PROCESS — OP ERROR: processExternalServicesAction\r\n3. SG261128-01421256 (Nov 28) — ORDER_SPLIT — CP ERROR: sendConsignmentToWarehouse\r\n4. SG261127-00999091 (Nov 27) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: sendFinancialUpdate\r\n5. SG261127-01175206 (Nov 27) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: splitOrder\r\n6. SG261126-00795281 (Nov 26) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: splitOrder\r\n7. SG261126-00650714 (Nov 26) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: splitOrder\r\n\r\nRCA:\r\nHAC authentication failed during this investigation, so DB-level verification of current order statuses, BusinessProcess endMessage, ProcessTaskLog error details, consignment statuses, external service statuses, and payment transaction details could not be performed. The analysis below is based on the ticket description and Jira cross-reference data. This limitation should be addressed before remediation — some orders may have already progressed (stale healthcheck data is a known pattern).\r\n\r\nThese 4 error patterns are well-known recurring issues in the Singapore (SG) region with extensive resolution precedent:\r\n\r\n1. processExternalServicesAction (2 orders: SG261130-02016649, SG261127-01075573):\r\nThe order process is stuck at the processExternalServicesAction node in ERROR state. This action handles calling external services (Samsung Care+, insurance, etc.) during order fulfillment. When the external service call fails (API timeout, rejection, or missing configuration), the process enters ERROR and the order remains at WAITING_FOR_EXTERNAL_SERVICE_PROCESS. 162 resolved PME tickets exist with this same error pattern, confirming this is a recurring platform issue, not an order-specific defect.\r\n\r\n2. sendConsignmentToWarehouse (1 order: SG261128-01421256):\r\nThe consignment process is stuck at the sendConsignmentToWarehouse action in ERROR state. This action sends consignment data to the warehouse system (GERP/LES) for fulfillment. Failures occur when the warehouse integration encounters connectivity issues, data validation errors, or missing warehouse configuration on the consignment. The order is at ORDER_SPLIT status, indicating the consignment process failed during the split-to-warehouse handshake. 162 resolved PME tickets exist with this pattern.\r\n\r\n3. sendFinancialUpdate (1 order: SG261127-00999091):\r\nThe order process is stuck at the sendFinancialUpdate action in ERROR state. This action sends financial data to the GERP financial interface. The most common cause is an I/O error during GERP communication (connection reset, timeout, or service unavailable). 49 resolved PME tickets exist with this pattern.\r\n\r\n4. splitOrder (3 orders: SG261127-01175206, SG261126-00795281, SG261126-00650714):\r\nThe order process is stuck at the splitOrder action in ERROR state. This action splits the order into consignments based on warehouse assignment and product availability. Failures occur when warehouse configuration is missing, product-warehouse mapping cannot be resolved, or the BaseStore/BaseSite warehouse list does not contain the required warehouse. All 3 orders are at WAITING_FOR_SEND_FINANCIAL with splitOrder as the failing action. 65 resolved PME tickets exist with this pattern.\r\n\r\nAll 4 error types are process-level errors where the BusinessProcess is stuck in ERROR state at a specific action node. The root cause for each is a transient or configuration-dependent failure at that action, not a systemic platform bug. The standard remediation is to retrigger the business process from the failed action after verifying the underlying data and configuration are correct.\r\n\r\nPossible remediation:\r\n\r\n1. Verify current DB state: HAC authentication failed during this investigation. Before any remediation, verify each order's current status, BusinessProcess state, and endMessage via HAC FlexiSearch. Some orders may have already progressed to resolved states (stale healthcheck data is a known pattern). Use flexi-order-full.cjs or hac-direct.cjs to run: order core status, BusinessProcess state and endMessage, consignment statuses, external service statuses, and ProcessTaskLog for the failing action.\r\n\r\n2. processExternalServicesAction orders (SG261130-02016649, SG261127-01075573): Check ExternalService status for each order. If SC+ related (provider=samsungcareplus, status=ERROR or UPDATE_ERROR), use PC-52678 (REUSABLE) to reset ES to NEW and retrigger ProcessExternalServicesOnConsignmentAction. If other external services, retrigger the business process from processExternalServicesAction using PC-52605 (REUSABLE, process-restart).\r\n\r\n3. sendConsignmentToWarehouse order (SG261128-01421256): Check consignment status and warehouse assignment via FlexiSearch. Verify the consignment has a valid warehouse and the warehouse is in the BaseStore warehouse list. Retrigger the consignment process from sendConsignmentToWarehouse using PC-52605.\r\n\r\n4. sendFinancialUpdate order (SG261127-00999091): Check for GERP I/O errors in Kibana logs. If the error is transient (connection timeout/reset), retrigger the business process from sendFinancialUpdate using PC-52605. If persistent, escalate to GERP team.\r\n\r\n5. splitOrder orders (SG261127-01175206, SG261126-00795281, SG261126-00650714): Verify warehouse configuration for each order's products via FlexiSearch. Check BaseStore/BaseSite warehouse lists, product-warehouse mappings, and divisionWarehouses. If configuration is correct, retrigger the business process from splitOrder using PC-52605.\r\n\r\n6. Reusable PC ticket: PC-52605 (REUSABLE, parent TKME-2279, script: script-TKME-2279-retrigger-business-process.groovy) covers retriggering business processes stuck at ERROR. This script can be adapted for all 4 error types by specifying the appropriate action node for each order.\r\n\r\n## Limitations\r\n- HAC (DB) was DOWN — authentication failed for all 7 order queries. No DB-level verification was possible. All status information is from the ticket description only.\r\n- Kibana MCP was not available — no log analysis was performed.\r\n- Per LEARNING-1 from past investigations: healthcheck tickets are often raised with stale data. Some orders may have already progressed. DB verification is mandatory before remediation.",
-        "sections": {
-          "issue": "7 Singapore region orders are stuck on the Hybris platform across 4 different order process error patterns. All orders were placed between Nov 26-30, 2026. The ticket was auto-generated by the healthcheck monitoring system.\r\n\r\nOrders and error types:\r\n1. SG261130-02016649 (Nov 30) — WAITING_FOR_EXTERNAL_SERVICE_PROCESS — OP ERROR: processExternalServicesAction\r\n2. SG261127-01075573 (Nov 27) — WAITING_FOR_EXTERNAL_SERVICE_PROCESS — OP ERROR: processExternalServicesAction\r\n3. SG261128-01421256 (Nov 28) — ORDER_SPLIT — CP ERROR: sendConsignmentToWarehouse\r\n4. SG261127-00999091 (Nov 27) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: sendFinancialUpdate\r\n5. SG261127-01175206 (Nov 27) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: splitOrder\r\n6. SG261126-00795281 (Nov 26) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: splitOrder\r\n7. SG261126-00650714 (Nov 26) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: splitOrder",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-11-30T13:30:57.008Z"
       }
     },
     {
@@ -451,7 +368,7 @@
       }
     ],
     "pid": 21100,
-    "uptime": 10420,
+    "uptime": 10459,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
@@ -463,7 +380,7 @@
       {
         "pid": 20900,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 14249,
+        "ageSeconds": 14290,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -473,7 +390,7 @@
       {
         "pid": 20872,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 12296,
+        "ageSeconds": 12337,
         "status": "running",
         "isChild": false,
         "taskSummary": "check actual PIC for TWME and PME in other healthcheck tickets created by other people",
@@ -483,7 +400,7 @@
       {
         "pid": 28480,
         "cwd": "c:\\windows",
-        "ageSeconds": 12293,
+        "ageSeconds": 12334,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -6486,7 +6403,7 @@
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-11-30T14:57:33.762Z",
-      "ageMs": 791560
+      "ageMs": 833370
     },
     "watchdogLogTail": "[2026-11-30T14:47:40.434Z] DUPLICATE watchdog detected: PID 32832 — killing\n[2026-11-30T14:57:03.187Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-11-30T14:57:06.862Z] Killed dashboard PID 19188\n[2026-11-30T14:57:16.106Z] DASHBOARD RESTART NEEDED: Dashboard process (PID 19188) not found\n[2026-11-30T14:57:18.634Z] Could not kill dashboard PID 19188: Command failed: taskkill /PID 19188 /F /T\n[2026-11-30T14:57:18.640Z] Starting jira-dashboard-server.js...\n[2026-11-30T14:57:18.843Z] Dashboard started with PID 31848 (restart #3, 1 in last hour)\n[2026-11-30T14:57:26.736Z] Starting jira-dashboard-server.js...\n[2026-11-30T14:57:27.028Z] Dashboard started with PID 26420 (restart #4, 2 in last hour)\n[2026-11-30T14:57:33.761Z] DUPLICATE jira-dashboard-server detected: PID 31848 — killing"
   },
@@ -6557,18 +6474,6 @@
   "actionItems": {
     "zero": [
       {
-        "key": "TWME-7546",
-        "summary": "Healthcheck Order Stuck - Taiwan - 30/11/2026",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/TWME-7546",
-        "updated": "2026-12-01T00:06:36.000+0900",
-        "statusChangedAt": "2026-11-30T21:51:02.597+0900"
-      },
-      {
         "key": "TWME-7516",
         "summary": "Order remediation",
         "priority": "None",
@@ -6579,18 +6484,6 @@
         "url": "https://jira.secext.samsung.net/browse/TWME-7516",
         "updated": "2026-11-30T23:57:40.000+0900",
         "statusChangedAt": "2026-11-30T22:06:43.403+0900"
-      },
-      {
-        "key": "PME-14353",
-        "summary": "Healthcheck Order Stuck - Singapore - 30/11/2026",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/PME-14353",
-        "updated": "2026-11-30T22:52:07.000+0900",
-        "statusChangedAt": "2026-11-30T21:50:52.036+0900"
       },
       {
         "key": "GMT-24292",
@@ -6646,7 +6539,7 @@
     "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 6,
+      "zero": 4,
       "actionable": 1,
       "blocked": 0,
       "queued": 0
@@ -6700,83 +6593,10 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": {
-    "byTicket": [
-      {
-        "key": "TWME-7516",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86197,
-        "targetDate": "2026-11-23T03:09:09.559000001Z"
-      },
-      {
-        "key": "TWME-7516",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 166451,
-        "targetDate": "2026-11-27T06:28:05.882000005Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86357,
-        "targetDate": "2026-11-30T18:29:17.169000001Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 357516,
-        "targetDate": "2026-12-07T18:29:17.169000005Z"
-      },
-      {
-        "key": "TWME-7546",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T12:51:02.597000001Z"
-      },
-      {
-        "key": "TWME-7546",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2583622,
-        "targetDate": "2027-01-13T12:51:03.635000030Z"
-      },
-      {
-        "key": "PME-14353",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T12:50:52.036000001Z"
-      },
-      {
-        "key": "PME-14353",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2583612,
-        "targetDate": "2027-01-13T12:50:53.147000030Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T18:30:00.000000001Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 357559,
-        "targetDate": "2026-12-07T18:30:00.000000005Z"
-      }
-    ]
-  },
+  "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 0.58h on GMT-24292, 0.58h on SAM-18531, 0.42h on TWME-7509, 1.75h on GMT-24331, 0.75h on NPSM-93734, 0.75h on VNME-30787, 0.75h on THAME-18572, 0.75h on SPHME-14218, 0.75h on NZHME-11520, 1.17h on GMT-24227\nToday: TWME-7546, TWME-7516, PME-14353, GMT-24292, GMT-24342\nBlockers: none"
+    "standupText": "Yesterday: 0.58h on GMT-24292, 0.58h on SAM-18531, 0.42h on TWME-7509, 1.75h on GMT-24331, 0.75h on NPSM-93734, 0.75h on VNME-30787, 0.75h on THAME-18572, 0.75h on SPHME-14218, 0.75h on NZHME-11520, 1.17h on GMT-24227\nToday: TWME-7516, GMT-24292, GMT-24342, RT-722599, RT-664743\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
