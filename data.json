@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T11:04:28.289Z",
+  "generatedAt": "2026-11-30T11:05:13.332Z",
   "totalTickets": 9,
   "tickets": [
     {
@@ -152,9 +152,15 @@
         }
       ],
       "solution": {
-        "status": "investigating",
-        "issueNumber": "backfill-trigger",
-        "lockedAt": "2026-11-30T16:08:06Z"
+        "status": "found",
+        "excerpt": "[TSE] Order stuck- 30112026\r\nGenerated: 2026-11-30T18:30:00Z\r\n\r\nIssue:\r\n\r\nTwo Thailand region orders are stuck at WAITING_FOR_SEND_FINANCIAL status and need to be moved to SHIPPING_REQUESTED:\r\n\r\n1. TH261127-01232075 - Product SM-F976BDGDTHL (Galaxy Z Fold 8 Ultra 256GB Green Shadow) - WAITING_FOR_SEND_FINANCIAL\r\n2. TH261128-01333045 - Product SM-F976BZKDTHL (Galaxy Z Fold 8 Ultra 256GB Blueberry) - WAITING_FOR_SEND_FINANCIAL\r\n\r\nBoth products are pre-order SKUs configured in THAME-18453 on 2026-11-12. The pre-order window for SM-F976BDGDTHL runs from 2026-11-12 to 2026-12-12 (weeks 46-50). Both orders were placed on Nov 27-28, falling within the active pre-order period. The reporter (NATTAYA WONGBUNDIT) confirms payment is confirmed and requests shipping, noting that SKU stock should be available and SM-F976BDGDTHL was set to pre-order in THAME-18453.\r\n\r\nRCA:\r\n\r\nThe orders are stuck at WAITING_FOR_SEND_FINANCIAL because the order process has stalled before completing the financial integration step. This is a known systemic pattern with 4,717 historical tickets across all regions (VERIFIED via Jira search: project=THAME alone has 152 resolved/closed matches, cross-regional search returns 4,717 total).\r\n\r\nBased on cross-reference with similar resolved tickets, the root cause is one of the following patterns:\r\n\r\nPattern 1 - Pre-order splitOrder failure (most likely for this ticket):\r\nTHAME-17721 (closed, 2026-08-28) is the closest match: a Thailand pre-order order (TH260825-65442402) stuck at PAYMENT_CAPTURED that needed status change to SHIPPING_REQUESTED. The root cause was a splitOrder action failure with error \"missing values for [warehouse] in model ConsignmentModel\" - the order could not create a consignment because no warehouse was resolved for the pre-order SKU. This was fixed by triggering the order process after ensuring stock/warehouse assignment. Given that THAME-18581 explicitly mentions pre-order context and stock availability, the same splitOrder/warehouse resolution failure is the most probable root cause.\r\n\r\nPattern 2 - External service entry missing (possible for SC+ orders):\r\nCAME-13802 (closed, 2026-09-15) shows a WAITING_FOR_SEND_FINANCIAL order where the external service entry was not created, causing the splitOrder action to fail with \"Could not find main product service entry!\". This was fixed by manually creating the external service entry and adding config.\r\n\r\nPattern 3 - Financial integration not triggered (general pattern):\r\nAEME-5238 (closed, 2025-05-14) shows 10+ UAE orders stuck at WAITING_FOR_SEND_FINANCIAL remediated by running the sendFinancialUpdate process. The orders were moved forward after triggering the financial update step.\r\n\r\nThe most likely root cause for THAME-18581 is Pattern 1 (pre-order splitOrder/warehouse failure): the pre-order SKUs (SM-F976BDGDTHL, SM-F976BZKDTHL) may not have had proper warehouse assignments or stock allocations at the time of order processing, causing the splitOrder action to fail and leaving the order stuck at WAITING_FOR_SEND_FINANCIAL. The pre-order configuration in THAME-18453 set these SKUs with warehouse WC03, but the consignment creation may have failed if the warehouse was not properly resolved for these specific products at the time the orders were placed.\r\n\r\nLIMITATION: HAC PROD authentication was unavailable during this investigation, so DB state (order status, consignment status, business process state, process error messages) could not be directly verified. The RCA is based on ticket description analysis, pre-order ticket cross-reference (THAME-18453), and pattern matching against 4,717 historical WAITING_FOR_SEND_FINANCIAL tickets. The root cause should be confirmed by querying the BusinessProcess endMessage and ProcessTaskLog for these orders once HAC access is restored.\r\n\r\nPossible remediation:\r\n\r\n1. Verify DB state: Run order-error-check.cjs for both orders (TH261127-01232075, TH261128-01333045) to check BusinessProcess state, endMessage, and ProcessTaskLog for the exact error. This requires HAC PROD authentication to be working.\r\n\r\n2. Check warehouse/stock assignment: Query the consignment entries and verify that the pre-order SKUs (SM-F976BDGDTHL, SM-F976BZKDTHL) have valid warehouse assignments. If consignments were not created due to missing warehouse (as in THAME-17721), the warehouse needs to be assigned before retriggering.\r\n\r\n3. Check pre-order stock availability: Verify that stock is available for both SKUs in the configured warehouse (WC03 per THAME-18453). The reporter mentions \"please help check order has to SKU Stock is available\" suggesting stock may be a concern.\r\n\r\n4. If splitOrder failure confirmed: Retrigger the order process from the splitOrder action after ensuring warehouse and stock are available. The order should progress from WAITING_FOR_SEND_FINANCIAL to SHIPPING_REQUESTED as requested.\r\n\r\n5. If financial integration not triggered: Run the sendFinancialUpdate business process for both orders to push them past the WAITING_FOR_SEND_FINANCIAL state.\r\n\r\n6. Reusable PC ticket search: No REUSABLE-labeled PC tickets were found in Jira for WAITING_FOR_SEND_FINANCIAL remediation specifically. A new PC ticket may need to be created once the exact error is confirmed via DB queries.\r\n\r\nEvidence sources:\r\n- VERIFIED: Ticket THAME-18581 description and metadata (Jira API)\r\n- VERIFIED: THAME-18453 pre-order configuration for SM-F976BDGDTHL (Jira API)\r\n- VERIFIED: THAME-17721 resolved pattern - pre-order splitOrder/warehouse failure (Jira API)\r\n- VERIFIED: CAME-13802 resolved pattern - external service entry missing (Jira API)\r\n- VERIFIED: AEME-5238 resolved pattern - sendFinancialUpdate process remediation (Jira API)\r\n- VERIFIED: 4,717 historical WAITING_FOR_SEND_FINANCIAL tickets across all regions (Jira search)\r\n- NOT VERIFIED: DB state for both orders (HAC PROD auth failed)\r\n- NOT VERIFIED: BusinessProcess endMessage and ProcessTaskLog (HAC PROD auth failed)\r\n- NOT VERIFIED: Consignment and warehouse assignment (HAC PROD auth failed)",
+        "sections": {
+          "issue": "Two Thailand region orders are stuck at WAITING_FOR_SEND_FINANCIAL status and need to be moved to SHIPPING_REQUESTED:\r\n\r\n1. TH261127-01232075 - Product SM-F976BDGDTHL (Galaxy Z Fold 8 Ultra 256GB Green Shadow) - WAITING_FOR_SEND_FINANCIAL\r\n2. TH261128-01333045 - Product SM-F976BZKDTHL (Galaxy Z Fold 8 Ultra 256GB Blueberry) - WAITING_FOR_SEND_FINANCIAL\r\n\r\nBoth products are pre-order SKUs configured in THAME-18453 on 2026-11-12. The pre-order window for SM-F976BDGDTHL runs from 2026-11-12 to 2026-12-12 (weeks 46-50). Both orders were placed on Nov 27-28, falling within the active pre-order period. The reporter (NATTAYA WONGBUNDIT) confirms payment is confirmed and requests shipping, noting that SKU stock should be available and SM-F976BDGDTHL was set to pre-order in THAME-18453.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-30T11:04:56.177Z"
       }
     },
     {
@@ -523,7 +529,7 @@
       }
     ],
     "pid": 15040,
-    "uptime": 11230,
+    "uptime": 11276,
     "failures": 0,
     "activeJobCount": 1,
     "jobs": [
@@ -532,7 +538,7 @@
         "issueTitle": "Investigate ticket THAME-18581",
         "snippet": "Backfill-triggered investigation for existing ticket THAME-18581.\n\nTicket: THAME-18581\nSummary: [TSE] Order stuck- 30112",
         "pid": 14148,
-        "elapsed": 1755
+        "elapsed": 1800
       }
     ],
     "startTime": "2026-11-30T07:57:17.005Z",
@@ -6424,11 +6430,11 @@
         "lastOutput": "I'll investigate ticket TWME-7516 using the investigate workflow. Let me start by activating the required skills and fetching the ticket details.Now let me run the pre-flight checks: read past learnings, check for existing RCA/cache files, run the task-observer session start scan, and fetch the Jira ticket — all in parallel.Good. No existing RCA or cache file - fresh investigation. The lock file exists from a prior attempt. Let me read the lock file, fetch the Jira ticket, and prepare for the in"
       }
     },
-    "bridgeLogTail": "[2026-11-30T11:03:46.778Z] STDOUT data for #1435: 126 bytes\n[2026-11-30T11:03:46.782Z] LIVE events write for #1435: 351 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:03:46.792Z] STDOUT data for #1435: 112 bytes\n[2026-11-30T11:03:46.796Z] LIVE events write for #1435: 352 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:03:46.804Z] STDOUT data for #1435: 110 bytes\n[2026-11-30T11:03:46.809Z] LIVE events write for #1435: 353 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:03:46.837Z] STDOUT data for #1435: 233 bytes\n[2026-11-30T11:03:46.841Z] LIVE events write for #1435: 355 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:03:46.845Z] STDOUT data for #1435: 108 bytes\n[2026-11-30T11:03:46.849Z] LIVE events write for #1435: 356 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:03:47.912Z] STDOUT data for #1435: 870 bytes\n[2026-11-30T11:03:47.917Z] LIVE events write for #1435: 358 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:03:47.919Z] STDOUT data for #1435: 431 bytes\n[2026-11-30T11:03:47.922Z] LIVE events write for #1435: 359 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:04:27.667Z] STDOUT data for #1435: 641 bytes\n[2026-11-30T11:04:27.671Z] LIVE events write for #1435: 362 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:04:30.619Z] STDOUT data for #1435: 182 bytes\n[2026-11-30T11:04:30.623Z] LIVE events write for #1435: 363 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:04:30.625Z] STDOUT data for #1435: 366 bytes\n[2026-11-30T11:04:30.630Z] LIVE events write for #1435: 365 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt",
+    "bridgeLogTail": "[2026-11-30T11:04:46.098Z] STDOUT data for #1435: 123 bytes\n[2026-11-30T11:04:46.101Z] LIVE events write for #1435: 448 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:04:47.679Z] STDOUT data for #1435: 1396 bytes\n[2026-11-30T11:04:47.682Z] LIVE events write for #1435: 449 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:04:47.691Z] STDOUT data for #1435: 1410 bytes\n[2026-11-30T11:04:47.696Z] LIVE events write for #1435: 450 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:04:49.739Z] STDOUT data for #1435: 132 bytes\n[2026-11-30T11:04:49.745Z] LIVE events write for #1435: 451 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:04:49.932Z] STDOUT data for #1435: 113 bytes\n[2026-11-30T11:04:49.936Z] LIVE events write for #1435: 452 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:04:49.938Z] STDOUT data for #1435: 342 bytes\n[2026-11-30T11:04:49.942Z] LIVE events write for #1435: 455 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:04:56.160Z] STDOUT data for #1435: 6311 bytes\n[2026-11-30T11:04:56.164Z] LIVE events write for #1435: 456 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:04:56.183Z] STDOUT data for #1435: 124 bytes\n[2026-11-30T11:04:56.187Z] LIVE events write for #1435: 457 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:04:58.220Z] STDOUT data for #1435: 181 bytes\n[2026-11-30T11:04:58.226Z] LIVE events write for #1435: 458 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt\n[2026-11-30T11:04:58.583Z] STDOUT data for #1435: 532 bytes\n[2026-11-30T11:04:58.588Z] LIVE events write for #1435: 459 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1435.txt",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-11-30T10:16:39.085Z",
-      "ageMs": 2873316
+      "ageMs": 2921776
     },
     "watchdogLogTail": "[2026-11-30T09:14:21.550Z] Dashboard is degraded (failures: 78). Will not restart yet.\n[2026-11-30T09:15:21.536Z] Dashboard is degraded (failures: 79). Will not restart yet.\n[2026-11-30T09:16:22.471Z] Dashboard is degraded (failures: 80). Will not restart yet.\n[2026-11-30T09:17:22.144Z] Dashboard is degraded (failures: 81). Will not restart yet.\n[2026-11-30T09:18:22.631Z] Dashboard is degraded (failures: 82). Will not restart yet.\n[2026-11-30T09:19:23.097Z] Dashboard is degraded (failures: 83). Will not restart yet.\n[2026-11-30T09:20:22.204Z] Dashboard is degraded (failures: 84). Will not restart yet.\n[2026-11-30T10:13:37.601Z] Dashboard is degraded (failures: 137). Will not restart yet.\n[2026-11-30T10:15:38.772Z] Dashboard is degraded (failures: 139). Will not restart yet.\n[2026-11-30T10:16:39.084Z] Dashboard is degraded (failures: 140). Will not restart yet.",
     "jobOutputs": {}
@@ -6438,7 +6444,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-11-30T11:03:29.173Z",
+      "lastCheck": "2026-11-30T11:04:32.932Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6447,18 +6453,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-30T11:03:29.173Z",
+      "lastCheck": "2026-11-30T11:04:32.932Z",
       "downSince": "2026-11-30T07:57:22.161Z",
-      "downDuration": 11167012,
+      "downDuration": 11230771,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-11-30T11:03:29.173Z",
+      "lastCheck": "2026-11-30T11:04:32.932Z",
       "downSince": "2026-11-30T07:57:22.161Z",
-      "downDuration": 11167012,
+      "downDuration": 11230771,
       "alert": true
     }
   ],
@@ -6667,108 +6673,7 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": {
-    "byTicket": [
-      {
-        "key": "TWME-7516",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86197,
-        "targetDate": "2026-11-23T03:09:09.559000001Z"
-      },
-      {
-        "key": "TWME-7516",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 166451,
-        "targetDate": "2026-11-27T06:28:05.882000005Z"
-      },
-      {
-        "key": "VNME-30808",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 84190,
-        "targetDate": "2026-12-01T08:57:32.649000001Z"
-      },
-      {
-        "key": "VNME-30808",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 1288385,
-        "targetDate": "2026-12-21T08:57:32.649000015Z"
-      },
-      {
-        "key": "THAME-18581",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 85966,
-        "targetDate": "2026-12-01T07:38:15.490000001Z"
-      },
-      {
-        "key": "THAME-18581",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 1283628,
-        "targetDate": "2026-12-21T07:38:15.490000015Z"
-      },
-      {
-        "key": "TWME-7544",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86283,
-        "targetDate": "2026-12-01T08:08:48.061000001Z"
-      },
-      {
-        "key": "TWME-7544",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2581460,
-        "targetDate": "2027-01-13T08:08:48.061000030Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86357,
-        "targetDate": "2026-11-30T18:29:17.169000001Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 372289,
-        "targetDate": "2026-12-07T18:29:17.169000005Z"
-      },
-      {
-        "key": "VNME-30787",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-11-30T17:00:00.000000001Z"
-      },
-      {
-        "key": "VNME-30787",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2561401,
-        "targetDate": "2027-01-13T02:34:29.178000030Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T18:30:00.000000001Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 372332,
-        "targetDate": "2026-12-07T18:30:00.000000005Z"
-      }
-    ]
-  },
+  "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: 0.58h on GMT-24292, 0.58h on SAM-18531, 0.42h on TWME-7509, 1.75h on GMT-24331, 0.75h on NPSM-93734, 0.75h on VNME-30787, 0.75h on THAME-18572, 0.75h on SPHME-14218, 0.75h on NZHME-11520, 1.17h on GMT-24227\nToday: TWME-7516, VNME-30808, TWME-7544, THAME-18581, VNME-30787\nBlockers: none"
