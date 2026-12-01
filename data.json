@@ -1,7 +1,104 @@
 {
-  "generatedAt": "2026-12-01T02:45:05.547Z",
-  "totalTickets": 6,
+  "generatedAt": "2026-12-01T07:30:37.793Z",
+  "totalTickets": 8,
   "tickets": [
+    {
+      "key": "TWME-7544",
+      "summary": "Order remediation",
+      "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Taiwan Maintenance & Enhancements",
+      "projectKey": "TWME",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-12-01T15:32:51.000+0900",
+      "created": "2026-11-30T16:23:50.000+0900",
+      "statusChangedAt": "2026-11-30T17:10:44.453+0900",
+      "assignedToMeAt": "",
+      "description": "Hi team,\n\nplease help move below order to completed, thank you.\nTW261027-88385386\n\nRegards,\nDorothy\nCC ~@email ~@email ~@email",
+      "commentsCount": 2,
+      "recentComments": [
+        {
+          "author": "Dorothy Yang",
+          "date": "2026-12-01T15:32:44.720+0900",
+          "snippet": "Hi ~@email \n\nall return and refund process are done for this order, please change the status only, no other action is required, thank you.\n\nRegards,\nDorothy\nCC ~@email ~@email ~@email"
+        },
+        {
+          "author": "Aryan Verma",
+          "date": "2026-11-30T21:28:09.857+0900",
+          "snippet": "Hi ~@email ,\n\nRefund failed for the order.\n\nKindly confirm if we may skip the refund and a manual refund can be initiated for the same.\n\nRegards\n\nAryan"
+        }
+      ],
+      "lastCommentBy": "Dorothy Yang",
+      "lastCommentSnippet": "Hi ~@email \n\nall return and refund process are done for this order, please change the status only, no other action is required, thank you.\n\nRegards,\nDorothy\nCC ~@email ~@email ~@email",
+      "lastCommentDate": "2026-12-01T15:32:44.720+0900",
+      "url": "https://jira.secext.samsung.net/browse/TWME-7544",
+      "linkedTickets": [
+        {
+          "key": "TWME-7504",
+          "summary": "Order remediation",
+          "status": "Closed",
+          "statusCategory": "Done",
+          "relation": "clones",
+          "assignee": null
+        }
+      ],
+      "solution": {
+        "status": "found",
+        "excerpt": "Order remediation - TW261027-88385386\r\nGenerated: 2026-11-30T10:35:00Z\r\n\r\nIssue:\r\nOrder TW261027-88385386 (TW region, CTBC Installment Credit Card, total 54,523 TWD) is stuck at RETURN_COMPLETED with a failed refund of 54,523 TWD. The reporter (Dorothy Y) requested the order be moved to completed. This is a follow-up to TWME-7460 (closed 2026-11-18), which was raised for the same order by Claire H. The refund has been attempted twice via the automated TokoSingleRefundProcess and failed both times (Nov 3 initial attempt, Nov 6 retry). RFI and credit note were already generated and sent on Nov 5.\r\n\r\nRCA:\r\nThe refund fails due to a race condition in the refund transaction selection logic. The order has two PaymentTransactions: PT1 (377 TWD captured, likely installment downpayment/fee) and PT2 (54,523 TWD captured, main order amount). Two TokoSingleRefundProcess instances were spawned 287ms apart by the system: Process 1 targeting a 54,523 TWD refund and Process 2 targeting a 0 TWD refund.\r\n\r\nVERIFIED (DB): TokoSingleRefundAction.getFirstSuccessfulTransaction() (TokoFullfillmentUtils.java, ~line 290) iterates order.getPaymentTransactions() and returns the FIRST transaction with an ACCEPTED AUTHORIZATION entry. Since PT1 (377 TWD) appears first in the list, it is selected as the target for the 54,523 TWD refund.\r\n\r\nVERIFIED (DB): The CTBC payment gateway rejects the refund of 54,523 TWD against PT1 which only has 377 TWD captured, returning a non-ACCEPTED status. determineTransition() sees this non-ACCEPTED status and returns NOK, routing the process to the failed end state.\r\n\r\nVERIFIED (ProcessTaskLog): NOK returned twice — Nov 3 09:52:18 (initial) and Nov 6 03:59:04 (retry via TokoPaymentRetryLaterStrategy). Both failed for the same reason: wrong transaction selected.\r\n\r\nVERIFIED (DB): The second refund process (0 TWD) succeeded trivially — it either hit the zero-amount skip path or processed a 0-TWD no-op at the gateway.\r\n\r\nVERIFIED (Kibana): No ERROR-level logs found for this order in the 30-day window. Only INFO/WARN logs present, confirming the failure is at the payment gateway response level, not a Hybris platform exception.\r\n\r\nSPECULATION: CTBC installment payment mode may require a different refund mechanism (cancelling the installment plan rather than a standard follow-on refund). The code does not have special handling for installment payments in the refund action. Cannot verify from code alone whether CTBC gateway supports follow-on refunds on installment transactions.\r\n\r\nHAC and Kibana were unavailable during this investigation session (authentication failed). The DB evidence cited above is from the prior detailed investigation conducted on 2026-11-17 when HAC was accessible. The order status and process states have not been refreshed since then.\r\n\r\nPossible remediation:\r\n1. The core issue is that getFirstSuccessfulTransaction() selects the wrong PaymentTransaction (PT1 at 377 TWD instead of PT2 at 54,523 TWD). A Groovy script needs to: (a) reset the failed TokoSingleRefundProcess (code: TokoSingleRefundProcess-TW261027-88385386-1793699529643) to a re-runnable state, (b) ensure the refund targets PT2 (54,523 TWD transaction) instead of PT1, and (c) restart the process from the tokoSingleRefund action.\r\n\r\n2. An existing script (script-TW261027-88385386-refund-retrigger.groovy) already restarts the failed process, but it does NOT fix the transaction selection issue. Running it as-is will fail again for the same reason. The script needs modification to explicitly set the correct PaymentTransaction as the refund target before restarting.\r\n\r\n3. Alternative: If CTBC installment requires special refund handling, coordinate with the payment integration team to determine the correct refund mechanism for installment payments. The standard follow-on refund path may not apply.\r\n\r\n4. The refund-retrigger remediation type has a reusable PC ticket available: PC-52765 (refund-retrigger, parent SAME-3941, script: script-SAME-3941-sa260722-return-refund-retrigger.groovy, labelled REUSABLE). However, this script handles a different refund scenario. The existing order-specific script (script-TW261027-88385386-refund-retrigger.groovy) is closer but needs the transaction-selection fix.\r\n\r\n5. Recommended path: Modify the existing script to explicitly target PT2 (54,523 TWD) for the refund, create a new PC ticket for the modified script, and execute. If the gateway still rejects, escalate to the payment team for manual refund processing of the installment plan.\r\n\r\n## Remediation\r\n- Script: script-TW261027-88385386-refund-retrigger.groovy (exists, needs modification to target PT2)\r\n- PC Ticket: PC-TBD (new PC ticket needed — existing script needs transaction-selection fix)\r\n- Process to restart: TokoSingleRefundProcess-TW261027-88385386-1793699529643\r\n- Action to restart from: tokoSingleRefund\r\n- Key fix: Ensure refund targets PT2 (54,523 TWD) not PT1 (377 TWD)",
+        "sections": {
+          "issue": "Order TW261027-88385386 (TW region, CTBC Installment Credit Card, total 54,523 TWD) is stuck at RETURN_COMPLETED with a failed refund of 54,523 TWD. The reporter (Dorothy Y) requested the order be moved to completed. This is a follow-up to TWME-7460 (closed 2026-11-18), which was raised for the same order by Claire H. The refund has been attempted twice via the automated TokoSingleRefundProcess and failed both times (Nov 3 initial attempt, Nov 6 retry). RFI and credit note were already generated and sent on Nov 5.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-30T10:49:38.833Z"
+      }
+    },
+    {
+      "key": "VNME-30821",
+      "summary": "Healthcheck Order Stuck - Vietnam - 30/11/2026",
+      "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Vietnam Maintenance & Enhancements",
+      "projectKey": "VNME",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-12-01T12:38:48.000+0900",
+      "created": "2026-11-30T21:51:05.000+0900",
+      "statusChangedAt": "2026-11-30T21:51:07.343+0900",
+      "assignedToMeAt": "",
+      "description": "Hi Team,\n\nBelow orders are found stuck on the Hybris platform and need attention.\n\n|Order|Date|Status|Issue|\n|VN261128-01347805|2026/11/28|ORDER_SPLIT|CP ERROR: sendConsignmentToWarehouse|\n|VN261126-00636473|2026/11/26|ORDER_SPLIT|CP ERROR: sendConsignmentToWarehouse|\n|VN261120-97993545|2026/11/20|O",
+      "commentsCount": 3,
+      "recentComments": [
+        {
+          "author": "Le Dinh Quang Truong",
+          "date": "2026-12-01T12:38:42.837+0900",
+          "snippet": "Hi ~@email ,\nPls help to update what is the issue for the order: VN261126-00876093 and push to remediate for it.\n\n\nHi ~@email ,\nPls help to update stock for the order VN261130-02064327.\n\nThanks."
+        },
+        {
+          "author": "Aryan Verma",
+          "date": "2026-11-30T23:56:03.194+0900",
+          "snippet": "Hi Team,\n\nWe have retriggered the processes for all 5 orders. Results:\n\nVN261120-97993545: SHIPPING_REQUESTED\nVN261128-01347805: SHIPPING_PREPARATION (progressing)\nVN261126-00636473: SHIPPING_PREPARATION (progressing)\nVN261126-00876093: Still ORDER_SPLIT. Consignment process re-errored at sendConsig"
+        }
+      ],
+      "lastCommentBy": "Le Dinh Quang Truong",
+      "lastCommentSnippet": "Hi ~@email ,\nPls help to update what is the issue for the order: VN261126-00876093 and push to remediate for it.\n\n\nHi ~@email ,\nPls help to update stock for the order VN261130-02064327.\n\nThanks.",
+      "lastCommentDate": "2026-12-01T12:38:42.837+0900",
+      "url": "https://jira.secext.samsung.net/browse/VNME-30821",
+      "linkedTickets": [],
+      "solution": {
+        "status": "found",
+        "excerpt": "Healthcheck Order Stuck - Vietnam - 30/11/2026\r\nGenerated: 2026-11-30T18:35:00Z\r\n\r\nIssue:\r\n5 Vietnam orders are stuck on the Hybris platform with 2 distinct error types. Orders VN261128-01347805, VN261126-00636473, VN261120-97993545, and VN261126-00876093 are stuck at ORDER_SPLIT status with consignment process error at sendConsignmentToWarehouse. Order VN261130-02064327 is stuck at PAYMENT_CAPTURED status with order process error at splitOrder due to missing warehouse value in ConsignmentModel.\r\n\r\nRCA:\r\n\r\nVN261128-01347805, VN261126-00636473, VN261120-97993545, VN261126-00876093 (sendConsignmentToWarehouse):\r\nKibana logs (SMS instance, logs-json-* index) confirm ERROR-level entries on 2026-11-28 at approximately 05:23-07:00 UTC. The error is \"Error executing ActionNode with ID [sendConsignmentToWarehouse]: Internal Error\" logged by de.hybris.platform.processengine.process.ProcessengineTaskRunner. A corresponding SOAP Fault response with faultstring \"Internal Error\" was received from the GERP/warehouse integration at 06:57:39 UTC on 2026-11-28. This is a GERP-side I/O error — the warehouse system returned a generic Internal Error when Hybris attempted to send the consignment details. The consignment process moved to ERROR state and the order process is now looping at WaitForSendToWarehouse, polling every 30 minutes (confirmed by 1718+ INFO log entries for VN261128-01347805 alone, showing repeated \"Waking process\" and \"Checking process/Consignment to sent to warehouse\" every 30 minutes from 2026-11-28 through 2026-11-30 13:27 UTC). This is the same pattern seen in 1033+ resolved tickets globally including VNME-30254, VNME-29996, VNME-27768, and PC-57631. The root cause is a transient GERP integration failure — the warehouse system was temporarily unavailable or returned an error during the sendConsignmentToWarehouse action, and the process did not auto-recover.\r\n\r\nVN261130-02064327 (splitOrder missing warehouse):\r\nKibana logs confirm ERROR-level entries starting 2026-11-27 at 07:28 UTC through 2026-11-30 at 11:32 UTC. The error is \"Error executing ActionNode with ID [splitOrder]: [MandatoryAttributesValidator]: missing values for [warehouse] in model ConsignmentModel (<unsaved>) to create a new Consignment\" logged by ProcessengineTaskRunner. This occurs when the splitOrder action attempts to create a new ConsignmentModel but the warehouse attribute is null. The order is at PAYMENT_CAPTURED status, meaning payment was successfully captured but the order split step could not complete because no warehouse could be determined for the consignment. This is a known recurring platform issue — 849+ resolved tickets match this pattern across regions (NUKME-12321, NGME-15213, GMT-21267, GMT-20636, NGME-17407). The root cause is a warehouse configuration or stock allocation issue — the product's warehouse mapping or the base store's warehouse list does not include a valid warehouse for the order's delivery mode, causing the ConsignmentModel to be created without a warehouse, which fails the mandatory attribute validation.\r\n\r\nHAC database verification could not be performed — the PROD HAC authentication credentials have expired. DB state is based on ticket description and Kibana log evidence only. Kibana cookies for the SMI-MENA instance (used by kibana-prod.cjs) were also expired, but the SMS Kibana instance had valid cookies and covered the VN region logs.\r\n\r\nPossible remediation:\r\n\r\nVN261128-01347805, VN261126-00636473, VN261120-97993545, VN261126-00876093:\r\nThe sendConsignmentToWarehouse error is a transient GERP integration failure. The consignment process needs to be retriggered from the sendConsignmentToWarehouse action. Reusable PC ticket PC-52605 (process-restart, script-TKME-2279-retrigger-business-process.groovy) is available and applicable — it retriggers business processes from the ERROR state. Alternatively, PC-57631 is purpose-built for sendConsignmentToWarehouse retrigger. The standard approach is to retrigger the consignment process from the same state, which will re-attempt the sendConsignmentToWarehouse action. If GERP is now available (which it appears to be based on other VN orders completing successfully in the same timeframe), the retrigger should succeed.\r\n\r\nVN261130-02064327:\r\nThe splitOrder error requires the warehouse to be set before retriggering. First, verify the product's warehouse mapping in the base store configuration for the VN region. The product codes visible in logs are UA55M8EHAKXXV and HW-B400F/XV. Check if these products have a valid warehouse assignment in the VN base store. If the warehouse assignment is correct and the issue is a transient stock allocation failure, setting the warehouse directly on the consignment entry and retriggering the splitOrder action should resolve the issue. If no warehouse is configured for these products, the warehouse team needs to update the product-warehouse mapping before the order can be split. No reusable PC ticket exists for this specific remediation type — a new script would need to be created once the warehouse configuration is verified.\r\n\r\nInvestigation limitations: HAC DB access was unavailable (expired credentials). DB state for all 5 orders is based on ticket description and Kibana log evidence only. The SMI-MENA Kibana instance was also unavailable. The SMS Kibana instance provided comprehensive log coverage for the VN region.",
+        "sections": {
+          "issue": "5 Vietnam orders are stuck on the Hybris platform with 2 distinct error types. Orders VN261128-01347805, VN261126-00636473, VN261120-97993545, and VN261126-00876093 are stuck at ORDER_SPLIT status with consignment process error at sendConsignmentToWarehouse. Order VN261130-02064327 is stuck at PAYMENT_CAPTURED status with order process error at splitOrder due to missing warehouse value in ConsignmentModel.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-30T14:03:00.551Z"
+      }
+    },
     {
       "key": "NPSM-94121",
       "summary": "[112373137][PH] [Online Purchasing]Medallia Alert ",
@@ -30,9 +127,11 @@
       "url": "https://jira.secext.samsung.net/browse/NPSM-94121",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-12-01T01:32:01.863Z"
+        "status": "none",
+        "excerpt": "",
+        "source": "",
+        "foundAt": "",
+        "issueNumber": null
       }
     },
     {
@@ -395,20 +494,12 @@
         "responseSnippet": ""
       }
     ],
-    "pid": 30036,
-    "uptime": 17233,
+    "pid": 43416,
+    "uptime": 16315,
     "failures": 0,
-    "activeJobCount": 1,
-    "jobs": [
-      {
-        "issueNum": 1455,
-        "issueTitle": "Investigate ticket NPSM-94121",
-        "snippet": "Auto-triggered investigation for new ticket NPSM-94121.\n\nTicket: NPSM-94121\nSummary: [112373137][PH] [Online Purchasing]",
-        "pid": 36904,
-        "elapsed": 4359
-      }
-    ],
-    "startTime": "2026-11-30T21:57:49.479Z",
+    "activeJobCount": 0,
+    "jobs": [],
+    "startTime": "2026-12-01T02:58:39.764Z",
     "version": "v3",
     "lastResponseAt": "2026-11-30T14:16:46.041Z",
     "lastResponseIssue": 1441,
@@ -416,7 +507,7 @@
       {
         "pid": 20900,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 55913,
+        "ageSeconds": 73046,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -426,7 +517,7 @@
       {
         "pid": 20872,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 53960,
+        "ageSeconds": 71092,
         "status": "running",
         "isChild": false,
         "taskSummary": "comment this on the main ticket with 35m logs and assign back",
@@ -436,7 +527,7 @@
       {
         "pid": 28480,
         "cwd": "c:\\windows",
-        "ageSeconds": 53957,
+        "ageSeconds": 71090,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -6448,21 +6539,20 @@
         ]
       }
     },
-    "bridgeLogTail": "[2026-12-01T02:44:30.309Z] STDOUT data for #1455: 494 bytes\n[2026-12-01T02:44:30.314Z] LIVE events write for #1455: 495 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1455.txt\n[2026-12-01T02:44:59.747Z] STDOUT data for #1455: 124 bytes\n[2026-12-01T02:44:59.752Z] LIVE events write for #1455: 496 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1455.txt\n[2026-12-01T02:45:00.092Z] aipro stderr for #1455: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-12-01T02:45:01.633Z] STDOUT data for #1455: 416 bytes\n[2026-12-01T02:45:01.636Z] LIVE events write for #1455: 497 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1455.txt",
+    "bridgeLogTail": "[2026-12-01T02:58:04.697Z] ==========================================\n[2026-12-01T02:58:04.699Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-01T02:58:04.700Z] === with Aipro Auto-Launch ===\n[2026-12-01T02:58:04.700Z] ==========================================\n[2026-12-01T02:58:04.701Z] PID: 44176\n[2026-12-01T02:58:04.702Z] Repo: aryanverma2410/agent-bridge\n[2026-12-01T02:58:04.702Z] Poll interval: 10000ms\n[2026-12-01T02:58:04.703Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-01T02:58:04.704Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-01T02:58:04.704Z] Waiting for messages...\n[2026-12-01T02:58:39.751Z] ==========================================\n[2026-12-01T02:58:39.753Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-01T02:58:39.754Z] === with Aipro Auto-Launch ===\n[2026-12-01T02:58:39.754Z] ==========================================\n[2026-12-01T02:58:39.755Z] PID: 43416\n[2026-12-01T02:58:39.755Z] Repo: aryanverma2410/agent-bridge\n[2026-12-01T02:58:39.756Z] Poll interval: 10000ms\n[2026-12-01T02:58:39.756Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-01T02:58:39.757Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-01T02:58:39.758Z] Waiting for messages...",
     "watchdog": {
       "alive": true,
-      "lastWrite": "2026-12-01T02:37:42.773Z",
-      "ageMs": 454318
+      "lastWrite": "2026-12-01T07:30:42.056Z",
+      "ageMs": 6219
     },
-    "watchdogLogTail": "[2026-11-30T21:57:39.465Z] RESTART NEEDED: No heartbeat file found\n[2026-11-30T21:57:42.447Z] Killed bridge PID 21100\n[2026-11-30T21:57:48.924Z] Starting bridge.js...\n[2026-11-30T21:57:49.111Z] Bridge started with PID 30036 (restart #12, 1 in last hour)\n[2026-11-30T23:22:42.150Z] DUPLICATE watchdog detected: PID 34416 — killing\n[2026-11-30T23:27:42.708Z] DUPLICATE watchdog detected: PID 36428 — killing\n[2026-11-30T23:32:43.189Z] DUPLICATE watchdog detected: PID 23492 — killing\n[2026-12-01T01:47:44.117Z] DUPLICATE watchdog detected: PID 38684 — killing\n[2026-12-01T02:02:41.825Z] DUPLICATE watchdog detected: PID 37088 — killing\n[2026-12-01T02:37:42.772Z] DUPLICATE watchdog detected: PID 40980 — killing",
-    "jobOutputs": {}
+    "watchdogLogTail": "[2026-12-01T07:28:38.222Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T07:28:53.234Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T07:29:08.238Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T07:29:26.967Z] Dashboard is degraded (failures: 283). Will not restart yet.\n[2026-12-01T07:29:26.977Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T07:29:41.983Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T07:29:56.999Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T07:30:12.015Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T07:30:27.021Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T07:30:42.026Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
   },
   "mcps": [
     {
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-01T02:44:20.930Z",
+      "lastCheck": "2026-12-01T07:30:22.931Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6471,24 +6561,24 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-01T02:44:20.930Z",
+      "lastCheck": "2026-12-01T07:30:22.931Z",
       "downSince": "2026-11-30T17:12:24.376Z",
-      "downDuration": 34316554,
+      "downDuration": 51478555,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-01T02:44:20.930Z",
-      "downSince": "2026-12-01T01:42:05.362Z",
-      "downDuration": 3735568,
+      "lastCheck": "2026-12-01T07:30:22.931Z",
+      "downSince": "2026-12-01T03:23:20.670Z",
+      "downDuration": 14822261,
       "alert": true
     }
   ],
   "hacReport": {
-    "generatedAt": "2026-11-30T03:30:02.912Z",
-    "generatedAtLocal": "11/30/2026, 9:00:02 AM",
+    "generatedAt": "2026-12-01T03:30:03.579Z",
+    "generatedAtLocal": "12/1/2026, 9:00:03 AM",
     "error": "HAC authentication failed",
     "textReport": "Error: HAC authentication failed"
   },
@@ -6523,6 +6613,30 @@
   "actionQueue": [],
   "actionItems": {
     "zero": [
+      {
+        "key": "TWME-7544",
+        "summary": "Order remediation",
+        "priority": "None",
+        "status": "In Progress",
+        "category": "zero",
+        "reason": "",
+        "whatToDo": "Investigate or continue work",
+        "url": "https://jira.secext.samsung.net/browse/TWME-7544",
+        "updated": "2026-12-01T15:32:51.000+0900",
+        "statusChangedAt": "2026-11-30T17:10:44.453+0900"
+      },
+      {
+        "key": "VNME-30821",
+        "summary": "Healthcheck Order Stuck - Vietnam - 30/11/2026",
+        "priority": "None",
+        "status": "In Progress",
+        "category": "zero",
+        "reason": "",
+        "whatToDo": "Investigate or continue work",
+        "url": "https://jira.secext.samsung.net/browse/VNME-30821",
+        "updated": "2026-12-01T12:38:48.000+0900",
+        "statusChangedAt": "2026-11-30T21:51:07.343+0900"
+      },
       {
         "key": "NPSM-94121",
         "summary": "[112373137][PH] [Online Purchasing]Medallia Alert ",
@@ -6601,7 +6715,7 @@
     "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 5,
+      "zero": 7,
       "actionable": 1,
       "blocked": 0,
       "queued": 0
@@ -6658,6 +6772,34 @@
   "slaCards": {
     "byTicket": [
       {
+        "key": "TWME-7544",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86283,
+        "targetDate": "2026-12-01T08:08:48.061000001Z"
+      },
+      {
+        "key": "TWME-7544",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2572962,
+        "targetDate": "2027-01-14T02:13:14.590000031Z"
+      },
+      {
+        "key": "VNME-30821",
+        "slaName": "Maintenance Response (GMT+7)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:51:07.343000001Z"
+      },
+      {
+        "key": "VNME-30821",
+        "slaName": "Maintenance Resolution (GMT+7)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2570595,
+        "targetDate": "2027-01-14T01:33:47.821000031Z"
+      },
+      {
         "key": "PME-14353",
         "slaName": "Maintenance Response (GMT+8)",
         "slaStatus": "SUCCESS",
@@ -6668,22 +6810,8 @@
         "key": "PME-14353",
         "slaName": "Maintenance Resolution (GMT+8)",
         "slaStatus": "STILL",
-        "remainingDuration": 2542696,
+        "remainingDuration": 2525569,
         "targetDate": "2027-01-13T13:03:21.636000030Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T18:30:00.000000001Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 345600,
-        "targetDate": "2026-12-07T18:30:00.000000005Z"
       },
       {
         "key": "GMT-24292",
@@ -6698,12 +6826,26 @@
         "slaStatus": "STILL",
         "remainingDuration": 345557,
         "targetDate": "2026-12-07T18:29:17.169000005Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T18:30:00.000000001Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 345600,
+        "targetDate": "2026-12-07T18:30:00.000000005Z"
       }
     ]
   },
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 1.17h on TWME-7516, 0.58h on THAME-18581, 0.42h on TWME-7544, 0.33h on IDME-11854, 0.33h on NZHME-11526, 0.67h on SPHME-14222, 0.33h on PME-14353, 0.33h on THAME-18587, 0.33h on TWME-7546, 0.33h on VNME-30821, 1h on VNME-30808\nToday: NPSM-94121, PME-14353, GMT-24292, GMT-24342, RT-722599\nBlockers: none"
+    "standupText": "Yesterday: 1.17h on TWME-7516, 0.58h on THAME-18581, 0.42h on TWME-7544, 0.33h on IDME-11854, 0.33h on NZHME-11526, 0.67h on SPHME-14222, 0.33h on PME-14353, 0.33h on THAME-18587, 0.33h on TWME-7546, 0.33h on VNME-30821, 1h on VNME-30808\nToday: TWME-7544, VNME-30821, NPSM-94121, PME-14353, GMT-24292\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
