@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T12:02:15.037Z",
+  "generatedAt": "2026-12-01T12:03:02.480Z",
   "totalTickets": 7,
   "tickets": [
     {
@@ -68,9 +68,15 @@
       "url": "https://jira.secext.samsung.net/browse/PME-14369",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-12-01T10:48:59.933Z"
+        "status": "found",
+        "excerpt": "[SEPCO] Samsung Reward Points Requesting for Crediting Dec 1\r\nGenerated: 2026-12-01T00:00:00Z\r\n\r\nIssue:\r\nOrder PH250123-84350870 (Philippines, store ph) was completed on 2025-02-19 per GERP, but the customer's Samsung Reward Points were never credited to their Samsung Account (SA GUID: ua8hvdergy). The ticket requests manual crediting of the earned reward points for this completed order.\r\n\r\nRCA:\r\nThe Samsung Reward Points \"earn\" (crediting) flow on the Toko Hybris platform works through a GCRM (Global Customer Relationship Management) integration, not through the ExternalService mechanism used by other services like Samsung Care+. The code path is as follows:\r\n\r\n1. When an order reaches COMPLETED status, TokoGCRMFulfilmentHook.afterOrderCompleted() is triggered as a fulfilment hook.\r\n2. This hook checks two config gates: \"send.order.to.gcrm.for.instant.earn.enabled\" (store-level boolean for the ph store) and \"send.order.to.gcrm.upon.order.complete.enabled.sites.ph\" (site-level list containing the PH site UID). If either gate is false or the PH site is not in the enabled list, the GCRM earn event is never published.\r\n3. If eligible, the hook publishes a SendOrderToGCRMForInstantEarnEvent, which is received by SendOrderToGCRMForInstantEarnEventListener. This listener creates a SendOrderToGCRMForInstantEarnProcess business process.\r\n4. The process runs SendOrderToGcrmForInstantEarnAction.executeAction(), which performs an outbound sync to GCRM via IntegrationObject and ConsumedDestination configured per store. The order data is sent to GCRM, which then credits the reward points to the customer's Samsung Account.\r\n5. If the GCRM outbound call fails (network error, GCRM unavailable, destination not configured), the action sets order.waitingForSendToGCRMForInstantEarn=true and returns WAIT. A retry cronjob (TokoSendWaitingOrdersToGCRMForInstantEarnJob) periodically scans for processes in the \"waitingToSendToGCRM\" state and re-triggers them.\r\n6. If the action exhausts its retry limit (configurable via \"toko.send.to.gcrm.instant.earn.max.retry\", default 5) or retry is not enabled (\"toko.enable.retry.for.send.to.gcrm.for.instant.earn\"), the action returns NOK and the process ends without crediting reward points.\r\n\r\nIMPORTANT LIMITATION: Production HAC authentication failed during this investigation (the admin.aryan.v1 password stored in the hac-direct-prod.cjs scripts has expired or the account is locked). Database verification could not be performed. The following could not be verified against the database:\r\n- Whether a SendOrderToGCRMForInstantEarnProcess exists for order PH250123-84350870\r\n- The order's current status and whether waitingForSendToGCRMForInstantEarn is true\r\n- Whether the GCRM config properties are enabled for the ph store\r\n- Whether the IntegrationObject and ConsumedDestination are configured for the ph store\r\n- The process state (if one exists) and any error messages\r\n\r\nBased on the code trace, the most likely root causes are (in order of probability):\r\n\r\nA. The GCRM instant earn feature was not enabled for the PH store/site when the order completed in February 2025. The config property \"send.order.to.gcrm.for.instant.earn.enabled\" may have been false, or the PH site may not have been included in \"send.order.to.gcrm.upon.order.complete.enabled.sites.ph\" at that time. If the feature was enabled for PH after February 2025, orders that completed before the enablement would never have been picked up.\r\n\r\nB. The GCRM outbound call failed and the retry cronjob either did not run, did not cover the PH store, or the process exhausted its retry limit and ended in NOK state without anyone noticing.\r\n\r\nC. The IntegrationObject or ConsumedDestination for the PH store was not configured, causing SendOrderToGcrmForInstantEarnAction to fail with ModelNotFoundException or UnknownIdentifierException at the start.\r\n\r\nNote: Unlike the reward \"burn\" (redemption) side which records failures in TokoOrderRewardsFailure table for later retry via reward_cleanup.groovy, the reward \"earn\" (crediting) side does NOT have an equivalent failure recording mechanism. Failed earn attempts rely solely on the order's waitingForSendToGCRMForInstantEarn flag and the retry cronjob. If the process ends in NOK, there is no persistent failure record to retry from. This is a design gap that makes earn-side failures harder to detect and remediate.\r\n\r\nSimilar resolved tickets for this issue type: PC-50251 (CSME-6933, reward points release for SK region), PC-54864 (CSME-7185-NPS, manual reward refund trigger), CSME-7099 (reward points capture for CZ region). JPME-2328 is currently In Progress with a similar \"Reward Not Awarded Error\".\r\n\r\nPossible remediation:\r\n1. Once HAC access is restored, verify the following via FlexibleSearch:\r\n   a. Order PH250123-84350870 status (confirm it is COMPLETED)\r\n   b. Whether a SendOrderToGCRMForInstantEarnProcess exists for this order (query BusinessProcess WHERE code LIKE '%PH250123-84350870%' AND processDefinitionName LIKE '%gcrm-instant-earn%')\r\n   c. Whether order.waitingForSendToGCRMForInstantEarn is true\r\n   d. The config property values for the ph store: \"send.order.to.gcrm.for.instant.earn.enabled\" and \"send.order.to.gcrm.upon.order.complete.enabled.sites.ph\"\r\n\r\n2. If no GCRM earn process exists for this order (scenario A - feature was not enabled at completion time):\r\n   a. Verify that the GCRM instant earn feature is currently enabled for the PH store\r\n   b. Create a new SendOrderToGCRMForInstantEarnProcess for this order via a Groovy script and start it, OR\r\n   c. Manually publish a SendOrderToGCRMForInstantEarnEvent for this order via a Groovy script to trigger the normal flow\r\n\r\n3. If a GCRM earn process exists but is in WAIT/NOK state (scenario B/C - failed outbound call):\r\n   a. Check the process endMessage and task logs for the specific error\r\n   b. If WAIT: trigger the process event to retry the outbound call\r\n   c. If NOK: check whether the IntegrationObject and ConsumedDestination are correctly configured for the PH store, fix any config issues, then create a new process and start it\r\n\r\n4. If the GCRM integration cannot be retried from Hybris (e.g., the order is too old and GCRM may reject it), coordinate with the GCRM/Samsung Rewards team to manually credit the points for SA GUID ua8hvdergy based on the order data.\r\n\r\n5. For prevention: consider adding a failure recording mechanism for the earn side (similar to TokoOrderRewardsFailure on the burn side) so that failed GCRM earn attempts are persisted and can be retried systematically rather than relying solely on the in-memory process retry mechanism.",
+        "sections": {
+          "issue": "Order PH250123-84350870 (Philippines, store ph) was completed on 2025-02-19 per GERP, but the customer's Samsung Reward Points were never credited to their Samsung Account (SA GUID: ua8hvdergy). The ticket requests manual crediting of the earned reward points for this completed order.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-01T12:02:46.092Z"
       }
     },
     {
@@ -428,7 +434,7 @@
       }
     ],
     "pid": 43416,
-    "uptime": 32615,
+    "uptime": 32660,
     "failures": 0,
     "activeJobCount": 1,
     "jobs": [
@@ -437,7 +443,7 @@
         "issueTitle": "Investigate ticket PME-14369",
         "snippet": "Auto-triggered investigation for new ticket PME-14369.\n\nTicket: PME-14369\nSummary: [SEPCO] Samsung Reward Points Request",
         "pid": 29944,
-        "elapsed": 4378
+        "elapsed": 4423
       }
     ],
     "startTime": "2026-12-01T02:58:39.764Z",
@@ -448,7 +454,7 @@
       {
         "pid": 20900,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 89344,
+        "ageSeconds": 89391,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -458,7 +464,7 @@
       {
         "pid": 20872,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 87390,
+        "ageSeconds": 87437,
         "status": "running",
         "isChild": false,
         "taskSummary": "verify",
@@ -468,7 +474,7 @@
       {
         "pid": 28480,
         "cwd": "c:\\windows",
-        "ageSeconds": 87387,
+        "ageSeconds": 87435,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -6508,13 +6514,13 @@
         ]
       }
     },
-    "bridgeLogTail": "    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-12-01T12:01:00.208Z] STDOUT data for #1465: 113 bytes\n[2026-12-01T12:01:00.274Z] LIVE events write for #1465: 134 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1465.txt\n[2026-12-01T12:01:00.353Z] STDOUT data for #1465: 474 bytes\n[2026-12-01T12:01:00.405Z] LIVE events write for #1465: 138 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1465.txt\n[2026-12-01T12:01:00.954Z] STDOUT data for #1465: 709 bytes\n[2026-12-01T12:01:00.966Z] LIVE events write for #1465: 139 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1465.txt\n[2026-12-01T12:01:48.177Z] STDOUT data for #1465: 192 bytes\n[2026-12-01T12:01:48.190Z] LIVE events write for #1465: 140 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1465.txt\n[2026-12-01T12:01:50.530Z] STDOUT data for #1465: 453 bytes\n[2026-12-01T12:01:50.540Z] LIVE events write for #1465: 141 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1465.txt",
+    "bridgeLogTail": "    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-12-01T12:02:30.905Z] STDOUT data for #1465: 331 bytes\n[2026-12-01T12:02:30.915Z] LIVE events write for #1465: 143 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1465.txt\n[2026-12-01T12:02:31.038Z] STDOUT data for #1465: 124 bytes\n[2026-12-01T12:02:31.048Z] LIVE events write for #1465: 144 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1465.txt\n[2026-12-01T12:02:39.141Z] STDOUT data for #1465: 106 bytes\n[2026-12-01T12:02:39.154Z] LIVE events write for #1465: 145 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1465.txt\n[2026-12-01T12:02:39.161Z] STDOUT data for #1465: 343 bytes\n[2026-12-01T12:02:39.172Z] LIVE events write for #1465: 148 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1465.txt\n[2026-12-01T12:02:46.056Z] STDOUT data for #1465: 6929 bytes\n[2026-12-01T12:02:46.066Z] LIVE events write for #1465: 149 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1465.txt\n[2026-12-01T12:02:46.102Z] STDOUT data for #1465: 124 bytes\n[2026-12-01T12:02:46.112Z] LIVE events write for #1465: 150 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1465.txt\n[2026-12-01T12:02:59.862Z] STDOUT data for #1465: 133 bytes\n[2026-12-01T12:02:59.874Z] LIVE events write for #1465: 151 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1465.txt\n[2026-12-01T12:02:59.982Z] STDOUT data for #1465: 326 bytes\n[2026-12-01T12:03:00.094Z] LIVE events write for #1465: 154 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1465.txt\n[2026-12-01T12:03:00.151Z] STDOUT data for #1465: 315 bytes\n[2026-12-01T12:03:00.286Z] LIVE events write for #1465: 155 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1465.txt",
     "watchdog": {
       "alive": true,
-      "lastWrite": "2026-12-01T12:02:12.634Z",
-      "ageMs": 10698
+      "lastWrite": "2026-12-01T12:02:57.654Z",
+      "ageMs": 13658
     },
-    "watchdogLogTail": "[2026-12-01T11:59:57.591Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:00:12.600Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:00:27.601Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:00:42.596Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:00:57.609Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:01:12.611Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:01:27.610Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:01:42.622Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:01:57.630Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:02:12.633Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.",
+    "watchdogLogTail": "[2026-12-01T12:00:57.609Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:01:12.611Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:01:27.610Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:01:42.622Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:01:57.630Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:02:12.633Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:02:27.642Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:02:42.649Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:02:57.652Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T12:03:12.662Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.",
     "jobOutputs": {}
   },
   "mcps": [
@@ -6522,7 +6528,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-01T12:01:12.758Z",
+      "lastCheck": "2026-12-01T12:02:12.786Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6531,18 +6537,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-01T12:01:12.758Z",
+      "lastCheck": "2026-12-01T12:02:12.786Z",
       "downSince": "2026-12-01T09:33:15.020Z",
-      "downDuration": 8877738,
+      "downDuration": 8937766,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-01T12:01:12.758Z",
+      "lastCheck": "2026-12-01T12:02:12.786Z",
       "downSince": "2026-12-01T09:33:15.020Z",
-      "downDuration": 8877738,
+      "downDuration": 8937766,
       "alert": true
     }
   ],
