@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T10:06:00.699Z",
+  "generatedAt": "2026-12-01T10:06:49.987Z",
   "totalTickets": 6,
   "tickets": [
     {
@@ -24,9 +24,15 @@
       "url": "https://jira.secext.samsung.net/browse/TWME-7552",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-12-01T09:40:49.963Z"
+        "status": "found",
+        "excerpt": "Order remediation — Refund, RFI, and Credit Note retrigger for two CANCELLED TW orders\r\nGenerated: 2026-12-01T10:05:00Z\r\n\r\n## Issue\r\n\r\nTwo Taiwan-region orders are in CANCELLED status but the post-cancellation processes (Refund, RFI, and Credit Note) have not been triggered or completed:\r\n\r\n1. TW261112-94741789 (LINEPAY payment, Installment = N, CANCELLED) — needs Refund, RFI, and Credit Note\r\n2. TW261130-02005565 (Credit Card payment, Installment = N, CANCELLED) — needs Refund, RFI, and Credit Note\r\n\r\nThe orders were cancelled but the downstream financial processes (refund to payment gateway, RFI posting to GERP, and credit note generation) were never triggered or failed silently.\r\n\r\n## RCA\r\n\r\nBoth orders are in CANCELLED status. When an order is cancelled in the Toko platform, the cancellation flow is expected to trigger three downstream processes:\r\n\r\n1. Refund process — sends a refund request to the payment gateway (LINEPAY or Credit Card processor) to return the customer's money\r\n2. RFI (Request for Information) — posts the cancellation/return information to GERP (SAP) for financial recording\r\n3. Credit Note — generates a credit note document in GERP for accounting purposes\r\n\r\nIn the normal cancellation flow, the order process transitions through cancelOrderAction which triggers tokoCancelSITReturnInstantRefund process (or equivalent cancellation subprocess) that handles refund initiation, RFI posting via NERP/GERP, and credit note generation. When these orders were cancelled, the cancellation process either did not trigger the downstream financial subprocesses or the subprocesses failed without leaving visible error traces.\r\n\r\nThis is a known pattern in the TW region. 331 similar resolved tickets exist where CANCELLED TW orders needed refund/RFI/credit note retriggered (e.g., TWME-5143, TWME-5778, TWME-5762, TWME-5724, TWME-5196, TWME-5142, TWME-5585). All were resolved by manually triggering the refund/RFI/credit note processes via HAC Groovy scripts.\r\n\r\nINVESTIGATION LIMITATIONS: HAC PROD connectivity is currently unavailable (authentication failing — password likely expired). Kibana logs are also unavailable (session cookies expired — 401 Unauthorized on all searches). DB state and log-level error analysis could not be performed. The RCA is based on ticket description and Jira cross-reference patterns. Once HAC access is restored, the BusinessProcess state, endMessage, and ProcessTaskLog should be checked for both orders to identify whether the processes are in ERROR state, WAITING state, or were never started.\r\n\r\n## Possible remediation\r\n\r\nThe remediation requires triggering three separate processes for each order. The approach is well-established in the TW region with 331 precedent tickets.\r\n\r\n1. Refund retrigger: Use the reusable refund-retrigger script (PC-52765, script-SAME-3941-sa260722-return-refund-retrigger.groovy) as a base. Adapt it for TW-region orders and LINEPAY/Credit Card payment providers. The script needs to:\r\n   - Check if a ReturnRequest exists for each order; if not, create one\r\n   - Trigger the refund process (RefundProcess) to send refund request to the payment gateway\r\n   - Monitor for WAITING_FOR_REFUND_RESULT state\r\n\r\n2. RFI retrigger: Post the cancellation data to GERP/NERP for financial recording. This may require the fi-remediation script (PC-24155) or a custom TW-region RFI trigger script. The script needs to:\r\n   - Check if RFI was already posted (check ExternalService or BusinessProcessParameter)\r\n   - If not posted, trigger the RFI posting action\r\n\r\n3. Credit Note retrigger: Generate the credit note in GERP. This is typically handled by the same cancellation subprocess that handles RFI. If the process is stuck, it may need to be restarted from the credit note generation action.\r\n\r\nRecommended approach:\r\n- First restore HAC PROD access (password reset) to verify the current BusinessProcess state for both orders\r\n- Check whether the cancellation process is in ERROR, WAITING, or was never started\r\n- If processes are in ERROR: restart them from the failing action after fixing any blocking condition\r\n- If processes were never started: trigger the cancellation subprocess manually\r\n- Reuse PC-52765 (refund-retrigger, REUSABLE) as the base script and adapt for TW region\r\n- For RFI and credit note, check if the fi-remediation script (PC-24155) can be adapted, or create a new PC ticket for the TW-region-specific RFI/credit note retrigger\r\n\r\n## Remediation\r\n\r\nReusable PC tickets available:\r\n- PC-52765 (refund-retrigger, REUSABLE) — script-SAME-3941-sa260722-return-refund-retrigger.groovy — for refund process retrigger\r\n- PC-24155 (fi-remediation) — AEME-4651.groovy — for refund FI posting\r\n- PC-35218 (refund-fi-posting) — SAHME-2747.groovy — for refund FI posting\r\n- PC-52605 (process-restart, REUSABLE) — script-TKME-2279-retrigger-business-process.groovy — for retriggering stuck business processes\r\n\r\nSimilar resolved tickets for reference:\r\n- TWME-5143, TWME-5778, TWME-5762, TWME-5142, TWME-5585 (all closed, same refund/RFI/credit note retrigger pattern, assigned to charlene.hsu@samsung.com)",
+        "sections": {
+          "issue": "Two Taiwan-region orders are in CANCELLED status but the post-cancellation processes (Refund, RFI, and Credit Note) have not been triggered or completed:\r\n\r\n1. TW261112-94741789 (LINEPAY payment, Installment = N, CANCELLED) — needs Refund, RFI, and Credit Note\r\n2. TW261130-02005565 (Credit Card payment, Installment = N, CANCELLED) — needs Refund, RFI, and Credit Note\r\n\r\nThe orders were cancelled but the downstream financial processes (refund to payment gateway, RFI posting to GERP, and credit note generation) were never triggered or failed silently.",
+          "rca": "Both orders are in CANCELLED status. When an order is cancelled in the Toko platform, the cancellation flow is expected to trigger three downstream processes:\r\n\r\n1. Refund process — sends a refund request to the payment gateway (LINEPAY or Credit Card processor) to return the customer's money\r\n2. RFI (Request for Information) — posts the cancellation/return information to GERP (SAP) for financial recording\r\n3. Credit Note — generates a credit note document in GERP for accounting purposes\r\n\r\nIn the normal cancellation flow, the order process transitions through cancelOrderAction which triggers tokoCancelSITReturnInstantRefund process (or equivalent cancellation subprocess) that handles refund initiation, RFI posting via NERP/GERP, and credit note generation. When these orders were cancelled, the cancellation process either did not trigger the downstream financial subprocesses or the subprocesses failed without leaving visible error traces.\r\n\r\nThis is a known pattern in the TW region. 331 similar resolved tickets exist where CANCELLED TW orders needed refund/RFI/credit note retriggered (e.g., TWME-5143, TWME-5778, TWME-5762, TWME-5724, TWME-5196, TWME-5142, TWME-5585). All were resolved by manually triggering the refund/RFI/credit note processes via HAC Groovy scripts.\r\n\r\nINVESTIGATION LIMITATIONS: HAC PROD connectivity is currently unavailable (authentication failing — password likely expired). Kibana logs are also unavailable (session cookies expired — 401 Unauthorized on all searches). DB state and log-level error analysis could not be performed. The RCA is based on ticket description and Jira cross-reference patterns. Once HAC access is restored, the BusinessProcess state, endMessage, and ProcessTaskLog should be checked for both orders to identify whether the processes are in ERROR state, WAITING state, or were never started.",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-01T10:06:40.750Z"
       }
     },
     {
@@ -395,7 +401,7 @@
       }
     ],
     "pid": 43416,
-    "uptime": 25639,
+    "uptime": 25688,
     "failures": 0,
     "activeJobCount": 1,
     "jobs": [
@@ -404,7 +410,7 @@
         "issueTitle": "Investigate ticket TWME-7552",
         "snippet": "Auto-triggered investigation for new ticket TWME-7552.\n\nTicket: TWME-7552\nSummary: Order remediation\n\nUse the investigat",
         "pid": 34036,
-        "elapsed": 1488
+        "elapsed": 1537
       }
     ],
     "startTime": "2026-12-01T02:58:39.764Z",
@@ -415,7 +421,7 @@
       {
         "pid": 20900,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 82368,
+        "ageSeconds": 82418,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -425,7 +431,7 @@
       {
         "pid": 20872,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 80415,
+        "ageSeconds": 80465,
         "status": "running",
         "isChild": false,
         "taskSummary": "verify",
@@ -435,7 +441,7 @@
       {
         "pid": 28480,
         "cwd": "c:\\windows",
-        "ageSeconds": 80412,
+        "ageSeconds": 80462,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -6460,13 +6466,13 @@
         ]
       }
     },
-    "bridgeLogTail": "[2026-12-01T10:05:57.002Z] STDOUT data for #1464: 109 bytes\n[2026-12-01T10:05:57.005Z] LIVE events write for #1464: 231 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:05:57.019Z] STDOUT data for #1464: 118 bytes\n[2026-12-01T10:05:57.022Z] LIVE events write for #1464: 232 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:05:57.031Z] STDOUT data for #1464: 114 bytes\n[2026-12-01T10:05:57.035Z] LIVE events write for #1464: 233 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:05:57.046Z] STDOUT data for #1464: 109 bytes\n[2026-12-01T10:05:57.049Z] LIVE events write for #1464: 234 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:05:57.061Z] STDOUT data for #1464: 114 bytes\n[2026-12-01T10:05:57.064Z] LIVE events write for #1464: 235 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:05:57.075Z] STDOUT data for #1464: 109 bytes\n[2026-12-01T10:05:57.078Z] LIVE events write for #1464: 236 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:05:57.091Z] STDOUT data for #1464: 117 bytes\n[2026-12-01T10:05:57.094Z] LIVE events write for #1464: 237 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:05:57.105Z] STDOUT data for #1464: 123 bytes\n[2026-12-01T10:05:57.140Z] LIVE events write for #1464: 238 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:05:57.143Z] STDOUT data for #1464: 236 bytes\n[2026-12-01T10:05:57.146Z] LIVE events write for #1464: 240 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:05:57.522Z] STDOUT data for #1464: 459 bytes\n[2026-12-01T10:05:57.525Z] LIVE events write for #1464: 241 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt",
+    "bridgeLogTail": "    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-12-01T10:06:40.723Z] STDOUT data for #1464: 5375 bytes\n[2026-12-01T10:06:40.725Z] LIVE events write for #1464: 243 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:06:40.779Z] STDOUT data for #1464: 124 bytes\n[2026-12-01T10:06:40.784Z] LIVE events write for #1464: 244 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:06:41.751Z] STDOUT data for #1464: 129 bytes\n[2026-12-01T10:06:41.754Z] LIVE events write for #1464: 245 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:06:41.760Z] STDOUT data for #1464: 123 bytes\n[2026-12-01T10:06:41.763Z] LIVE events write for #1464: 246 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:06:41.776Z] STDOUT data for #1464: 118 bytes\n[2026-12-01T10:06:41.779Z] LIVE events write for #1464: 247 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:06:41.785Z] STDOUT data for #1464: 122 bytes\n[2026-12-01T10:06:41.789Z] LIVE events write for #1464: 248 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:06:41.797Z] STDOUT data for #1464: 104 bytes\n[2026-12-01T10:06:41.799Z] LIVE events write for #1464: 249 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:06:47.806Z] STDOUT data for #1464: 374 bytes\n[2026-12-01T10:06:47.809Z] LIVE events write for #1464: 250 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt\n[2026-12-01T10:06:47.810Z] STDOUT data for #1464: 5683 bytes\n[2026-12-01T10:06:47.813Z] LIVE events write for #1464: 251 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1464.txt",
     "watchdog": {
       "alive": true,
-      "lastWrite": "2026-12-01T10:06:02.924Z",
-      "ageMs": 6329
+      "lastWrite": "2026-12-01T10:06:47.937Z",
+      "ageMs": 12900
     },
-    "watchdogLogTail": "[2026-12-01T10:03:47.887Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:04:02.888Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:04:17.893Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:04:32.894Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:04:47.901Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:05:02.905Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:05:17.912Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:05:32.917Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:05:47.921Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:06:02.921Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.",
+    "watchdogLogTail": "[2026-12-01T10:04:47.901Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:05:02.905Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:05:17.912Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:05:32.917Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:05:47.921Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:06:02.921Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:06:17.930Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:06:32.933Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:06:47.936Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T10:07:02.945Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.",
     "jobOutputs": {}
   },
   "mcps": [
@@ -6474,7 +6480,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-01T10:05:34.184Z",
+      "lastCheck": "2026-12-01T10:06:33.768Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6483,18 +6489,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-01T10:05:34.184Z",
+      "lastCheck": "2026-12-01T10:06:33.768Z",
       "downSince": "2026-12-01T09:33:15.020Z",
-      "downDuration": 1939164,
+      "downDuration": 1998748,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-01T10:05:34.184Z",
+      "lastCheck": "2026-12-01T10:06:33.768Z",
       "downSince": "2026-12-01T09:33:15.020Z",
-      "downDuration": 1939164,
+      "downDuration": 1998748,
       "alert": true
     }
   ],
@@ -6667,7 +6673,66 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "VNME-30821",
+        "slaName": "Maintenance Response (GMT+7)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:51:07.343000001Z"
+      },
+      {
+        "key": "VNME-30821",
+        "slaName": "Maintenance Resolution (GMT+7)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2561218,
+        "targetDate": "2027-01-14T01:33:47.821000031Z"
+      },
+      {
+        "key": "TWME-7552",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86169,
+        "targetDate": "2026-12-02T09:35:43.167000001Z"
+      },
+      {
+        "key": "TWME-7552",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 430133,
+        "targetDate": "2026-12-08T09:35:43.167000005Z"
+      },
+      {
+        "key": "GMT-24292",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86357,
+        "targetDate": "2026-11-30T18:29:17.169000001Z"
+      },
+      {
+        "key": "GMT-24292",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 345557,
+        "targetDate": "2026-12-07T18:29:17.169000005Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T18:30:00.000000001Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 345600,
+        "targetDate": "2026-12-07T18:30:00.000000005Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: 1.17h on TWME-7516, 0.58h on THAME-18581, 0.42h on TWME-7544, 0.33h on IDME-11854, 0.33h on NZHME-11526, 0.67h on SPHME-14222, 0.33h on PME-14353, 0.33h on THAME-18587, 0.33h on TWME-7546, 0.33h on VNME-30821, 1h on VNME-30808\nToday: TWME-7552, VNME-30821, GMT-24292, GMT-24342, RT-722599\nBlockers: none"
