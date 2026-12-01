@@ -1,60 +1,7 @@
 {
-  "generatedAt": "2026-12-01T08:23:05.914Z",
-  "totalTickets": 8,
+  "generatedAt": "2026-12-01T08:24:06.839Z",
+  "totalTickets": 7,
   "tickets": [
-    {
-      "key": "TWME-7544",
-      "summary": "Order remediation",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Taiwan Maintenance & Enhancements",
-      "projectKey": "TWME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-12-01T15:32:51.000+0900",
-      "created": "2026-11-30T16:23:50.000+0900",
-      "statusChangedAt": "2026-11-30T17:10:44.453+0900",
-      "assignedToMeAt": "",
-      "description": "Hi team,\n\nplease help move below order to completed, thank you.\nTW261027-88385386\n\nRegards,\nDorothy\nCC ~@email ~@email ~@email",
-      "commentsCount": 2,
-      "recentComments": [
-        {
-          "author": "Dorothy Yang",
-          "date": "2026-12-01T15:32:44.720+0900",
-          "snippet": "Hi ~@email \n\nall return and refund process are done for this order, please change the status only, no other action is required, thank you.\n\nRegards,\nDorothy\nCC ~@email ~@email ~@email"
-        },
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-30T21:28:09.857+0900",
-          "snippet": "Hi ~@email ,\n\nRefund failed for the order.\n\nKindly confirm if we may skip the refund and a manual refund can be initiated for the same.\n\nRegards\n\nAryan"
-        }
-      ],
-      "lastCommentBy": "Dorothy Yang",
-      "lastCommentSnippet": "Hi ~@email \n\nall return and refund process are done for this order, please change the status only, no other action is required, thank you.\n\nRegards,\nDorothy\nCC ~@email ~@email ~@email",
-      "lastCommentDate": "2026-12-01T15:32:44.720+0900",
-      "url": "https://jira.secext.samsung.net/browse/TWME-7544",
-      "linkedTickets": [
-        {
-          "key": "TWME-7504",
-          "summary": "Order remediation",
-          "status": "Closed",
-          "statusCategory": "Done",
-          "relation": "clones",
-          "assignee": null
-        }
-      ],
-      "solution": {
-        "status": "found",
-        "excerpt": "Order remediation - TW261027-88385386\r\nGenerated: 2026-11-30T10:35:00Z\r\n\r\nIssue:\r\nOrder TW261027-88385386 (TW region, CTBC Installment Credit Card, total 54,523 TWD) is stuck at RETURN_COMPLETED with a failed refund of 54,523 TWD. The reporter (Dorothy Y) requested the order be moved to completed. This is a follow-up to TWME-7460 (closed 2026-11-18), which was raised for the same order by Claire H. The refund has been attempted twice via the automated TokoSingleRefundProcess and failed both times (Nov 3 initial attempt, Nov 6 retry). RFI and credit note were already generated and sent on Nov 5.\r\n\r\nRCA:\r\nThe refund fails due to a race condition in the refund transaction selection logic. The order has two PaymentTransactions: PT1 (377 TWD captured, likely installment downpayment/fee) and PT2 (54,523 TWD captured, main order amount). Two TokoSingleRefundProcess instances were spawned 287ms apart by the system: Process 1 targeting a 54,523 TWD refund and Process 2 targeting a 0 TWD refund.\r\n\r\nVERIFIED (DB): TokoSingleRefundAction.getFirstSuccessfulTransaction() (TokoFullfillmentUtils.java, ~line 290) iterates order.getPaymentTransactions() and returns the FIRST transaction with an ACCEPTED AUTHORIZATION entry. Since PT1 (377 TWD) appears first in the list, it is selected as the target for the 54,523 TWD refund.\r\n\r\nVERIFIED (DB): The CTBC payment gateway rejects the refund of 54,523 TWD against PT1 which only has 377 TWD captured, returning a non-ACCEPTED status. determineTransition() sees this non-ACCEPTED status and returns NOK, routing the process to the failed end state.\r\n\r\nVERIFIED (ProcessTaskLog): NOK returned twice — Nov 3 09:52:18 (initial) and Nov 6 03:59:04 (retry via TokoPaymentRetryLaterStrategy). Both failed for the same reason: wrong transaction selected.\r\n\r\nVERIFIED (DB): The second refund process (0 TWD) succeeded trivially — it either hit the zero-amount skip path or processed a 0-TWD no-op at the gateway.\r\n\r\nVERIFIED (Kibana): No ERROR-level logs found for this order in the 30-day window. Only INFO/WARN logs present, confirming the failure is at the payment gateway response level, not a Hybris platform exception.\r\n\r\nSPECULATION: CTBC installment payment mode may require a different refund mechanism (cancelling the installment plan rather than a standard follow-on refund). The code does not have special handling for installment payments in the refund action. Cannot verify from code alone whether CTBC gateway supports follow-on refunds on installment transactions.\r\n\r\nHAC and Kibana were unavailable during this investigation session (authentication failed). The DB evidence cited above is from the prior detailed investigation conducted on 2026-11-17 when HAC was accessible. The order status and process states have not been refreshed since then.\r\n\r\nPossible remediation:\r\n1. The core issue is that getFirstSuccessfulTransaction() selects the wrong PaymentTransaction (PT1 at 377 TWD instead of PT2 at 54,523 TWD). A Groovy script needs to: (a) reset the failed TokoSingleRefundProcess (code: TokoSingleRefundProcess-TW261027-88385386-1793699529643) to a re-runnable state, (b) ensure the refund targets PT2 (54,523 TWD transaction) instead of PT1, and (c) restart the process from the tokoSingleRefund action.\r\n\r\n2. An existing script (script-TW261027-88385386-refund-retrigger.groovy) already restarts the failed process, but it does NOT fix the transaction selection issue. Running it as-is will fail again for the same reason. The script needs modification to explicitly set the correct PaymentTransaction as the refund target before restarting.\r\n\r\n3. Alternative: If CTBC installment requires special refund handling, coordinate with the payment integration team to determine the correct refund mechanism for installment payments. The standard follow-on refund path may not apply.\r\n\r\n4. The refund-retrigger remediation type has a reusable PC ticket available: PC-52765 (refund-retrigger, parent SAME-3941, script: script-SAME-3941-sa260722-return-refund-retrigger.groovy, labelled REUSABLE). However, this script handles a different refund scenario. The existing order-specific script (script-TW261027-88385386-refund-retrigger.groovy) is closer but needs the transaction-selection fix.\r\n\r\n5. Recommended path: Modify the existing script to explicitly target PT2 (54,523 TWD) for the refund, create a new PC ticket for the modified script, and execute. If the gateway still rejects, escalate to the payment team for manual refund processing of the installment plan.\r\n\r\n## Remediation\r\n- Script: script-TW261027-88385386-refund-retrigger.groovy (exists, needs modification to target PT2)\r\n- PC Ticket: PC-TBD (new PC ticket needed — existing script needs transaction-selection fix)\r\n- Process to restart: TokoSingleRefundProcess-TW261027-88385386-1793699529643\r\n- Action to restart from: tokoSingleRefund\r\n- Key fix: Ensure refund targets PT2 (54,523 TWD) not PT1 (377 TWD)",
-        "sections": {
-          "issue": "Order TW261027-88385386 (TW region, CTBC Installment Credit Card, total 54,523 TWD) is stuck at RETURN_COMPLETED with a failed refund of 54,523 TWD. The reporter (Dorothy Y) requested the order be moved to completed. This is a follow-up to TWME-7460 (closed 2026-11-18), which was raised for the same order by Claire H. The refund has been attempted twice via the automated TokoSingleRefundProcess and failed both times (Nov 3 initial attempt, Nov 6 retry). RFI and credit note were already generated and sent on Nov 5.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-11-30T10:49:38.833Z"
-      }
-    },
     {
       "key": "VNME-30821",
       "summary": "Healthcheck Order Stuck - Vietnam - 30/11/2026",
@@ -495,7 +442,7 @@
       }
     ],
     "pid": 43416,
-    "uptime": 19462,
+    "uptime": 19527,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
@@ -507,7 +454,7 @@
       {
         "pid": 20900,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 76198,
+        "ageSeconds": 76256,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -517,7 +464,7 @@
       {
         "pid": 20872,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 74245,
+        "ageSeconds": 74303,
         "status": "running",
         "isChild": false,
         "taskSummary": "remove the sccript executed line and post the comment with 15m logs, assign back and put to LV an...",
@@ -527,7 +474,7 @@
       {
         "pid": 28480,
         "cwd": "c:\\windows",
-        "ageSeconds": 74242,
+        "ageSeconds": 74300,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -6542,17 +6489,17 @@
     "bridgeLogTail": "[2026-12-01T02:58:04.697Z] ==========================================\n[2026-12-01T02:58:04.699Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-01T02:58:04.700Z] === with Aipro Auto-Launch ===\n[2026-12-01T02:58:04.700Z] ==========================================\n[2026-12-01T02:58:04.701Z] PID: 44176\n[2026-12-01T02:58:04.702Z] Repo: aryanverma2410/agent-bridge\n[2026-12-01T02:58:04.702Z] Poll interval: 10000ms\n[2026-12-01T02:58:04.703Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-01T02:58:04.704Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-01T02:58:04.704Z] Waiting for messages...\n[2026-12-01T02:58:39.751Z] ==========================================\n[2026-12-01T02:58:39.753Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-01T02:58:39.754Z] === with Aipro Auto-Launch ===\n[2026-12-01T02:58:39.754Z] ==========================================\n[2026-12-01T02:58:39.755Z] PID: 43416\n[2026-12-01T02:58:39.755Z] Repo: aryanverma2410/agent-bridge\n[2026-12-01T02:58:39.756Z] Poll interval: 10000ms\n[2026-12-01T02:58:39.756Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-01T02:58:39.757Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-01T02:58:39.758Z] Waiting for messages...",
     "watchdog": {
       "alive": true,
-      "lastWrite": "2026-12-01T08:23:08.816Z",
-      "ageMs": 9443
+      "lastWrite": "2026-12-01T08:24:06.351Z",
+      "ageMs": 5140
     },
-    "watchdogLogTail": "[2026-12-01T08:21:08.697Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:21:23.704Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:21:38.713Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:21:53.725Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:22:08.733Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:22:23.744Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:22:38.743Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:22:53.754Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:23:08.782Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:23:23.776Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
+    "watchdogLogTail": "[2026-12-01T08:21:38.713Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:21:53.725Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:22:08.733Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:22:23.744Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:22:38.743Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:22:53.754Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:23:08.782Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:23:23.776Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:23:49.705Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-01T08:24:06.350Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
   },
   "mcps": [
     {
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-01T08:22:08.509Z",
+      "lastCheck": "2026-12-01T08:23:30.568Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6561,18 +6508,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-01T08:22:08.509Z",
+      "lastCheck": "2026-12-01T08:23:30.568Z",
       "downSince": "2026-11-30T17:12:24.376Z",
-      "downDuration": 54584133,
+      "downDuration": 54666192,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-01T08:22:08.509Z",
+      "lastCheck": "2026-12-01T08:23:30.568Z",
       "downSince": "2026-12-01T03:23:20.670Z",
-      "downDuration": 17927839,
+      "downDuration": 18009898,
       "alert": true
     }
   ],
@@ -6613,18 +6560,6 @@
   "actionQueue": [],
   "actionItems": {
     "zero": [
-      {
-        "key": "TWME-7544",
-        "summary": "Order remediation",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/TWME-7544",
-        "updated": "2026-12-01T15:32:51.000+0900",
-        "statusChangedAt": "2026-11-30T17:10:44.453+0900"
-      },
       {
         "key": "VNME-30821",
         "summary": "Healthcheck Order Stuck - Vietnam - 30/11/2026",
@@ -6715,18 +6650,18 @@
     "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 7,
+      "zero": 6,
       "actionable": 1,
       "blocked": 0,
       "queued": 0
     }
   },
   "worklogTotals": {
-    "todayHours": 3.83,
-    "weekHours": 9.67,
+    "todayHours": 4.08,
+    "weekHours": 9.92,
     "dailyHours": [
       5.83,
-      3.83,
+      4.08,
       0,
       0,
       0,
@@ -6747,9 +6682,9 @@
   },
   "tempoApproval": {
     "status": "open",
-    "workedHours": 3.83,
+    "workedHours": 4.08,
     "requiredHours": 168,
-    "deficitHours": 164.17,
+    "deficitHours": 163.92,
     "periodStart": "2026-12-01",
     "periodEnd": "2026-12-31"
   },
@@ -6769,83 +6704,10 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": {
-    "byTicket": [
-      {
-        "key": "TWME-7544",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86283,
-        "targetDate": "2026-12-01T08:08:48.061000001Z"
-      },
-      {
-        "key": "TWME-7544",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2569809,
-        "targetDate": "2027-01-14T02:13:14.590000031Z"
-      },
-      {
-        "key": "VNME-30821",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T12:51:07.343000001Z"
-      },
-      {
-        "key": "VNME-30821",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2567442,
-        "targetDate": "2027-01-14T01:33:47.821000031Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86357,
-        "targetDate": "2026-11-30T18:29:17.169000001Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 345557,
-        "targetDate": "2026-12-07T18:29:17.169000005Z"
-      },
-      {
-        "key": "PME-14353",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T12:50:52.036000001Z"
-      },
-      {
-        "key": "PME-14353",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2522416,
-        "targetDate": "2027-01-13T13:03:21.636000030Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T18:30:00.000000001Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 345600,
-        "targetDate": "2026-12-07T18:30:00.000000005Z"
-      }
-    ]
-  },
+  "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 1.17h on TWME-7516, 0.58h on THAME-18581, 0.42h on TWME-7544, 0.33h on IDME-11854, 0.33h on NZHME-11526, 0.67h on SPHME-14222, 0.33h on PME-14353, 0.33h on THAME-18587, 0.33h on TWME-7546, 0.33h on VNME-30821, 1h on VNME-30808\nToday: TWME-7544, VNME-30821, NPSM-94121, PME-14353, GMT-24292\nBlockers: none"
+    "standupText": "Yesterday: 1.17h on TWME-7516, 0.58h on THAME-18581, 0.42h on TWME-7544, 0.33h on IDME-11854, 0.33h on NZHME-11526, 0.67h on SPHME-14222, 0.33h on PME-14353, 0.33h on THAME-18587, 0.33h on TWME-7546, 0.33h on VNME-30821, 1h on VNME-30808\nToday: VNME-30821, NPSM-94121, PME-14353, GMT-24292, GMT-24342\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
