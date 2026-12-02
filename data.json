@@ -1,51 +1,7 @@
 {
-  "generatedAt": "2026-12-02T13:34:55.990Z",
-  "totalTickets": 10,
+  "generatedAt": "2026-12-02T13:35:38.229Z",
+  "totalTickets": 9,
   "tickets": [
-    {
-      "key": "TWME-7516",
-      "summary": "Order remediation",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Taiwan Maintenance & Enhancements",
-      "projectKey": "TWME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-12-02T22:34:02.000+0900",
-      "created": "2026-11-20T12:09:07.000+0900",
-      "statusChangedAt": "2026-12-02T12:17:05.323+0900",
-      "assignedToMeAt": "",
-      "description": "Hi team,\n\nBelow order please help with triggering Requested Action\n||Order Number||Payment Method||Installment||Status||Action Required||\n|TW261105-91739547|Credit Card|Y|RETURN_COMPLETED|Please trigger RFI and Credit note|\n|TW261106-92239098|LINEPAY|N|RETURN_COMPLETED|Please trigger RFI and Credit ",
-      "commentsCount": 18,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-12-02T22:34:02.872+0900",
-          "snippet": "Hi Claire,\n\nWe have updated TW260910-70677381 to RETURN_REFUNDED and stopped the stuck refund process.\n\nRegarding your question about TWME-6915 — this is not the same issue. Our case was a 0-amount RFI caused by cancelled order entry prices being zeroed out by the SIT return process, whereas TWME-69"
-        },
-        {
-          "author": "Claire Huang",
-          "date": "2026-12-02T12:17:00.703+0900",
-          "snippet": "Hi ~@email,\nThanks for your help! The RFI for order TW260910-70677381 has been successfully generated. Please help update the order status to \"{}return_refunded\"{}.\n\nWe would also like to clarify whether this issue is related to TWME-6915?\n\nThanks,\nClaire\ncc. ~@email ~@email ~@email ~@email ~@email"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi Claire,\n\nWe have updated TW260910-70677381 to RETURN_REFUNDED and stopped the stuck refund process.\n\nRegarding your question about TWME-6915 — this is not the same issue. Our case was a 0-amount RFI caused by cancelled order entry prices being zeroed out by the SIT return process, whereas TWME-69",
-      "lastCommentDate": "2026-12-02T22:34:02.872+0900",
-      "url": "https://jira.secext.samsung.net/browse/TWME-7516",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "Ticket Summary: Order remediation - 4 TW orders needing RFI, Credit note, and/or Refund retrigger\r\nGenerated: 2026-11-30T15:30:00+05:30\r\n\r\nIssue:\r\n4 Taiwan region orders are stuck in various return-related states where the return-refund process has not fully completed. The orders require manual intervention to trigger one or more of: Refund, RFI (Return Financial Invoice) posting, and Credit note generation. The orders span both Credit Card (installment and non-installment) and LINEPAY payment methods. One order (TW260910-70677381) was already attempted for refund retrigger by Banoth Prakash on 27-Nov but the refund did not fire from the Hybris side. Claire confirmed they will refund that order manually and asked for RFI and credit note to be retriggered. The remaining 3 orders have returns completed but the downstream financial actions (RFI, credit note) were never triggered by the return-refund business process.\r\n\r\nOrders affected:\r\n1. TW261105-91739547 - Credit Card, Installment=Y, RETURN_COMPLETED - Need RFI + Credit note\r\n2. TW261106-92239098 - LINEPAY, Installment=N, RETURN_COMPLETED - Need RFI + Credit note\r\n3. TW260910-70677381 - Credit Card, Installment=Y, PARTIAL_RETURN_SHIPPING_PREPARATION - Need Refund + RFI + Credit note (refund will be done manually by finance, RFI + credit note still needed)\r\n4. TW261103-90894343 - LINEPAY, Installment=N, RETURN_COMPLETED - Need Refund + RFI + Credit note\r\n\r\nRCA:\r\nThe root cause is that the return-refund business process for these orders failed to advance past the financial completion stage. After the return was marked as completed (or partially returned), the process should have automatically triggered refund execution, RFI posting, and credit note generation in sequence. This did not happen.\r\n\r\nBased on cross-referencing with similar resolved TW tickets (TWME-5192, TWME-5143, TWME-5636, TWME-7378/PC-55500, TWME-6522/PC-44085), the known failure patterns for TW region return-refund processes are:\r\n\r\n1. refundShortPicksIfRequired action failure: \"Request object or endPointURL for Pay2go API is invalid\" - This is a Pay2go (TW payment gateway) integration error where the refund request object is malformed or the endpoint configuration is invalid. This prevents the refund from being sent to the payment gateway. VERIFIED from TWME-5192 and TWME-5143 ticket descriptions.\r\n\r\n2. Process stuck at isWaitForFinancialCompletionRequired / isFinancialUpdateForShortPicksSentAsBatchRequired: The return-refund process enters a waiting state for financial batch update that never arrives. The process polls but the financial completion event is never posted. VERIFIED from TWME-5636 and PC-55500.\r\n\r\n3. tokoSingleRefund FAILED: For single-refund flow orders, the refund action fails and the process enters an error state. VERIFIED from TWME-5636.\r\n\r\n4. sendCreditNoteToExternalParty failure: Credit note generation/sending fails, blocking the rest of the process. In TWME-5143, the resolution was to skip this step and have finance issue credit notes manually. VERIFIED from TWME-5143 comments.\r\n\r\nFor order TW260910-70677381 specifically, Banoth Prakash confirmed on 27-Nov that a refund retrigger was attempted but \"the refund is not triggered from our end\" with a log showing a PG response issue. This aligns with pattern 1 (Pay2go API invalid request). Claire subsequently decided to process the refund manually via finance.\r\n\r\nFor the 3 RETURN_COMPLETED orders needing RFI and credit note, the return-refund process likely completed the refund portion (or refund was not needed) but stalled at the financial posting stage where RFI and credit note should be triggered. Based on PC-55500 (TWME-7378), which had identical ticket structure (TW Credit Card orders at RETURN_COMPLETED needing RFI + credit note), the fix involves repairing the order process at isFinancialUpdateForShortPicksSentAsBatchRequired by unlinking the previous order version, retriggering the financial update, and relinking the version.\r\n\r\nLIMITATION: HAC PROD credentials have expired (authentication failure on hac-direct.cjs). Database state for all 4 orders could not be verified. The exact process state, consignment status, return request status, and error stack traces could not be confirmed via FlexibleSearch. The above analysis is based on ticket description, Jira comments, and cross-referenced resolution patterns from similar TW tickets. SPECULATION: The specific stuck action for each order would need HAC verification to confirm, but the patterns are well-established from prior TW remediation tickets.\r\n\r\nPossible remediation:\r\nThe remediation approach should follow the pattern established in PC-55500 (TWME-7378, Closed, Approved) and PC-44085 (TWME-6522, Closed, Approved), adapted for each order's specific state:\r\n\r\nFor orders at RETURN_COMPLETED needing RFI + Credit note (TW261105-91739547, TW261106-92239098):\r\n1. Unlink the previous order version from order history (save PK for re-linking)\r\n2. Repair the order process by retriggering from isFinancialUpdateForShortPicksSentAsBatchRequired\r\n3. Relink the saved order version PK when the process completes\r\nThis is the exact approach used in PC-55500 for the same ticket type.\r\n\r\nFor order at RETURN_COMPLETED needing Refund + RFI + Credit note (TW261103-90894343):\r\n1. Retrigger the return-refund process from refundShortPicksIfRequired or checkAsyncRefundResultForShortPicks (based on PC-44085 pattern)\r\n2. If refund succeeds, RFI and credit note should follow automatically\r\n3. If refundShortPicksIfRequired fails again (Pay2go API issue), refund may need manual processing, then retrigger from post-refund actions for RFI and credit note\r\n\r\nFor order at PARTIAL_RETURN_SHIPPING_PREPARATION needing Refund + RFI + Credit note (TW260910-70677381):\r\n1. Claire confirmed finance will process refund manually\r\n2. After manual refund is confirmed, retrigger the process from post-refund actions to trigger RFI and credit note\r\n3. May need to set consignment status appropriately before retriggering (partial return shipping preparation status suggests the return flow is mid-process)\r\n\r\nRecommended steps:\r\n1. Verify HAC PROD credentials and obtain fresh password\r\n2. Run order-error-check.cjs for all 4 orders to identify the exact stuck action and error pattern\r\n3. Based on DB state, determine which orders need process restart from which action node\r\n4. Create a Groovy remediation script (or reuse PC-55500/PC-44085 script pattern) that:\r\n   a. For RETURN_COMPLETED + RFI/credit note orders: unlink version, retrigger isFinancialUpdateForShortPicksSentAsBatchRequired, relink version\r\n   b. For refund-needed orders: retrigger from refundShortPicksIfRequired or appropriate action\r\n   c. For TW260910-70677381: skip refund (manual), retrigger from post-refund RFI/credit note actions\r\n5. Create a PC ticket for the remediation script execution\r\n6. After execution, verify all 4 orders have RFI posted and credit notes generated\r\n\r\nNote: PC-55500 (TWME-7378) is the closest match for this ticket type. Its script approach should be used as the base template. PC-44085 (TWME-6522) provides the refund retrigger pattern for orders that also need refund.",
-        "sections": {
-          "issue": "4 Taiwan region orders are stuck in various return-related states where the return-refund process has not fully completed. The orders require manual intervention to trigger one or more of: Refund, RFI (Return Financial Invoice) posting, and Credit note generation. The orders span both Credit Card (installment and non-installment) and LINEPAY payment methods. One order (TW260910-70677381) was already attempted for refund retrigger by Banoth Prakash on 27-Nov but the refund did not fire from the Hybris side. Claire confirmed they will refund that order manually and asked for RFI and credit note to be retriggered. The remaining 3 orders have returns completed but the downstream financial actions (RFI, credit note) were never triggered by the return-refund business process.\r\n\r\nOrders affected:\r\n1. TW261105-91739547 - Credit Card, Installment=Y, RETURN_COMPLETED - Need RFI + Credit note\r\n2. TW261106-92239098 - LINEPAY, Installment=N, RETURN_COMPLETED - Need RFI + Credit note\r\n3. TW260910-70677381 - Credit Card, Installment=Y, PARTIAL_RETURN_SHIPPING_PREPARATION - Need Refund + RFI + Credit note (refund will be done manually by finance, RFI + credit note still needed)\r\n4. TW261103-90894343 - LINEPAY, Installment=N, RETURN_COMPLETED - Need Refund + RFI + Credit note",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-11-30T11:01:11.152Z"
-      }
-    },
     {
       "key": "AUME-21220",
       "summary": "In-Flight Orders -- 01.12.26",
@@ -553,7 +509,7 @@
       }
     ],
     "pid": 14576,
-    "uptime": 25019,
+    "uptime": 25060,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
@@ -565,7 +521,7 @@
       {
         "pid": 23028,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 1222,
+        "ageSeconds": 1265,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -575,7 +531,7 @@
       {
         "pid": 20140,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 1211,
+        "ageSeconds": 1254,
         "status": "running",
         "isChild": false,
         "taskSummary": "post the comment with 45m logs, assign back, put to lv and update labels",
@@ -585,7 +541,7 @@
       {
         "pid": 14304,
         "cwd": "c:\\windows",
-        "ageSeconds": 1206,
+        "ageSeconds": 1249,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -6676,7 +6632,7 @@
     "watchdog": {
       "alive": true,
       "lastWrite": "2026-12-02T13:30:39.458Z",
-      "ageMs": 259890
+      "ageMs": 303926
     },
     "watchdogLogTail": "[2026-12-02T07:52:45.191Z] DUPLICATE watchdog detected: PID 236 — killing\n[2026-12-02T13:29:21.078Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-12-02T13:29:35.202Z] Killed dashboard PID 1444\n[2026-12-02T13:29:55.635Z] DASHBOARD RESTART NEEDED: Dashboard process (PID 1444) not found\n[2026-12-02T13:30:01.526Z] Could not kill dashboard PID 1444: Command failed: taskkill /PID 1444 /F /T\n[2026-12-02T13:30:01.528Z] Starting jira-dashboard-server.js...\n[2026-12-02T13:30:01.937Z] Dashboard started with PID 27612 (restart #1, 1 in last hour)\n[2026-12-02T13:30:21.519Z] Starting jira-dashboard-server.js...\n[2026-12-02T13:30:22.036Z] Dashboard started with PID 25656 (restart #2, 2 in last hour)\n[2026-12-02T13:30:39.458Z] DUPLICATE jira-dashboard-server detected: PID 27612 — killing"
   },
@@ -6685,7 +6641,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-02T13:34:28.389Z",
+      "lastCheck": "2026-12-02T13:35:28.731Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6694,19 +6650,19 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-02T13:34:28.389Z",
+      "lastCheck": "2026-12-02T13:35:28.731Z",
       "downSince": "2026-12-02T13:30:24.388Z",
-      "downDuration": 244001,
-      "alert": false
+      "downDuration": 304343,
+      "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-02T13:34:28.389Z",
+      "lastCheck": "2026-12-02T13:35:28.731Z",
       "downSince": "2026-12-02T13:30:24.388Z",
-      "downDuration": 244001,
-      "alert": false
+      "downDuration": 304343,
+      "alert": true
     }
   ],
   "hacReport": {
@@ -6746,18 +6702,6 @@
   "actionQueue": [],
   "actionItems": {
     "zero": [
-      {
-        "key": "TWME-7516",
-        "summary": "Order remediation",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/TWME-7516",
-        "updated": "2026-12-02T22:34:02.000+0900",
-        "statusChangedAt": "2026-12-02T12:17:05.323+0900"
-      },
       {
         "key": "AUME-21220",
         "summary": "In-Flight Orders -- 01.12.26",
@@ -6872,19 +6816,19 @@
     "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 9,
+      "zero": 8,
       "actionable": 1,
       "blocked": 0,
       "queued": 0
     }
   },
   "worklogTotals": {
-    "todayHours": 0,
-    "weekHours": 10.67,
+    "todayHours": 0.75,
+    "weekHours": 11.42,
     "dailyHours": [
       5.83,
       4.83,
-      0,
+      0.75,
       0,
       0,
       0,
@@ -6904,9 +6848,9 @@
   },
   "tempoApproval": {
     "status": "open",
-    "workedHours": 4.83,
+    "workedHours": 5.58,
     "requiredHours": 168,
-    "deficitHours": 163.17,
+    "deficitHours": 162.42,
     "periodStart": "2026-12-01",
     "periodEnd": "2026-12-31"
   },
@@ -6926,125 +6870,10 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": {
-    "byTicket": [
-      {
-        "key": "AUME-21220",
-        "slaName": "Maintenance Response (GMT+10)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 85628,
-        "targetDate": "2026-12-03T09:45:31.000000001Z"
-      },
-      {
-        "key": "AUME-21220",
-        "slaName": "Maintenance Resolution (GMT+10)",
-        "slaStatus": "STILL",
-        "remainingDuration": 1282235,
-        "targetDate": "2026-12-23T09:45:31.000000015Z"
-      },
-      {
-        "key": "TWME-7516",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86197,
-        "targetDate": "2026-11-23T03:09:09.559000001Z"
-      },
-      {
-        "key": "TWME-7516",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 166451,
-        "targetDate": "2026-11-27T06:28:05.882000005Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86357,
-        "targetDate": "2026-11-30T18:29:17.169000001Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 276862,
-        "targetDate": "2026-12-07T18:29:17.169000005Z"
-      },
-      {
-        "key": "TWME-7552",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86169,
-        "targetDate": "2026-12-02T09:35:43.167000001Z"
-      },
-      {
-        "key": "TWME-7552",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 331248,
-        "targetDate": "2026-12-08T09:35:43.167000005Z"
-      },
-      {
-        "key": "VNME-30821",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T12:51:07.343000001Z"
-      },
-      {
-        "key": "VNME-30821",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2462332,
-        "targetDate": "2027-01-14T01:33:47.821000031Z"
-      },
-      {
-        "key": "PME-14369",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86082,
-        "targetDate": "2026-12-02T10:41:40.942000001Z"
-      },
-      {
-        "key": "PME-14369",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 335205,
-        "targetDate": "2026-12-08T10:41:40.942000005Z"
-      },
-      {
-        "key": "PME-14380",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86337,
-        "targetDate": "2026-12-03T07:32:20.278000001Z"
-      },
-      {
-        "key": "PME-14380",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 410245,
-        "targetDate": "2026-12-09T07:32:20.278000005Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T18:30:00.000000001Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 276904,
-        "targetDate": "2026-12-07T18:30:00.000000005Z"
-      }
-    ]
-  },
+  "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 0.42h on IDME-11854, 0.42h on NZHME-11526, 0.42h on SPHME-14222, 0.42h on TWME-7546, 0.42h on VNME-30821, 1.17h on PME-14353, 1.33h on TWME-7516, 0.25h on TWME-7544\nToday: TWME-7516, AUME-21220, PME-14380, VNME-30821, PME-14369\nBlockers: none"
+    "standupText": "Yesterday: 0.42h on IDME-11854, 0.42h on NZHME-11526, 0.42h on SPHME-14222, 0.42h on TWME-7546, 0.42h on VNME-30821, 1.17h on PME-14353, 1.33h on TWME-7516, 0.25h on TWME-7544\nToday: AUME-21220, PME-14380, VNME-30821, PME-14369, TWME-7552\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
