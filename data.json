@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T10:33:34.043Z",
+  "generatedAt": "2026-12-02T10:34:14.364Z",
   "totalTickets": 10,
   "tickets": [
     {
@@ -33,9 +33,15 @@
         }
       ],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-12-02T10:02:51.872Z"
+        "status": "found",
+        "excerpt": "Summary: In-Flight Orders -- 01.12.26\r\nGenerated: 2026-12-02T10:45:00.000Z\r\n\r\nHi Kerry ,\r\n\r\nOrder AU261130-56870891 is stuck at the sendFinancialUpdate action node in the order process. The ticket attachment (kibana_fi_npe.png) indicates a NullPointerException occurring during the Financial Update (FI) posting step, which is the Hybris-to-NERP integration call that posts financial documents to SAP.\r\n\r\nThe sendFinancialUpdate action is part of the standard Hybris order fulfillment process. It calls the NERP/SAP financial interface to post the order's financial document (FI posting). When this action throws a NullPointerException, the order process transitions to ERROR state and the order remains stuck at WAITING_FOR_SEND_FINANCIAL status, blocking all downstream steps including consignment processing and order completion.\r\n\r\nBased on cross-referencing 820+ resolved Jira tickets with the same sendFinancialUpdate error pattern, this is a well-known issue with established remediation. The most common variants are:\r\n\r\n1. I/O error (Connection reset / Read timed out) — transient network failure to NERP. This is the most frequent pattern, documented in PC-43407 (REUSABLE label), PC-57604 (has downloadable Groovy script), and PC-38960 (autoheal cronjob). The fix is to restart the order process from the isCancelledBeforeFinancialUpdateV1 action node.\r\n\r\n2. FI Posting Error (duplicate Samsung document number) — Hybris sends the FI posting twice and NERP rejects the duplicate. Precedent in AU region: AUME-17591 (131 orders remediated) and AUME-15878. Fix is to retrigger the FI posting (succeeds on retry).\r\n\r\n3. NEWKO mandatory field error — missing configuration for promotion types. Precedent: AUME-20246. Fix is to correct the promotion/site config then retrigger.\r\n\r\nThe NullPointerException variant is less common — a Jira search for \"financialUpdate AND NullPointerException\" in resolved tickets returned zero results. This suggests the NPE may be caused by either a null object reference in the financial integration payload (e.g., missing gerpFinancialNumber, null paymentInfo, or missing consignment entry data) or a transient deserialization error in the NERP response handler.\r\n\r\nIMPORTANT LIMITATION: HAC database access and Kibana log access were both unavailable during this investigation (HAC authentication failed, Kibana session cookies expired). The exact error message, stack trace, process state, and DB field values could NOT be verified. The above analysis is based on the ticket description and Jira cross-reference of 820+ resolved tickets with the same error pattern. The specific root cause (I/O error vs duplicate document vs NPE from null payload field) cannot be definitively determined without DB and log verification.\r\n\r\nThe recommended remediation approach, based on the established pattern from PC-43407 and PC-57604, is:\r\n\r\n1. Verify the BusinessProcess state for AU261130-56870891 — confirm it is in ERROR state at the sendFinancialUpdate action node. Check BusinessProcessParameter for the errorStackTrace to determine if it is an I/O error, duplicate document error, or NPE.\r\n\r\n2. Check whether gerpFinancialNumber is already populated on the order — if it is, the FI posting succeeded and the error is in the completion step. If null, the FI posting never went through.\r\n\r\n3. If the error is an I/O error or NPE with no successful FI posting: restart the order process from the isCancelledBeforeFinancialUpdateV1 action node using businessProcessService.restartProcess(). This is the established remediation in PC-43407 (REUSABLE) and PC-57604.\r\n\r\n4. If the error is a duplicate Samsung document number: coordinate with the NERP team to confirm whether the document was actually posted. If it was, the process should be advanced past the sendFinancialUpdate step. If not, retrigger the FI posting.\r\n\r\nReusable PC tickets for the remediation script:\r\n- PC-43407 (REUSABLE label) — I/O error at sendFinancialUpdate, restart from isCancelledBeforeFinancialUpdateV1\r\n- PC-57604 — has downloadable Groovy script (PC-57604.groovy) for the same pattern\r\n- PC-55812 (Closed, aryan.v1) — autoheal-smi cronjob updated to include completeFinancialUpdate I/O error retrigger (SMI region, but script logic is transferable)\r\n\r\nOnce HAC and Kibana access is restored, a targeted re-investigation should be run to verify the exact error type and DB state before executing any remediation script.\r\n\r\nThanks,\r\nAryan\r\n\r\n## Remediation\r\n\r\nRemediation type: sendFinancialUpdate process restart (reuse PC-43407 or PC-57604)\r\nReusable PC ticket: PC-43407 (REUSABLE label) — I/O error at sendFinancialUpdate, restart from isCancelledBeforeFinancialUpdateV1\r\nAlternative: PC-57604 — has downloadable Groovy script\r\nPrerequisite: Verify exact error type via HAC + Kibana before executing script",
+        "sections": {
+          "issue": "",
+          "rca": "Summary: In-Flight Orders -- 01.12.26\r\nGenerated: 2026-12-02T10:45:00.000Z\r\n\r\nHi Kerry ,\r\n\r\nOrder AU261130-56870891 is stuck at the sendFinancialUpdate action node in the order process. The ticket attachment (kibana_fi_npe.png) indicates a NullPointerException occurring during the Financial Update (FI) posting step, which is the Hybris-to-NERP integration call that posts financial documents to SAP.\r\n\r\nThe sendFinancialUpdate action is part of the standard Hybris order fulfillment process. It calls the NERP/SAP financial interface to post the order's financial document (FI posting). When this action throws a NullPointerException, the order process transitions to ERROR state and the order remains stuck at WAITING_FOR_SEND_FINANCIAL status, blocking all downstream steps including consignment processing and order completion.\r\n\r\nBased on cross-referencing 820+ resolved Jira tickets with the same sendFinancialUpdate error pattern, this is a well-known issue with established remediation. The most common variants are:\r\n\r\n1. I/O error (Connection reset / Read timed out) — transient network failure to NERP. This is the most frequent pattern, documented in PC-43407 (REUSABLE label), PC-57604 (has downloadable Groovy script), and PC-38960 (autoheal cronjob). The fix is to restart the order process from the isCancelledBeforeFinancialUpdateV1 action node.\r\n\r\n2. FI Posting Error (duplicate Samsung document number) — Hybris sends the FI posting twice and NERP rejects the duplicate. Precedent in AU region: AUME-17591 (131 orders remediated) and AUME-15878. Fix is to retrigger the FI posting (succeeds on retry).\r\n\r\n3. NEWKO mandatory field error — missing configuration for promotion types. Precedent: AUME-20246. Fix is to correct the promotion/site config then retrigger.\r\n\r\nThe NullPointerException variant is less common — a Jira search for \"financialUpdate AND NullPointerException\" in resolved tickets returned zero results. This suggests the NPE may be caused by either a null object reference in the financial integration payload (e.g., missing gerpFinancialNumber, null paymentInfo, or missing consignment entry data) or a transient deserialization error in the NERP response handler.\r\n\r\nIMPORTANT LIMITATION: HAC database access and Kibana log access were both unavailable during this investigation (HAC authentication failed, Kibana session cookies expired). The exact error message, stack trace, process state, and DB field values could NOT be verified. The above analysis is based on the ticket description and Jira cross-reference of 820+ resolved tickets with the same error pattern. The specific root cause (I/O error vs duplicate document vs NPE from null payload field) cannot be definitively determined without DB and log verification.\r\n\r\nThe recommended remediation approach, based on the established pattern from PC-43407 and PC-57604, is:\r\n\r\n1. Verify the BusinessProcess state for AU261130-56870891 — confirm it is in ERROR state at the sendFinancialUpdate action node. Check BusinessProcessParameter for the errorStackTrace to determine if it is an I/O error, duplicate document error, or NPE.\r\n\r\n2. Check whether gerpFinancialNumber is already populated on the order — if it is, the FI posting succeeded and the error is in the completion step. If null, the FI posting never went through.\r\n\r\n3. If the error is an I/O error or NPE with no successful FI posting: restart the order process from the isCancelledBeforeFinancialUpdateV1 action node using businessProcessService.restartProcess(). This is the established remediation in PC-43407 (REUSABLE) and PC-57604.\r\n\r\n4. If the error is a duplicate Samsung document number: coordinate with the NERP team to confirm whether the document was actually posted. If it was, the process should be advanced past the sendFinancialUpdate step. If not, retrigger the FI posting.\r\n\r\nReusable PC tickets for the remediation script:\r\n- PC-43407 (REUSABLE label) — I/O error at sendFinancialUpdate, restart from isCancelledBeforeFinancialUpdateV1\r\n- PC-57604 — has downloadable Groovy script (PC-57604.groovy) for the same pattern\r\n- PC-55812 (Closed, aryan.v1) — autoheal-smi cronjob updated to include completeFinancialUpdate I/O error retrigger (SMI region, but script logic is transferable)\r\n\r\nOnce HAC and Kibana access is restored, a targeted re-investigation should be run to verify the exact error type and DB state before executing any remediation script.\r\n\r\nThanks,\r\nAryan\r\n\r\n## Remediation\r\n\r\nRemediation type: sendFinancialUpdate process restart (reuse PC-43407 or PC-57604)\r\nReusable PC ticket: PC-43407 (REUSABLE label) — I/O error at sendFinancialUpdate, restart from isCancelledBeforeFinancialUpdateV1\r\nAlternative: PC-57604 — has downloadable Groovy script\r\nPrerequisite: Verify exact error type via HAC + Kibana before executing script",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-02T10:33:42.948Z"
       }
     },
     {
@@ -409,8 +415,8 @@
         "issueNum": 1476,
         "title": "Investigate ticket AUME-21220",
         "received": "2026-12-02T10:01:11.439Z",
-        "responded": "",
-        "responseSnippet": ""
+        "responded": "2026-12-02T10:34:10.871Z",
+        "responseSnippet": "A lock file already exists. Let me check its contents and look for any existing cache/RCA files.Lock exists from earlier today (10:00 UTC) but no cache or RCA was produced — prior attempt likely failed. I'll remove the stale lock and proceed with a fresh investigation. Now fetching the Jira ticket and probing MCP availability in parallel.Now let me create a fresh lock and fetch the Jira ticket. Let me also read the Aryantone style guide.Now let me fetch the Jira ticket and read the Aryantone sty"
       },
       {
         "issueNum": 1475,
@@ -547,24 +553,25 @@
       }
     ],
     "pid": 14576,
-    "uptime": 14137,
+    "uptime": 14174,
     "failures": 0,
-    "activeJobCount": 1,
-    "jobs": [
-      {
-        "issueNum": 1476,
-        "issueTitle": "Investigate ticket AUME-21220",
-        "snippet": "Auto-triggered investigation for new ticket AUME-21220.\n\nTicket: AUME-21220\nSummary: In-Flight Orders -- 01.12.26\n\nUse t",
-        "pid": 26704,
-        "elapsed": 1941
-      }
-    ],
+    "activeJobCount": 0,
+    "jobs": [],
     "startTime": "2026-12-02T06:37:56.329Z",
     "version": "v3",
-    "lastResponseAt": "2026-12-02T08:23:01.514Z",
-    "lastResponseIssue": 1475,
+    "lastResponseAt": "2026-12-02T10:34:10.892Z",
+    "lastResponseIssue": 1476,
     "ideSessions": [],
     "activityLog": [
+      {
+        "id": "1796207650895-dou58y",
+        "timestamp": "2026-12-02T10:34:10.895Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket AUME-21220",
+        "detail": "A lock file already exists. Let me check its contents and look for any existing cache/RCA files.Lock exists from earlier today (10:00 UTC) but no cache or RCA was produced — prior attempt likely faile",
+        "status": "success"
+      },
       {
         "id": "1796205672369-c5dhf7",
         "timestamp": "2026-12-02T10:01:12.369Z",
@@ -824,15 +831,6 @@
         "source": "aryanverma2410",
         "title": "Investigate ticket THAME-18581",
         "detail": "#1435",
-        "status": "pending"
-      },
-      {
-        "id": "1796034906676-8anc5s",
-        "timestamp": "2026-11-30T10:35:06.676Z",
-        "type": "command",
-        "source": "aryanverma2410",
-        "title": "Investigate ticket TWME-7516",
-        "detail": "#1437",
         "status": "pending"
       }
     ],
@@ -6632,23 +6630,24 @@
         "issueNum": 1476,
         "title": "Investigate ticket AUME-21220",
         "startTime": "2026-12-02T10:01:12.554Z",
-        "status": "thinking",
+        "status": "done",
         "commandHistory": [
           {
             "title": "Investigate ticket AUME-21220",
             "time": "2026-12-02T10:01:12.554Z"
           }
-        ]
+        ],
+        "endTime": "2026-12-02T10:34:10.896Z",
+        "lastOutput": "A lock file already exists. Let me check its contents and look for any existing cache/RCA files.Lock exists from earlier today (10:00 UTC) but no cache or RCA was produced — prior attempt likely failed. I'll remove the stale lock and proceed with a fresh investigation. Now fetching the Jira ticket and probing MCP availability in parallel.Now let me create a fresh lock and fetch the Jira ticket. Let me also read the Aryantone style guide.Now let me fetch the Jira ticket and read the Aryantone sty"
       }
     },
-    "bridgeLogTail": "[2026-12-02T10:33:03.037Z] STDOUT data for #1476: 117 bytes\n[2026-12-02T10:33:03.040Z] LIVE events write for #1476: 239 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:33:03.339Z] STDOUT data for #1476: 459 bytes\n[2026-12-02T10:33:03.342Z] LIVE events write for #1476: 240 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:33:33.882Z] STDOUT data for #1476: 124 bytes\n[2026-12-02T10:33:33.885Z] LIVE events write for #1476: 241 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:33:34.170Z] aipro stderr for #1476: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0",
+    "bridgeLogTail": "[2026-12-02T10:34:08.537Z] STDOUT data for #1476: 114 bytes\n[2026-12-02T10:34:08.541Z] LIVE events write for #1476: 414 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.554Z] STDOUT data for #1476: 111 bytes\n[2026-12-02T10:34:08.561Z] LIVE events write for #1476: 415 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.574Z] STDOUT data for #1476: 114 bytes\n[2026-12-02T10:34:08.578Z] LIVE events write for #1476: 416 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.599Z] STDOUT data for #1476: 113 bytes\n[2026-12-02T10:34:08.602Z] LIVE events write for #1476: 417 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.609Z] STDOUT data for #1476: 120 bytes\n[2026-12-02T10:34:08.612Z] LIVE events write for #1476: 418 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.628Z] STDOUT data for #1476: 112 bytes\n[2026-12-02T10:34:08.633Z] LIVE events write for #1476: 419 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.646Z] STDOUT data for #1476: 113 bytes\n[2026-12-02T10:34:08.650Z] LIVE events write for #1476: 420 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.663Z] STDOUT data for #1476: 111 bytes\n[2026-12-02T10:34:08.667Z] LIVE events write for #1476: 421 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.672Z] STDOUT data for #1476: 348 bytes\n[2026-12-02T10:34:08.675Z] LIVE events write for #1476: 422 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:09.895Z] aipro completed for #1476 (4334 chars)\n[2026-12-02T10:34:10.871Z] Comment posted on #1476",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-12-02T07:52:45.192Z",
-      "ageMs": 9651363
+      "ageMs": 9691985
     },
-    "watchdogLogTail": "[2026-12-02T01:06:54.293Z] Could not kill PID 16232: Command failed: taskkill /PID 16232 /F /T\n[2026-12-02T01:07:00.441Z] Starting bridge.js...\n[2026-12-02T01:07:00.611Z] Bridge started with PID 19032 (restart #1, 1 in last hour)\n[2026-12-02T06:37:48.612Z] RESTART NEEDED: Heartbeat is stale (19805s old)\n[2026-12-02T06:37:50.612Z] Killed bridge PID 19032\n[2026-12-02T06:37:55.845Z] Starting bridge.js...\n[2026-12-02T06:37:56.018Z] Bridge started with PID 14576 (restart #2, 1 in last hour)\n[2026-12-02T06:42:40.625Z] DUPLICATE watchdog detected: PID 23452 — killing\n[2026-12-02T06:47:41.012Z] DUPLICATE watchdog detected: PID 9472 — killing\n[2026-12-02T07:52:45.191Z] DUPLICATE watchdog detected: PID 236 — killing",
-    "jobOutputs": {}
+    "watchdogLogTail": "[2026-12-02T01:06:54.293Z] Could not kill PID 16232: Command failed: taskkill /PID 16232 /F /T\n[2026-12-02T01:07:00.441Z] Starting bridge.js...\n[2026-12-02T01:07:00.611Z] Bridge started with PID 19032 (restart #1, 1 in last hour)\n[2026-12-02T06:37:48.612Z] RESTART NEEDED: Heartbeat is stale (19805s old)\n[2026-12-02T06:37:50.612Z] Killed bridge PID 19032\n[2026-12-02T06:37:55.845Z] Starting bridge.js...\n[2026-12-02T06:37:56.018Z] Bridge started with PID 14576 (restart #2, 1 in last hour)\n[2026-12-02T06:42:40.625Z] DUPLICATE watchdog detected: PID 23452 — killing\n[2026-12-02T06:47:41.012Z] DUPLICATE watchdog detected: PID 9472 — killing\n[2026-12-02T07:52:45.191Z] DUPLICATE watchdog detected: PID 236 — killing"
   },
   "mcps": [
     {
@@ -6896,7 +6895,122 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "PME-14380",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86337,
+        "targetDate": "2026-12-03T07:32:20.278000001Z"
+      },
+      {
+        "key": "PME-14380",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 421086,
+        "targetDate": "2026-12-09T07:32:20.278000005Z"
+      },
+      {
+        "key": "AUME-21220",
+        "slaName": "Maintenance Response (GMT+10)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85628,
+        "targetDate": "2026-12-03T09:45:31.000000001Z"
+      },
+      {
+        "key": "AUME-21220",
+        "slaName": "Maintenance Resolution (GMT+10)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1293077,
+        "targetDate": "2026-12-23T09:45:31.000000015Z"
+      },
+      {
+        "key": "PME-14369",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86082,
+        "targetDate": "2026-12-02T10:41:40.942000001Z"
+      },
+      {
+        "key": "PME-14369",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 346047,
+        "targetDate": "2026-12-08T10:41:40.942000005Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T18:30:00.000000001Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 287746,
+        "targetDate": "2026-12-07T18:30:00.000000005Z"
+      },
+      {
+        "key": "TWME-7552",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86169,
+        "targetDate": "2026-12-02T09:35:43.167000001Z"
+      },
+      {
+        "key": "TWME-7552",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 342089,
+        "targetDate": "2026-12-08T09:35:43.167000005Z"
+      },
+      {
+        "key": "TWME-7516",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86197,
+        "targetDate": "2026-11-23T03:09:09.559000001Z"
+      },
+      {
+        "key": "TWME-7516",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 166451,
+        "targetDate": "2026-11-27T06:28:05.882000005Z"
+      },
+      {
+        "key": "GMT-24292",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86357,
+        "targetDate": "2026-11-30T18:29:17.169000001Z"
+      },
+      {
+        "key": "GMT-24292",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 287703,
+        "targetDate": "2026-12-07T18:29:17.169000005Z"
+      },
+      {
+        "key": "VNME-30821",
+        "slaName": "Maintenance Response (GMT+7)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:51:07.343000001Z"
+      },
+      {
+        "key": "VNME-30821",
+        "slaName": "Maintenance Resolution (GMT+7)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2473173,
+        "targetDate": "2027-01-14T01:33:47.821000031Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: 0.42h on IDME-11854, 0.42h on NZHME-11526, 0.42h on SPHME-14222, 0.42h on TWME-7546, 0.42h on VNME-30821, 1.17h on PME-14353, 1.33h on TWME-7516, 0.25h on TWME-7544\nToday: AUME-21220, PME-14380, TWME-7516, VNME-30821, PME-14369\nBlockers: none"
