@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T12:48:00.488Z",
+  "generatedAt": "2026-12-03T12:48:52.084Z",
   "totalTickets": 12,
   "tickets": [
     {
@@ -113,9 +113,15 @@
         }
       ],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-12-03T12:47:39.375Z"
+        "status": "found",
+        "excerpt": "# RCA: HKHME-6916 — Update incomplete orders to Completed status - 20261203\n\n**Generated:** 2026-12-03T21:30:00+0530\n\nHi Rayson ,\n\nWe have checked both orders and found that they are stuck at the order process completion detection step. Both orders are in SHIPPED status with all consignments already COMPLETED, but the order process (order-process-v25-69) is looping at the isProcessCompleted action returning NOK.\n\nFor HK261103-91095774, the consignment process HK261103-91095774_1 is in ERROR state — the last action isShippingPreparationDone returned NOK on 2026-11-09. The consignment is marked COMPLETED in the database but the process never reached SUCCEEDED. This blocks the order process from detecting all consignment processes as complete.\n\nFor HK261120-98176528, the order process child _1 (spawned by splitOrder for one consignment) is in ERROR state with endMessage \"All went wrong.\" The last action processExternalServices returned NOK on 2026-11-23. Similarly, this prevents the order process isProcessCompleted check from passing.\n\nIn both cases, the consignments have already been delivered (GERP SO and DO numbers are populated, tracking IDs are present for order 2), so the physical fulfilment is complete. The issue is a process engine synchronisation gap where the consignment/child processes entered ERROR but the consignments were already marked COMPLETED in the database.\n\nWe have a reusable PC ticket PC-52596 (SAME-3931) for pushing SHIPPED orders to COMPLETED. The original script suppresses the order completion email, but since you have requested the email to be sent, we will adapt the script to not suppress notifications. The script will restart the ERROR-state child/consignment processes and then restart the main order process from the success action, which will set the order to COMPLETED and trigger the order completion email.\n\nWe are preparing the remediation script and will share it for review.\n\nRegards\n\nAryan\n\n## Remediation\n\n- **Script**: `script-HKHME-6916-push-to-completed.groovy`\n- **Reusable PC**: PC-52596 (SAME-3931) — push SHIPPED to COMPLETED (adapted: no email suppression)\n- **Actions**: Restarts ERROR consignment processes from isShippedComplete, restarts main order process from \"success\" to set COMPLETED + send email",
+        "sections": {
+          "issue": "",
+          "rca": "# RCA: HKHME-6916 — Update incomplete orders to Completed status - 20261203\n\n**Generated:** 2026-12-03T21:30:00+0530\n\nHi Rayson ,\n\nWe have checked both orders and found that they are stuck at the order process completion detection step. Both orders are in SHIPPED status with all consignments already COMPLETED, but the order process (order-process-v25-69) is looping at the isProcessCompleted action returning NOK.\n\nFor HK261103-91095774, the consignment process HK261103-91095774_1 is in ERROR state — the last action isShippingPreparationDone returned NOK on 2026-11-09. The consignment is marked COMPLETED in the database but the process never reached SUCCEEDED. This blocks the order process from detecting all consignment processes as complete.\n\nFor HK261120-98176528, the order process child _1 (spawned by splitOrder for one consignment) is in ERROR state with endMessage \"All went wrong.\" The last action processExternalServices returned NOK on 2026-11-23. Similarly, this prevents the order process isProcessCompleted check from passing.\n\nIn both cases, the consignments have already been delivered (GERP SO and DO numbers are populated, tracking IDs are present for order 2), so the physical fulfilment is complete. The issue is a process engine synchronisation gap where the consignment/child processes entered ERROR but the consignments were already marked COMPLETED in the database.\n\nWe have a reusable PC ticket PC-52596 (SAME-3931) for pushing SHIPPED orders to COMPLETED. The original script suppresses the order completion email, but since you have requested the email to be sent, we will adapt the script to not suppress notifications. The script will restart the ERROR-state child/consignment processes and then restart the main order process from the success action, which will set the order to COMPLETED and trigger the order completion email.\n\nWe are preparing the remediation script and will share it for review.\n\nRegards\n\nAryan\n\n## Remediation\n\n- **Script**: `script-HKHME-6916-push-to-completed.groovy`\n- **Reusable PC**: PC-52596 (SAME-3931) — push SHIPPED to COMPLETED (adapted: no email suppression)\n- **Actions**: Restarts ERROR consignment processes from isShippedComplete, restarts main order process from \"success\" to set COMPLETED + send email",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-03T12:48:12.337Z"
       }
     },
     {
@@ -633,7 +639,7 @@
       {
         "pid": 23028,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 84806,
+        "ageSeconds": 84858,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -643,17 +649,17 @@
       {
         "pid": 20140,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 84795,
+        "ageSeconds": 84847,
         "status": "running",
         "isChild": false,
-        "taskSummary": "verify and draft a comment",
-        "lastExchange": "verify and draft a comment",
+        "taskSummary": "write in aryantonoe",
+        "lastExchange": "write in aryantonoe",
         "sessionId": "bin"
       },
       {
         "pid": 14304,
         "cwd": "c:\\windows",
-        "ageSeconds": 84790,
+        "ageSeconds": 84842,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -6743,17 +6749,17 @@
     "bridgeLogTail": "[2026-12-02T10:34:08.633Z] LIVE events write for #1476: 419 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.646Z] STDOUT data for #1476: 113 bytes\n[2026-12-02T10:34:08.650Z] LIVE events write for #1476: 420 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.663Z] STDOUT data for #1476: 111 bytes\n[2026-12-02T10:34:08.667Z] LIVE events write for #1476: 421 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.672Z] STDOUT data for #1476: 348 bytes\n[2026-12-02T10:34:08.675Z] LIVE events write for #1476: 422 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:09.895Z] aipro completed for #1476 (4334 chars)\n[2026-12-02T10:34:10.871Z] Comment posted on #1476\n[2026-12-02T15:43:21.031Z] ERROR poll #1: API returned 403 - backing off 10000ms\n[2026-12-03T02:46:02.779Z] ==========================================\n[2026-12-03T02:46:02.788Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-03T02:46:02.789Z] === with Aipro Auto-Launch ===\n[2026-12-03T02:46:02.791Z] ==========================================\n[2026-12-03T02:46:02.792Z] PID: 17204\n[2026-12-03T02:46:02.793Z] Repo: aryanverma2410/agent-bridge\n[2026-12-03T02:46:02.794Z] Poll interval: 10000ms\n[2026-12-03T02:46:02.795Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-03T02:46:02.796Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-03T02:46:02.797Z] Waiting for messages...",
     "watchdog": {
       "alive": true,
-      "lastWrite": "2026-12-03T12:48:01.993Z",
-      "ageMs": 5906
+      "lastWrite": "2026-12-03T12:48:47.017Z",
+      "ageMs": 12205
     },
-    "watchdogLogTail": "[2026-12-03T12:45:46.929Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:46:01.945Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:46:16.946Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:46:31.951Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:46:46.955Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:47:01.962Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:47:16.966Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:47:31.980Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:47:46.986Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:48:01.991Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
+    "watchdogLogTail": "[2026-12-03T12:46:31.951Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:46:46.955Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:47:01.962Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:47:16.966Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:47:31.980Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:47:46.986Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:48:01.991Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:48:17.001Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:48:32.009Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:48:47.015Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
   },
   "mcps": [
     {
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-03T12:47:17.268Z",
+      "lastCheck": "2026-12-03T12:48:17.794Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6762,18 +6768,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-03T12:47:17.268Z",
+      "lastCheck": "2026-12-03T12:48:17.794Z",
       "downSince": "2026-12-03T06:47:09.599Z",
-      "downDuration": 21607669,
+      "downDuration": 21668195,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-03T12:47:17.268Z",
+      "lastCheck": "2026-12-03T12:48:17.794Z",
       "downSince": "2026-12-03T06:47:09.599Z",
-      "downDuration": 21607669,
+      "downDuration": 21668195,
       "alert": true
     }
   ],
@@ -7018,7 +7024,150 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Response (GMT+9)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86113,
+        "targetDate": "2026-12-04T12:11:35.072000001Z"
+      },
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Resolution (GMT+9)",
+        "slaStatus": "STILL",
+        "remainingDuration": 429763,
+        "targetDate": "2026-12-10T12:11:35.072000005Z"
+      },
+      {
+        "key": "GMT-24637",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86321,
+        "targetDate": "2026-12-04T09:35:08.716000001Z"
+      },
+      {
+        "key": "GMT-24637",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1284377,
+        "targetDate": "2026-12-24T09:35:08.716000015Z"
+      },
+      {
+        "key": "PME-14369",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86082,
+        "targetDate": "2026-12-02T10:41:40.942000001Z"
+      },
+      {
+        "key": "PME-14369",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 251569,
+        "targetDate": "2026-12-08T10:41:40.942000005Z"
+      },
+      {
+        "key": "VNME-30821",
+        "slaName": "Maintenance Response (GMT+7)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:51:07.343000001Z"
+      },
+      {
+        "key": "VNME-30821",
+        "slaName": "Maintenance Resolution (GMT+7)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2378696,
+        "targetDate": "2027-01-14T01:33:47.821000031Z"
+      },
+      {
+        "key": "VNME-30868",
+        "slaName": "Maintenance Response (GMT+7)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85625,
+        "targetDate": "2026-12-04T11:55:52.828000001Z"
+      },
+      {
+        "key": "VNME-30868",
+        "slaName": "Maintenance Resolution (GMT+7)",
+        "slaStatus": "STILL",
+        "remainingDuration": 428821,
+        "targetDate": "2026-12-10T11:55:52.828000005Z"
+      },
+      {
+        "key": "GMT-24292",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86357,
+        "targetDate": "2026-11-30T18:29:17.169000001Z"
+      },
+      {
+        "key": "GMT-24292",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 193225,
+        "targetDate": "2026-12-07T18:29:17.169000005Z"
+      },
+      {
+        "key": "PME-14380",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86337,
+        "targetDate": "2026-12-03T07:32:20.278000001Z"
+      },
+      {
+        "key": "PME-14380",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 326609,
+        "targetDate": "2026-12-09T07:32:20.278000005Z"
+      },
+      {
+        "key": "AUME-21220",
+        "slaName": "Maintenance Response (GMT+10)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85628,
+        "targetDate": "2026-12-03T09:45:31.000000001Z"
+      },
+      {
+        "key": "AUME-21220",
+        "slaName": "Maintenance Resolution (GMT+10)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1198599,
+        "targetDate": "2026-12-23T09:45:31.000000015Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T18:30:00.000000001Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 193268,
+        "targetDate": "2026-12-07T18:30:00.000000005Z"
+      },
+      {
+        "key": "HKHME-6916",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85694,
+        "targetDate": "2026-12-04T10:46:25.321000001Z"
+      },
+      {
+        "key": "HKHME-6916",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1288653,
+        "targetDate": "2026-12-24T10:46:25.321000015Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: 0.75h on TWME-7516\nToday: JPME-2348, VNME-30868, HKHME-6916, GMT-24637, AUME-21220\nBlockers: none"
