@@ -1,46 +1,7 @@
 {
-  "generatedAt": "2026-12-03T12:26:39.642Z",
-  "totalTickets": 13,
+  "generatedAt": "2026-12-03T12:27:23.207Z",
+  "totalTickets": 12,
   "tickets": [
-    {
-      "key": "TWME-7552",
-      "summary": "Order remediation",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Taiwan Maintenance & Enhancements",
-      "projectKey": "TWME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-12-03T21:25:19.000+0900",
-      "created": "2026-12-01T18:35:41.000+0900",
-      "statusChangedAt": "2026-12-01T18:39:33.412+0900",
-      "assignedToMeAt": "",
-      "description": "Hi team,\n\nBelow order please help with triggering Requested Action\n||Order Number||Payment Method||Installment||Status||Action Required||\n|TW261112-94741789|LINEPAY|N|CANCELLED|Please trigger Refund, RFI and Credit note|\n|TW261130-02005565|Credit Card|N|CANCELLED|Please trigger Refund, RFI and Credi",
-      "commentsCount": 1,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-12-03T21:25:19.047+0900",
-          "snippet": "Hi Claire,\n\nWe have triggered all three actions for both orders. Below are the details.\n\nTW261112-94741789 (LINEPAY):\n• Refund: REFUND_FOLLOW_ON accepted for 28,007 TWD.\n• RFI: Reverse FI sent to NERP, GERP financial number {6A0A20261202D0570147}.\n• Credit Note: Generated, allowance number {A2612022"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi Claire,\n\nWe have triggered all three actions for both orders. Below are the details.\n\nTW261112-94741789 (LINEPAY):\n• Refund: REFUND_FOLLOW_ON accepted for 28,007 TWD.\n• RFI: Reverse FI sent to NERP, GERP financial number {6A0A20261202D0570147}.\n• Credit Note: Generated, allowance number {A2612022",
-      "lastCommentDate": "2026-12-03T21:25:19.047+0900",
-      "url": "https://jira.secext.samsung.net/browse/TWME-7552",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "Order remediation — Refund, RFI, and Credit Note retrigger for two CANCELLED TW orders\r\nGenerated: 2026-12-01T10:05:00Z\r\n\r\n## Issue\r\n\r\nTwo Taiwan-region orders are in CANCELLED status but the post-cancellation processes (Refund, RFI, and Credit Note) have not been triggered or completed:\r\n\r\n1. TW261112-94741789 (LINEPAY payment, Installment = N, CANCELLED) — needs Refund, RFI, and Credit Note\r\n2. TW261130-02005565 (Credit Card payment, Installment = N, CANCELLED) — needs Refund, RFI, and Credit Note\r\n\r\nThe orders were cancelled but the downstream financial processes (refund to payment gateway, RFI posting to GERP, and credit note generation) were never triggered or failed silently.\r\n\r\n## RCA\r\n\r\nBoth orders are in CANCELLED status. When an order is cancelled in the Toko platform, the cancellation flow is expected to trigger three downstream processes:\r\n\r\n1. Refund process — sends a refund request to the payment gateway (LINEPAY or Credit Card processor) to return the customer's money\r\n2. RFI (Request for Information) — posts the cancellation/return information to GERP (SAP) for financial recording\r\n3. Credit Note — generates a credit note document in GERP for accounting purposes\r\n\r\nIn the normal cancellation flow, the order process transitions through cancelOrderAction which triggers tokoCancelSITReturnInstantRefund process (or equivalent cancellation subprocess) that handles refund initiation, RFI posting via NERP/GERP, and credit note generation. When these orders were cancelled, the cancellation process either did not trigger the downstream financial subprocesses or the subprocesses failed without leaving visible error traces.\r\n\r\nThis is a known pattern in the TW region. 331 similar resolved tickets exist where CANCELLED TW orders needed refund/RFI/credit note retriggered (e.g., TWME-5143, TWME-5778, TWME-5762, TWME-5724, TWME-5196, TWME-5142, TWME-5585). All were resolved by manually triggering the refund/RFI/credit note processes via HAC Groovy scripts.\r\n\r\nINVESTIGATION LIMITATIONS: HAC PROD connectivity is currently unavailable (authentication failing — password likely expired). Kibana logs are also unavailable (session cookies expired — 401 Unauthorized on all searches). DB state and log-level error analysis could not be performed. The RCA is based on ticket description and Jira cross-reference patterns. Once HAC access is restored, the BusinessProcess state, endMessage, and ProcessTaskLog should be checked for both orders to identify whether the processes are in ERROR state, WAITING state, or were never started.\r\n\r\n## Possible remediation\r\n\r\nThe remediation requires triggering three separate processes for each order. The approach is well-established in the TW region with 331 precedent tickets.\r\n\r\n1. Refund retrigger: Use the reusable refund-retrigger script (PC-52765, script-SAME-3941-sa260722-return-refund-retrigger.groovy) as a base. Adapt it for TW-region orders and LINEPAY/Credit Card payment providers. The script needs to:\r\n   - Check if a ReturnRequest exists for each order; if not, create one\r\n   - Trigger the refund process (RefundProcess) to send refund request to the payment gateway\r\n   - Monitor for WAITING_FOR_REFUND_RESULT state\r\n\r\n2. RFI retrigger: Post the cancellation data to GERP/NERP for financial recording. This may require the fi-remediation script (PC-24155) or a custom TW-region RFI trigger script. The script needs to:\r\n   - Check if RFI was already posted (check ExternalService or BusinessProcessParameter)\r\n   - If not posted, trigger the RFI posting action\r\n\r\n3. Credit Note retrigger: Generate the credit note in GERP. This is typically handled by the same cancellation subprocess that handles RFI. If the process is stuck, it may need to be restarted from the credit note generation action.\r\n\r\nRecommended approach:\r\n- First restore HAC PROD access (password reset) to verify the current BusinessProcess state for both orders\r\n- Check whether the cancellation process is in ERROR, WAITING, or was never started\r\n- If processes are in ERROR: restart them from the failing action after fixing any blocking condition\r\n- If processes were never started: trigger the cancellation subprocess manually\r\n- Reuse PC-52765 (refund-retrigger, REUSABLE) as the base script and adapt for TW region\r\n- For RFI and credit note, check if the fi-remediation script (PC-24155) can be adapted, or create a new PC ticket for the TW-region-specific RFI/credit note retrigger\r\n\r\n## Remediation\r\n\r\nReusable PC tickets available:\r\n- PC-52765 (refund-retrigger, REUSABLE) — script-SAME-3941-sa260722-return-refund-retrigger.groovy — for refund process retrigger\r\n- PC-24155 (fi-remediation) — AEME-4651.groovy — for refund FI posting\r\n- PC-35218 (refund-fi-posting) — SAHME-2747.groovy — for refund FI posting\r\n- PC-52605 (process-restart, REUSABLE) — script-TKME-2279-retrigger-business-process.groovy — for retriggering stuck business processes\r\n\r\nSimilar resolved tickets for reference:\r\n- TWME-5143, TWME-5778, TWME-5762, TWME-5142, TWME-5585 (all closed, same refund/RFI/credit note retrigger pattern, assigned to charlene.hsu@samsung.com)",
-        "sections": {
-          "issue": "Two Taiwan-region orders are in CANCELLED status but the post-cancellation processes (Refund, RFI, and Credit Note) have not been triggered or completed:\r\n\r\n1. TW261112-94741789 (LINEPAY payment, Installment = N, CANCELLED) — needs Refund, RFI, and Credit Note\r\n2. TW261130-02005565 (Credit Card payment, Installment = N, CANCELLED) — needs Refund, RFI, and Credit Note\r\n\r\nThe orders were cancelled but the downstream financial processes (refund to payment gateway, RFI posting to GERP, and credit note generation) were never triggered or failed silently.",
-          "rca": "Both orders are in CANCELLED status. When an order is cancelled in the Toko platform, the cancellation flow is expected to trigger three downstream processes:\r\n\r\n1. Refund process — sends a refund request to the payment gateway (LINEPAY or Credit Card processor) to return the customer's money\r\n2. RFI (Request for Information) — posts the cancellation/return information to GERP (SAP) for financial recording\r\n3. Credit Note — generates a credit note document in GERP for accounting purposes\r\n\r\nIn the normal cancellation flow, the order process transitions through cancelOrderAction which triggers tokoCancelSITReturnInstantRefund process (or equivalent cancellation subprocess) that handles refund initiation, RFI posting via NERP/GERP, and credit note generation. When these orders were cancelled, the cancellation process either did not trigger the downstream financial subprocesses or the subprocesses failed without leaving visible error traces.\r\n\r\nThis is a known pattern in the TW region. 331 similar resolved tickets exist where CANCELLED TW orders needed refund/RFI/credit note retriggered (e.g., TWME-5143, TWME-5778, TWME-5762, TWME-5724, TWME-5196, TWME-5142, TWME-5585). All were resolved by manually triggering the refund/RFI/credit note processes via HAC Groovy scripts.\r\n\r\nINVESTIGATION LIMITATIONS: HAC PROD connectivity is currently unavailable (authentication failing — password likely expired). Kibana logs are also unavailable (session cookies expired — 401 Unauthorized on all searches). DB state and log-level error analysis could not be performed. The RCA is based on ticket description and Jira cross-reference patterns. Once HAC access is restored, the BusinessProcess state, endMessage, and ProcessTaskLog should be checked for both orders to identify whether the processes are in ERROR state, WAITING state, or were never started.",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-12-01T10:06:40.750Z"
-      }
-    },
     {
       "key": "JPME-2348",
       "summary": "[Instant T/I] Refund error - JP261103-51479698,JP261103-51483000",
@@ -672,7 +633,7 @@
       {
         "pid": 23028,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 83526,
+        "ageSeconds": 83569,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -682,7 +643,7 @@
       {
         "pid": 20140,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 83515,
+        "ageSeconds": 83558,
         "status": "running",
         "isChild": false,
         "taskSummary": "post the comment with 45m logs, assign back, LV, update labels",
@@ -692,7 +653,7 @@
       {
         "pid": 14304,
         "cwd": "c:\\windows",
-        "ageSeconds": 83510,
+        "ageSeconds": 83553,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -6782,17 +6743,17 @@
     "bridgeLogTail": "[2026-12-02T10:34:08.633Z] LIVE events write for #1476: 419 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.646Z] STDOUT data for #1476: 113 bytes\n[2026-12-02T10:34:08.650Z] LIVE events write for #1476: 420 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.663Z] STDOUT data for #1476: 111 bytes\n[2026-12-02T10:34:08.667Z] LIVE events write for #1476: 421 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.672Z] STDOUT data for #1476: 348 bytes\n[2026-12-02T10:34:08.675Z] LIVE events write for #1476: 422 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:09.895Z] aipro completed for #1476 (4334 chars)\n[2026-12-02T10:34:10.871Z] Comment posted on #1476\n[2026-12-02T15:43:21.031Z] ERROR poll #1: API returned 403 - backing off 10000ms\n[2026-12-03T02:46:02.779Z] ==========================================\n[2026-12-03T02:46:02.788Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-03T02:46:02.789Z] === with Aipro Auto-Launch ===\n[2026-12-03T02:46:02.791Z] ==========================================\n[2026-12-03T02:46:02.792Z] PID: 17204\n[2026-12-03T02:46:02.793Z] Repo: aryanverma2410/agent-bridge\n[2026-12-03T02:46:02.794Z] Poll interval: 10000ms\n[2026-12-03T02:46:02.795Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-03T02:46:02.796Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-03T02:46:02.797Z] Waiting for messages...",
     "watchdog": {
       "alive": true,
-      "lastWrite": "2026-12-03T12:26:41.853Z",
-      "ageMs": 3001
+      "lastWrite": "2026-12-03T12:27:26.871Z",
+      "ageMs": 117
     },
-    "watchdogLogTail": "[2026-12-03T12:24:26.783Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:24:41.792Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:24:56.806Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:25:11.817Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:25:26.824Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:25:41.834Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:25:56.834Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:26:11.845Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:26:26.848Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:26:41.852Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
+    "watchdogLogTail": "[2026-12-03T12:25:11.817Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:25:26.824Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:25:41.834Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:25:56.834Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:26:11.845Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:26:26.848Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:26:41.852Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:26:56.852Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:27:11.861Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T12:27:26.869Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
   },
   "mcps": [
     {
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-03T12:26:03.663Z",
+      "lastCheck": "2026-12-03T12:27:03.181Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -6801,18 +6762,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-03T12:26:03.663Z",
+      "lastCheck": "2026-12-03T12:27:03.181Z",
       "downSince": "2026-12-03T06:47:09.599Z",
-      "downDuration": 20334064,
+      "downDuration": 20393582,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-03T12:26:03.663Z",
+      "lastCheck": "2026-12-03T12:27:03.181Z",
       "downSince": "2026-12-03T06:47:09.599Z",
-      "downDuration": 20334064,
+      "downDuration": 20393582,
       "alert": true
     }
   ],
@@ -6853,18 +6814,6 @@
   "actionQueue": [],
   "actionItems": {
     "zero": [
-      {
-        "key": "TWME-7552",
-        "summary": "Order remediation",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/TWME-7552",
-        "updated": "2026-12-03T21:25:19.000+0900",
-        "statusChangedAt": "2026-12-01T18:39:33.412+0900"
-      },
       {
         "key": "JPME-2348",
         "summary": "[Instant T/I] Refund error - JP261103-51479698,JP261103-51483000",
@@ -7015,7 +6964,7 @@
     "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 12,
+      "zero": 11,
       "actionable": 1,
       "blocked": 0,
       "queued": 0
@@ -7072,7 +7021,7 @@
   "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 0.75h on TWME-7516\nToday: TWME-7552, JPME-2348, VNME-30868, HKHME-6916, GMT-24637\nBlockers: none"
+    "standupText": "Yesterday: 0.75h on TWME-7516\nToday: JPME-2348, VNME-30868, HKHME-6916, GMT-24637, AUME-21220\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
