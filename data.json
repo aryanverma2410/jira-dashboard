@@ -1,51 +1,7 @@
 {
-  "generatedAt": "2026-12-03T13:44:01.389Z",
-  "totalTickets": 12,
+  "generatedAt": "2026-12-03T13:44:42.976Z",
+  "totalTickets": 11,
   "tickets": [
-    {
-      "key": "VNME-30821",
-      "summary": "Healthcheck Order Stuck - Vietnam - 30/11/2026",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Vietnam Maintenance & Enhancements",
-      "projectKey": "VNME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-12-03T22:43:51.000+0900",
-      "created": "2026-11-30T21:51:05.000+0900",
-      "statusChangedAt": "2026-11-30T21:51:07.343+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\n\nBelow orders are found stuck on the Hybris platform and need attention.\n\n|Order|Date|Status|Issue|\n|VN261128-01347805|2026/11/28|ORDER_SPLIT|CP ERROR: sendConsignmentToWarehouse|\n|VN261126-00636473|2026/11/26|ORDER_SPLIT|CP ERROR: sendConsignmentToWarehouse|\n|VN261120-97993545|2026/11/20|O",
-      "commentsCount": 5,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-12-03T22:43:51.264+0900",
-          "snippet": "Hi ~@email ,\n\nKindly update the stock again\n\nRegards\n\nAryan"
-        },
-        {
-          "author": "Pham Huong Thao",
-          "date": "2026-12-01T20:19:22.824+0900",
-          "snippet": "Hi ~@email \n\nThe stock has been updated for order VN261130-02064327.\n\nKindly push it asap.\n\nThanks"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi ~@email ,\n\nKindly update the stock again\n\nRegards\n\nAryan",
-      "lastCommentDate": "2026-12-03T22:43:51.264+0900",
-      "url": "https://jira.secext.samsung.net/browse/VNME-30821",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "Healthcheck Order Stuck - Vietnam - 30/11/2026\r\nGenerated: 2026-11-30T18:35:00Z\r\n\r\nIssue:\r\n5 Vietnam orders are stuck on the Hybris platform with 2 distinct error types. Orders VN261128-01347805, VN261126-00636473, VN261120-97993545, and VN261126-00876093 are stuck at ORDER_SPLIT status with consignment process error at sendConsignmentToWarehouse. Order VN261130-02064327 is stuck at PAYMENT_CAPTURED status with order process error at splitOrder due to missing warehouse value in ConsignmentModel.\r\n\r\nRCA:\r\n\r\nVN261128-01347805, VN261126-00636473, VN261120-97993545, VN261126-00876093 (sendConsignmentToWarehouse):\r\nKibana logs (SMS instance, logs-json-* index) confirm ERROR-level entries on 2026-11-28 at approximately 05:23-07:00 UTC. The error is \"Error executing ActionNode with ID [sendConsignmentToWarehouse]: Internal Error\" logged by de.hybris.platform.processengine.process.ProcessengineTaskRunner. A corresponding SOAP Fault response with faultstring \"Internal Error\" was received from the GERP/warehouse integration at 06:57:39 UTC on 2026-11-28. This is a GERP-side I/O error — the warehouse system returned a generic Internal Error when Hybris attempted to send the consignment details. The consignment process moved to ERROR state and the order process is now looping at WaitForSendToWarehouse, polling every 30 minutes (confirmed by 1718+ INFO log entries for VN261128-01347805 alone, showing repeated \"Waking process\" and \"Checking process/Consignment to sent to warehouse\" every 30 minutes from 2026-11-28 through 2026-11-30 13:27 UTC). This is the same pattern seen in 1033+ resolved tickets globally including VNME-30254, VNME-29996, VNME-27768, and PC-57631. The root cause is a transient GERP integration failure — the warehouse system was temporarily unavailable or returned an error during the sendConsignmentToWarehouse action, and the process did not auto-recover.\r\n\r\nVN261130-02064327 (splitOrder missing warehouse):\r\nKibana logs confirm ERROR-level entries starting 2026-11-27 at 07:28 UTC through 2026-11-30 at 11:32 UTC. The error is \"Error executing ActionNode with ID [splitOrder]: [MandatoryAttributesValidator]: missing values for [warehouse] in model ConsignmentModel (<unsaved>) to create a new Consignment\" logged by ProcessengineTaskRunner. This occurs when the splitOrder action attempts to create a new ConsignmentModel but the warehouse attribute is null. The order is at PAYMENT_CAPTURED status, meaning payment was successfully captured but the order split step could not complete because no warehouse could be determined for the consignment. This is a known recurring platform issue — 849+ resolved tickets match this pattern across regions (NUKME-12321, NGME-15213, GMT-21267, GMT-20636, NGME-17407). The root cause is a warehouse configuration or stock allocation issue — the product's warehouse mapping or the base store's warehouse list does not include a valid warehouse for the order's delivery mode, causing the ConsignmentModel to be created without a warehouse, which fails the mandatory attribute validation.\r\n\r\nHAC database verification could not be performed — the PROD HAC authentication credentials have expired. DB state is based on ticket description and Kibana log evidence only. Kibana cookies for the SMI-MENA instance (used by kibana-prod.cjs) were also expired, but the SMS Kibana instance had valid cookies and covered the VN region logs.\r\n\r\nPossible remediation:\r\n\r\nVN261128-01347805, VN261126-00636473, VN261120-97993545, VN261126-00876093:\r\nThe sendConsignmentToWarehouse error is a transient GERP integration failure. The consignment process needs to be retriggered from the sendConsignmentToWarehouse action. Reusable PC ticket PC-52605 (process-restart, script-TKME-2279-retrigger-business-process.groovy) is available and applicable — it retriggers business processes from the ERROR state. Alternatively, PC-57631 is purpose-built for sendConsignmentToWarehouse retrigger. The standard approach is to retrigger the consignment process from the same state, which will re-attempt the sendConsignmentToWarehouse action. If GERP is now available (which it appears to be based on other VN orders completing successfully in the same timeframe), the retrigger should succeed.\r\n\r\nVN261130-02064327:\r\nThe splitOrder error requires the warehouse to be set before retriggering. First, verify the product's warehouse mapping in the base store configuration for the VN region. The product codes visible in logs are UA55M8EHAKXXV and HW-B400F/XV. Check if these products have a valid warehouse assignment in the VN base store. If the warehouse assignment is correct and the issue is a transient stock allocation failure, setting the warehouse directly on the consignment entry and retriggering the splitOrder action should resolve the issue. If no warehouse is configured for these products, the warehouse team needs to update the product-warehouse mapping before the order can be split. No reusable PC ticket exists for this specific remediation type — a new script would need to be created once the warehouse configuration is verified.\r\n\r\nInvestigation limitations: HAC DB access was unavailable (expired credentials). DB state for all 5 orders is based on ticket description and Kibana log evidence only. The SMI-MENA Kibana instance was also unavailable. The SMS Kibana instance provided comprehensive log coverage for the VN region.",
-        "sections": {
-          "issue": "5 Vietnam orders are stuck on the Hybris platform with 2 distinct error types. Orders VN261128-01347805, VN261126-00636473, VN261120-97993545, and VN261126-00876093 are stuck at ORDER_SPLIT status with consignment process error at sendConsignmentToWarehouse. Order VN261130-02064327 is stuck at PAYMENT_CAPTURED status with order process error at splitOrder due to missing warehouse value in ConsignmentModel.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-11-30T14:03:00.551Z"
-      }
-    },
     {
       "key": "GMT-24647",
       "summary": "SMS | Order Stuck in Multiple Status - Nov 21st to Dec 2nd",
@@ -624,7 +580,7 @@
       {
         "pid": 23028,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 88167,
+        "ageSeconds": 88208,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -634,7 +590,7 @@
       {
         "pid": 20140,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 88156,
+        "ageSeconds": 88197,
         "status": "running",
         "isChild": false,
         "taskSummary": "verify",
@@ -644,7 +600,7 @@
       {
         "pid": 14304,
         "cwd": "c:\\windows",
-        "ageSeconds": 88151,
+        "ageSeconds": 88193,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -6734,10 +6690,10 @@
     "bridgeLogTail": "[2026-12-02T10:34:08.633Z] LIVE events write for #1476: 419 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.646Z] STDOUT data for #1476: 113 bytes\n[2026-12-02T10:34:08.650Z] LIVE events write for #1476: 420 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.663Z] STDOUT data for #1476: 111 bytes\n[2026-12-02T10:34:08.667Z] LIVE events write for #1476: 421 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.672Z] STDOUT data for #1476: 348 bytes\n[2026-12-02T10:34:08.675Z] LIVE events write for #1476: 422 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:09.895Z] aipro completed for #1476 (4334 chars)\n[2026-12-02T10:34:10.871Z] Comment posted on #1476\n[2026-12-02T15:43:21.031Z] ERROR poll #1: API returned 403 - backing off 10000ms\n[2026-12-03T02:46:02.779Z] ==========================================\n[2026-12-03T02:46:02.788Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-03T02:46:02.789Z] === with Aipro Auto-Launch ===\n[2026-12-03T02:46:02.791Z] ==========================================\n[2026-12-03T02:46:02.792Z] PID: 17204\n[2026-12-03T02:46:02.793Z] Repo: aryanverma2410/agent-bridge\n[2026-12-03T02:46:02.794Z] Poll interval: 10000ms\n[2026-12-03T02:46:02.795Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-03T02:46:02.796Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-03T02:46:02.797Z] Waiting for messages...",
     "watchdog": {
       "alive": true,
-      "lastWrite": "2026-12-03T13:43:50.160Z",
-      "ageMs": 14374
+      "lastWrite": "2026-12-03T13:44:35.163Z",
+      "ageMs": 10384
     },
-    "watchdogLogTail": "[2026-12-03T13:41:50.050Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:42:05.059Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:42:20.065Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:42:35.069Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:42:41.659Z] DUPLICATE watchdog detected: PID 21500 — killing\n[2026-12-03T13:42:50.134Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:43:05.144Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:43:20.150Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:43:35.150Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:43:50.159Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
+    "watchdogLogTail": "[2026-12-03T13:42:35.069Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:42:41.659Z] DUPLICATE watchdog detected: PID 21500 — killing\n[2026-12-03T13:42:50.134Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:43:05.144Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:43:20.150Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:43:35.150Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:43:50.159Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:44:05.159Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:44:20.162Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-03T13:44:35.162Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
   },
   "mcps": [
     {
@@ -6805,18 +6761,6 @@
   "actionQueue": [],
   "actionItems": {
     "zero": [
-      {
-        "key": "VNME-30821",
-        "summary": "Healthcheck Order Stuck - Vietnam - 30/11/2026",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/VNME-30821",
-        "updated": "2026-12-03T22:43:51.000+0900",
-        "statusChangedAt": "2026-11-30T21:51:07.343+0900"
-      },
       {
         "key": "GMT-24647",
         "summary": "SMS | Order Stuck in Multiple Status - Nov 21st to Dec 2nd",
@@ -6955,20 +6899,20 @@
     "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 11,
+      "zero": 10,
       "actionable": 1,
       "blocked": 0,
       "queued": 0
     }
   },
   "worklogTotals": {
-    "todayHours": 2.08,
-    "weekHours": 13.5,
+    "todayHours": 2.33,
+    "weekHours": 13.75,
     "dailyHours": [
       5.83,
       4.83,
       0.75,
-      2.08,
+      2.33,
       0,
       0,
       0
@@ -6987,9 +6931,9 @@
   },
   "tempoApproval": {
     "status": "open",
-    "workedHours": 7.67,
+    "workedHours": 7.92,
     "requiredHours": 168,
-    "deficitHours": 160.33,
+    "deficitHours": 160.08,
     "periodStart": "2026-12-01",
     "periodEnd": "2026-12-31"
   },
@@ -7009,153 +6953,10 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": {
-    "byTicket": [
-      {
-        "key": "VNME-30821",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T12:51:07.343000001Z"
-      },
-      {
-        "key": "VNME-30821",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2375387,
-        "targetDate": "2027-01-14T01:33:47.821000031Z"
-      },
-      {
-        "key": "GMT-24647",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 5290,
-        "targetDate": "2026-12-03T14:48:57.042Z"
-      },
-      {
-        "key": "GMT-24647",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 126296,
-        "targetDate": "2026-12-07T00:48:57.042000002Z"
-      },
-      {
-        "key": "PME-14369",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86082,
-        "targetDate": "2026-12-02T10:41:40.942000001Z"
-      },
-      {
-        "key": "PME-14369",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 248260,
-        "targetDate": "2026-12-08T10:41:40.942000005Z"
-      },
-      {
-        "key": "JPME-2348",
-        "slaName": "Maintenance Response (GMT+9)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86113,
-        "targetDate": "2026-12-04T12:11:35.072000001Z"
-      },
-      {
-        "key": "JPME-2348",
-        "slaName": "Maintenance Resolution (GMT+9)",
-        "slaStatus": "STILL",
-        "remainingDuration": 426454,
-        "targetDate": "2026-12-10T12:11:35.072000005Z"
-      },
-      {
-        "key": "HKHME-6916",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 85694,
-        "targetDate": "2026-12-04T10:46:25.321000001Z"
-      },
-      {
-        "key": "HKHME-6916",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 1285344,
-        "targetDate": "2026-12-24T10:46:25.321000015Z"
-      },
-      {
-        "key": "VNME-30868",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 85625,
-        "targetDate": "2026-12-04T11:55:52.828000001Z"
-      },
-      {
-        "key": "VNME-30868",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 425511,
-        "targetDate": "2026-12-10T11:55:52.828000005Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86357,
-        "targetDate": "2026-11-30T18:29:17.169000001Z"
-      },
-      {
-        "key": "GMT-24292",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 189916,
-        "targetDate": "2026-12-07T18:29:17.169000005Z"
-      },
-      {
-        "key": "PME-14380",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86337,
-        "targetDate": "2026-12-03T07:32:20.278000001Z"
-      },
-      {
-        "key": "PME-14380",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 323299,
-        "targetDate": "2026-12-09T07:32:20.278000005Z"
-      },
-      {
-        "key": "GMT-24637",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86321,
-        "targetDate": "2026-12-04T09:35:08.716000001Z"
-      },
-      {
-        "key": "GMT-24637",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 1281067,
-        "targetDate": "2026-12-24T09:35:08.716000015Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-01T18:30:00.000000001Z"
-      },
-      {
-        "key": "GMT-24342",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 189959,
-        "targetDate": "2026-12-07T18:30:00.000000005Z"
-      }
-    ]
-  },
+  "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 0.75h on TWME-7516\nToday: VNME-30821, GMT-24647, JPME-2348, VNME-30868, HKHME-6916\nBlockers: none"
+    "standupText": "Yesterday: 0.75h on TWME-7516\nToday: GMT-24647, JPME-2348, VNME-30868, HKHME-6916, GMT-24637\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
