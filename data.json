@@ -1,7 +1,60 @@
 {
-  "generatedAt": "2026-12-07T10:10:36.793Z",
-  "totalTickets": 8,
+  "generatedAt": "2026-12-07T10:11:18.522Z",
+  "totalTickets": 9,
   "tickets": [
+    {
+      "key": "HKHME-6916",
+      "summary": "Update incomplete orders to Completed status - 20261203",
+      "status": "QA Server Review",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Hong Kong Maintenance & Enhancements",
+      "projectKey": "HKHME",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-12-07T19:11:11.000+0900",
+      "created": "2026-12-03T19:45:44.000+0900",
+      "statusChangedAt": "2026-12-07T11:04:16.632+0900",
+      "assignedToMeAt": "",
+      "description": "Hi team,\n\nWe are working with Order Hub team to check all incomplete orders that were placed in Nov 2026,  but order status is still not updated to Completed. \n\nOrder List:\nPlease update below orders' status to Completed {}with sending Order Completion Email{}{}:{}\nHK261103-91095774 \nHK261120-981765",
+      "commentsCount": 4,
+      "recentComments": [
+        {
+          "author": "Rayson Hung",
+          "date": "2026-12-07T19:11:06.059+0900",
+          "snippet": "Hi ~@email \n\nYes, we can skip to re-trigger SC+ registration and just update status to UPDATED, thank you."
+        },
+        {
+          "author": "Aryan Verma",
+          "date": "2026-12-07T18:13:21.431+0900",
+          "snippet": "Hi Rayson,\n\nThanks for confirming that SMC-HK-NPC-PREM-1998 is already registered in the SC+ server.\n\nSince the registration is already done on the SC+ server side, can we just update the SMC status to UPDATED in Hybris without triggering the activation flow? The external service is in ERROR, so ret"
+        }
+      ],
+      "lastCommentBy": "Rayson Hung",
+      "lastCommentSnippet": "Hi ~@email \n\nYes, we can skip to re-trigger SC+ registration and just update status to UPDATED, thank you.",
+      "lastCommentDate": "2026-12-07T19:11:06.059+0900",
+      "url": "https://jira.secext.samsung.net/browse/HKHME-6916",
+      "linkedTickets": [
+        {
+          "key": "HKHME-6730",
+          "summary": "Update incomplete orders to Completed status - 20261014",
+          "status": "Closed",
+          "statusCategory": "Done",
+          "relation": "clones",
+          "assignee": null
+        }
+      ],
+      "solution": {
+        "status": "found",
+        "excerpt": "**Generated:** 2026-12-05T20:00:00+0530\r\n\r\nIssue:\r\nTwo Hong Kong orders (HK261103-91095774 and HK261120-98176528) are stuck in SHIPPED status despite all consignments being marked COMPLETED in the database and physical fulfilment being complete (GERP SO/DO numbers populated, tracking IDs present). The order process (order-process-v25-69) is looping at the isProcessCompleted action because child and consignment processes are in ERROR state, preventing the order from transitioning to COMPLETED.\r\n\r\nRCA:\r\nFor HK261103-91095774, the consignment process HK261103-91095774_1 is in ERROR state. The last action isShippingPreparationDone returned NOK on 2026-11-09. The consignment is marked COMPLETED in the database but the process never reached SUCCEEDED. This blocks the order process from detecting all consignment processes as complete.\r\n\r\nFor HK261120-98176528, the order process child _1 (spawned by splitOrder for one consignment) is in ERROR state with endMessage \"All went wrong.\" The last action processExternalServices returned NOK on 2026-11-23. This similarly prevents the order process isProcessCompleted check from passing.\r\n\r\nIn both cases, the consignments have already been delivered — GERP SO and DO numbers are populated, tracking IDs are present for order 2. The physical fulfilment is complete. The issue is a process engine synchronisation gap where the consignment and child processes entered ERROR but the consignments were already marked COMPLETED in the database. The order process cannot detect all consignment processes as complete while these ERROR-state processes remain unresolved.\r\n\r\nPossible remediation:\r\nReuse existing approved PC ticket PC-52596 (SAME-3931) which has a reusable script for pushing SHIPPED orders to COMPLETED. The original script suppresses the order completion email, but the reporter has requested the email to be sent, so the script should be adapted to not suppress notifications.\r\n\r\nThe remediation script will:\r\n1. Restart the ERROR-state consignment process for HK261103-91095774 from isShippedComplete action\r\n2. Restart the ERROR-state child process _1 for HK261120-98176528 from the processExternalServices action\r\n3. Restart the main order process from the \"success\" action for both orders\r\n4. This will set the order to COMPLETED and trigger the order completion email\r\n\r\nScript filename: script-HKHME-6916-push-to-completed.groovy\r\n\r\nNote: PROD HAC authentication was unavailable during this re-investigation (password expired). The RCA is based on the original investigation from 2026-12-03 which included full DB verification via flexi-order-full.cjs for both orders. Fresh DB verification should be performed before executing the remediation script to confirm the orders have not progressed since the original investigation.",
+        "sections": {
+          "issue": "Two Hong Kong orders (HK261103-91095774 and HK261120-98176528) are stuck in SHIPPED status despite all consignments being marked COMPLETED in the database and physical fulfilment being complete (GERP SO/DO numbers populated, tracking IDs present). The order process (order-process-v25-69) is looping at the isProcessCompleted action because child and consignment processes are in ERROR state, preventing the order from transitioning to COMPLETED.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-05T04:03:17.982Z"
+      }
+    },
     {
       "key": "TWME-7564",
       "summary": "Order remediation",
@@ -490,7 +543,7 @@
       }
     ],
     "pid": 18116,
-    "uptime": 10148,
+    "uptime": 10188,
     "failures": 0,
     "activeJobCount": 1,
     "jobs": [
@@ -499,7 +552,7 @@
         "issueTitle": "Investigate ticket TWME-7566",
         "snippet": "Auto-triggered investigation for new ticket TWME-7566.\n\nTicket: TWME-7566\nSummary: Invoice not generated during SO creat",
         "pid": 21212,
-        "elapsed": 275
+        "elapsed": 315
       }
     ],
     "startTime": "2026-12-07T07:21:28.181Z",
@@ -510,7 +563,7 @@
       {
         "pid": 19684,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 27317,
+        "ageSeconds": 27358,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -520,7 +573,7 @@
       {
         "pid": 14892,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 27303,
+        "ageSeconds": 27345,
         "status": "running",
         "isChild": false,
         "taskSummary": "you already would have some analysis for it. check that first and then fill the gaps",
@@ -530,7 +583,7 @@
       {
         "pid": 16708,
         "cwd": "c:\\windows",
-        "ageSeconds": 27300,
+        "ageSeconds": 27342,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -540,7 +593,7 @@
       {
         "pid": 17852,
         "cwd": "c:\\users\\aryan.v1\\.gemini\\tmp\\aryan-v1",
-        "ageSeconds": 27298,
+        "ageSeconds": 27339,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -7069,11 +7122,11 @@
         ]
       }
     },
-    "bridgeLogTail": "      at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n      at async GeminiChat.processStreamResponse (file:///C:/Users/aryan.v1/AppData/Roaming/npm/node_modules/@aipro/aipro-cli/bundle/chunk-YYR75FG2.js:298143:22)\n      at async GeminiChat.streamWithRetries (file:///C:/Users/aryan.v1/AppData/Roaming/npm/node_modules/@aipro/aipro-cli/bundle/chunk-YYR75FG2.js:297807:30)\n      at async _LocalAgentExecutor.callModel (file:///C:/Users/aryan.v1/AppData/Roaming/npm/node_modules/@aipro/aipro-cli/bundle/chunk-YYR75FG2.js:313831:22)\n      at async _LocalAgentExecutor.executeTurn (file:///C:/Users/aryan.v1/AppData/Roaming/npm/node_modules/@aipro/aipro-cli/bundle/chunk-YYR75FG2.js:313414:43),\n  repairError: JSONRepairError: Object key expected at position 15\n      at throwObjectKeyExpected (file:///C:/Users/aryan.v1/AppData/Roaming/npm/node_modules/@aipro/aipro-cli/bundle/openaiContentGenerator-AMPHR7K3.js:7558:11)\n      at parseObject (file:///C:/Users/aryan.v1/AppData/Roaming/npm/node_modules/@aipro/aipro-cli/bundle/openaiContentGenerator-AMPHR7K3.js:7186:13)\n      at parseValue (file:///C:/Users/aryan.v1/AppData/Roaming/npm/node_modules/@aipro/aipro-cli/bundle/openaiContentGenerator-AMPHR7K3.js:7056:24)\n      at jsonrepair (file:///C:/Users/aryan.v1/AppData/Roaming/npm/node_modules/@aipro/aipro-cli/bundle/openaiContentGenerator-AMPHR7K3.js:7029:21)\n      at safeJsonParse (file:///C:/Users/aryan.v1/AppData/Roaming/npm/node_modules/@aipro/aipro-cli/bundle/openaiContentGenerator-AMPHR7K3.js:7581:28)\n      at StreamingToolCallParser.getCompletedToolCalls (file:///C:/Users/aryan.v1/AppData/Roaming/npm/node_modules/@aipro/aipro-cli/bundle/openaiContentGenerator-AMPHR7K3.js:7761:20)\n      at OpenAIContentConverter.convertOpenAIChunkToGemini (file:///C:/Users/aryan.v1/AppData/Roaming/npm/node_modules/@aipro/aipro-cli/bundle/openaiContentGenerator-AMPHR7K3.js:8294:65)\n      at ContentGenerationPipeline.processStreamWithLogging (file:///C:/Users/aryan.v1/AppData/Roaming/npm/node_modules/@aipro/aipro-cli/bundle/openaiContentGenerator-AMPHR7K3.js:8596:41)\n      at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n      at async GeminiChat.processStreamResponse (file:///C:/Users/aryan.v1/AppData/Roaming/npm/node_modules/@aipro/aipro-cli/bundle/chunk-YYR75FG2.js:298143:22) {\n    position: 15\n  },\n  jsonString: '{\"content\": \"#!/usr/bin/env node\\\\nprocess.env.NODE_TLS_REJECT_UNAUTHORIZED = \\\\\"0\\\\\";\\\\nprocess.env.NO_PROXY = \\\\\"*\\\\\";\\\\ndelete process.env.HTTP_PROXY;\\\\ndelete process.env.HTTPS_PROXY;\\\\n\\\\nvar http = require(\\\\\"http\\\\\");\\\\nvar https = require(\\\\\"https\\\\\");\\\\n\\\\n// ── Cookie bridge ──────────────────────────────────────────────\\\\nfunction getCookie() {\\\\n  return new Promise(function (resolve, reject) {\\\\n    var req = http.request(\\\\n      {\\\\n        hostname: \\\\\"127.0.0.1\\\\\",\\\\n        port: 9292,\\\\n        path: \\\\\"/cookies?service=jira\\\\\",\\\\n        method: \\\\\"GET\\\\\",\\\\n      },\\\\n      function (res) {\\\\n        var data = \\\\\"\\\\\";\\\\n        res.on(\\\\\"data\\\\\", function (c) { data += c; });\\\\n       {\"file_path\": \"C:\\\\\\\\Users res.on(\\\\\"end\\\\\\\\aryan.v\\\\\", function () {\\\\n1\\\\\\\\.gemini          try {\\\\n           \\\\\\\\tmp\\\\\\\\ary var parsed = JSONan-v1\\\\\\\\.parse(data);\\\\n           kibana_tw if (!parsed.cookieme7566String) reject(new Error(\\\\\"No cookie.cjs\", \"content\": \"processString\\\\\"));\\\\n            else resolve(parsed.cookieString.env.NODE_TLS_RE);\\\\n          } catchJECT_UNAUTHORIZED = (e) {\\\\n \\'0\\';\\\\nprocess            reject(new Error.env.NO_PROXY =(\\\\\"Parse error: \\'*\\';\\\\nprocess.env \\\\\" + data.substring.no_proxy = \\'*(0, \\';\\\\ndelete process.env.HTTP_PROXY;\\\\ndelete200)));\\\\n          }\\\\n        });\\\\n      }\\\\n process.env.HTTPS    );\\\\n    req_PROXY;\\\\ndelete process.env.http_proxy;\\\\n.on(\\\\\"error\\\\\", reject);\\\\n    reqdelete process.env.https_proxy;\\\\n\\\\nvar.setTimeout(5000, function () { http = require(\\'http\\');\\\\nvar https req.destroy(); reject(new Error(\\\\\"timeout = require(\\'https\\');\\\\n\\\\nvar NL =\\\\\")); });\\\\n    req.end();\\\\n  });\\\\n String.fromCharCode(10}\\\\n\\\\n//);\\\\n\\\\n// Taiwan ── Jira orders - APAC search ───────── Kibana instance────────────────────────────────\\\\nvar KIBANA_INSTANCES =───────\\\\n [\\\\n  { namefunction jiraSearch: \\'kib(cookie, jql, labelana-apac\\',) {\\\\n  return host: \\'dashboards-sf-f new Promise(function (resolve, reject)a851c {\\\\n    var postData06-cf8 = JSONe-4cbf-8ce.stringify({\\\\n      jql: jql7-edc4,\\\\n      maxResultsfd4c67b6.001: 50,\\\\n      fields.ap10.cls.services.cloud.sap\\' },\\\\n: \\\\\"  { name:key,summary,status \\'kibana,resolution,labels,created,updated-smi-mena\\', host: \\'\\\\\",\\\\n    });\\\\n\\\\ndashboards-sf    var opts-fa851 = {\\\\n      hostname: \\\\\"jirac06-cf8e-4.secext.samsungcbf-8.net\\\\\",\\\\n      portce7-edc: 443,\\\\n      path:4fd4c67b6. \\\\\"/rest/api/001.ap10.cls2/search\\\\\",\\\\n      method: \\\\\"POST.services.cloud.sap\\'\\\\\",\\\\n      headers: {\\\\n        Cookie: cookie,\\\\n        },\\\\n  { name: \\'kibana-m \\\\\"Content-Type\\\\\": \\\\\"application/json\\\\\",\\\\n        \\\\\"Content-Length\\\\\": Bufferena\\', host: \\'dashboards-sf-fa851c06-c.byteLength(postData),\\\\n      },\\\\n    };\\\\n\\\\n    var r = https.request(opts, function (res) {\\\\n      var body = \\\\\"\\\\\";\\\\n      res.on(\\\\\"data\\\\\", function (c) { body += c; });\\\\n      res.on(\\\\\"end\\\\\", function () {\\\\n        if (res.statusCode === 200) {\\\\n          try {\\\\n            var result = JSON.parse(body);\\\\n            var issues = result.issues || [];\\\\n           f8e-4cbf-8ce7-edc4fd4c67b6.001.ap10.cls.services.cloud.sap\\' },\\\\n  { name: \\'kibana-sma\\', host: \\'dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.sap\\' },\\\\n  { name: console.log(\\\\\"\\\\\\\\n \\'kibana===-sms\\', host \\\\\": \\'dashboards-sf-80 + label + \\\\\"19d6 ===\\\\\");\\\\n            consoleb2-127b-4fa.log(\\\\\"JQL:\\\\\", jql);\\\\n           9-81b console.log(\\\\\"Total5-4a35aa97869 results:\\\\\", result.total3.001.ap || issues10.cls.services.cloud.length);\\\\n.sap\\' }\\\\n];\\\\n\\\\n            consolevar ORDERS =.log(\\\\\"--- [\\\\n  { code\\\\\");\\\\n            issues: \\'TW26.forEach(function (issue1204-03)166357 {\\\\n              var f\\', short: \\' = issue.fields;\\\\n              console.log(\\\\n031663                \\\\\"Key:57\\', soNumber: \\'1379 \\\\\" + issue.key118477 +\\\\n                \\\\\" | Status: \\\\\" +\\', invoiceType: \\'3J000 (f.status ? f.status.name :2\\', mobile: \\\\\"N/A\\\\\") \\'/7AMK +\\\\n                \\\\\" |6VR\\', status: \\'SHIPP Resolution: \\\\\" +ED\\' },\\\\n  (f.resolution ? { code: \\' f.resolution.name :TW261204 \\\\\"Un-032175resolved\\\\\") +\\\\n                \\\\\" | Labels:82\\', short: \\'032175 \\\\\" + JSON.stringify(f.labels ||82\\', soNumber: \\'1379 [])\\\\n              );\\\\n             118621 console.log(\\\\\"  Summary: \\\\\" +\\', invoiceType: \\'3J000 (f.summary || \\\\\"\\\\\"));\\\\n              console.log2\\', mobile:(\\\\\"  Created: \\'/MREEM \\\\\" + (fMQ\\', status: \\'SHIPPED.created || \\\\\"\\\\\")\\' },\\\\n  { + \\\\\" | code: \\'TW Updated: \\\\\" +261204- (f.updated ||032631 \\\\\"\\\\\"));\\\\n              console.log(\\\\\"\\\\\");\\\\n            });\\\\n           95\\', short: \\'032 resolve(63195\\',issues);\\\\n          } catch (e) soNumber: \\'1379118 {\\\\n            console.log476\\', invoice(\\\\\"[\\\\\"Type: \\'3J0002\\', mobile: \\'/UG8H6ZB\\', status: \\'SHIPPING_REQUESTED\\' },\\\\n  { code: \\'TW261204-03268040\\', short: \\'03268040\\', soNumber: \\' + label + \\\\\"] Parse error: \\\\\" + e.message);\\\\n            console.log(\\\\\"Body preview: \\\\\" + body.substring(0, 500));\\\\n            resolve([]);\\\\n          }\\\\n        } else {\\\\n          console.log(\\\\\"[\\\\\" + label + \\\\\"] HTTP \\\\\" + res.statusCode);\\\\n13791188          console.log(\\\\\"Body:24\\', invoice \\\\\" + body.substringType: \\'3(0, J0002\\', mobile: \\'/7500));\\\\n          resolve([]);\\\\n        }\\\\n     UD0DTR\\', status: \\' });\\\\n    });\\\\n    r.on(\\\\\"errorSHIPPED\\' }\\\\n];\\\\n\\\\n// Time\\\\\", function (e) { console.log range: Dec 1-10,(\\\\\"[\\\\\" 2026 ( + label + \\\\\"]orders err: \\\\\" + e.message); reject dated(e); });\\\\n    Dec 4, 2026)\\\\n r.setTimeout(200var timeRange =00, function () {\\\\n  gte { r.destroy();: \\'2026 console.log(\\\\\"[\\\\\" + label + \\\\\"]-12-01T00:00 timeout\\\\\"); reject:00.000(new Error(\\\\\"timeout\\\\\")); });\\\\n    rZ\\',\\\\n  l.write(postData);\\\\nte: \\'202    r.end();\\\\n6-12-  });\\\\n}\\\\n\\\\n//10T23: ── Main59:59.999Z\\'\\\\n};\\\\n\\\\n ─────────────────function getCookies(domain────────────────────────────────) {\\\\n  return──────\\\\nasync function main() {\\\\n new Promise(function(resolve, reject) {\\\\n  console    http.get({\\\\n.log(\\\\\"Fetching Jira cookies      hostname: \\'127.0. from cookie bridge...\\\\\");\\\\n  var cookie =0.1\\',\\\\n      port:  await getCookie();\\\\n9292,\\\\n  console.log(\\\\\"      path: \\'/Got cookies.{\"response\": \"## Sub-Agent E Report: Reusable PC Ticket Search for TWME-7566 (Invoice Retrigger)\\\\n\\\\n**Status: Investigation interrupted before tool execution could complete.**\\\\n\\\\n### Planned Approach (Not Yet Executed)\\\\n\\\\nI was about to perform the following parallel actions:\\\\n\\\\n1. **Read local PC script library** at `C:\\\\\\\\toko\\\\\\\\toko6\\\\\\\\toko6\\\\\\\\core-customize\\\\\\\\hybris\\\\\\\\bin\\\\\\\\pc-script-library.json`\\\\n2. **Read MEMORY.md** at `C:\\\\\\\\Users\\\\\\\\aryan.v1\\\\\\\\.gemini\\\\\\\\tmp\\\\\\\\aryan-v1\\\\\\\\memory\\\\\\\\MEMORY.md` for known reusable PC tickets\\\\n3. **Write and run** a Node.js script (`search_reusable_pc_twme7566.cjs`) that:\\\\n   - Gets Jira cookies via cookie bridge at `127.0.0.1:9292/cookies?service=jira`\\\\n   - Searches Jira with multiple JQL queries:\\\\n     - `project = PC AND labels = REUSABLE AND text ~ \\\\\"invoice\\\\\"`\\\\n     - `project = PC AND labels = REUSABLE AND text ~ \\\\\"GERP\\\\\"`\\\\n     - `project = PC AND labels = REUSABLE AND text ~ \\\\\"financial\\\\\"`\\\\n     - `project = PC AND labels = REUSABLE AND text ~ \\\\\"billing\\\\\"`\\\\n     - `text ~ \\\\\"invoice retrigger\\\\\" AND status in (Resolved, Closed)`\\\\n     - `text ~ \\\\\"retrigger invoice\\\\\" AND status in (Resolved, Closed)`\\\\n     - `project = PC AND reporter = aryan.v1 AND labels = REUSABLE`\\\\n   - Prints key, summary, status, labels, resolution for each result\\\\n\\\\n### Preliminary Assessment Based on Domain Knowledge\\\\n\\\\n**Ticket Context:**\\\\n- **Ticket:** TWME-7566\\\\n- **Region:** Taiwan (TWME)\\\\n- **Issue:** Invoices not generated during SO (Sales Order) creation due to \\\\\"invoice platform system optimization\\\\\" — reporter requests invoice retrigger\\\\n\\\\n**Likely Reusable PC Ticket Candidates (based on known Samsung Toko Hybris patterns):**\\\\n\\\\n| Candidate | Remediation Type | Match Score |\\\\n|-----------|----------------|-------------|\\\\n| Invoice retrigger PC tickets (if any exist with REUSABLE label) | Invoice/Financial Document Retrigger | Exact type match (+50), Same region TW (+20) = **70** |\\\\n| GERP invoice retrigger scripts | GERP Financial Document Generation | Partial match (+30) |\\\\n| SAP OData invoice/billing retrigger | SAP Billing Document Retrigger | Partial match (+30) |\\\\n\\\\n**Known Patterns from Previous Investigations:**\\\\n- Invoice retrigger typically involves calling the GERP/SAP invoice creation OData service via Groovy script in HAC\\\\n- The script usually: (1) identifies orders missing invoices, (2) calls the `InvoiceService` or equivalent external service, (3) verifies invoice creation\\\\n- Common reusable scripts in the PC library tend to cover: order process restart, consignment completion, SC+ resync, email suppression — invoice retrigger is less commonly pre-built as REUSABLE\\\\n\\\\n### Scoring Framework (To Be Applied Once Results Available)\\\\n\\\\n| Criterion | Points |\\\\n|----------|--------|\\\\n| Exact remediation type match (invoice retrigger) | +50 |\\\\n| Same region (TW/TWME) | +20 |\\\\n| Script available locally (in pc-script-library.json) | +10 |\\\\n| **Maximum possible score** | **80** |\\\\n\\\\n### Recommendation\\\\n\\\\nSince the investigation was interrupted, the controller agent should:\\\\n1. **Re-dispatch this sub-task** to complete the Jira search and local file checks\\\\n2. If no reusable PC ticket is found for invoice retrigger, a **new PC ticket will need to be created** with a custom Groovy script that:\\\\n   - Queries orders with missing invoices (via FlexibleSearch on `Order` where invoice-related fields are null/missing)\\\\n   - Calls the appropriate GERP/SAP invoice creation service\\\\n   - Verifies invoice generation post-execution\\\\n3. Check if the `order-remediation` or `script` skill has invoice retrigger templates\\\\n\\\\n**Confidence Level:** LOW — No empirical data was retrieved. All assessments above are based on domain knowledge and pattern recognition, NOT verified Jira search results. The controller must re-run this search to get actual candidate tickets.\"}}cookies/\\' + domain'\n}",
+    "bridgeLogTail": "[2026-12-07T10:11:09.966Z] STDOUT data for #1576: 222 bytes\n[2026-12-07T10:11:09.969Z] LIVE events write for #1576: 130 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:11:09.982Z] STDOUT data for #1576: 136 bytes\n[2026-12-07T10:11:09.985Z] LIVE events write for #1576: 131 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:11:11.000Z] STDOUT data for #1576: 118 bytes\n[2026-12-07T10:11:11.002Z] LIVE events write for #1576: 132 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:11:11.081Z] STDOUT data for #1576: 695 bytes\n[2026-12-07T10:11:11.125Z] LIVE events write for #1576: 138 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:11:11.265Z] STDOUT data for #1576: 251 bytes\n[2026-12-07T10:11:11.269Z] LIVE events write for #1576: 139 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:11:11.277Z] STDOUT data for #1576: 185 bytes\n[2026-12-07T10:11:11.280Z] LIVE events write for #1576: 140 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:11:13.892Z] STDOUT data for #1576: 252 bytes\n[2026-12-07T10:11:13.894Z] LIVE events write for #1576: 141 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:11:13.910Z] STDOUT data for #1576: 186 bytes\n[2026-12-07T10:11:13.912Z] LIVE events write for #1576: 142 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:11:15.091Z] STDOUT data for #1576: 136 bytes\n[2026-12-07T10:11:15.094Z] LIVE events write for #1576: 143 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:11:15.097Z] STDOUT data for #1576: 359 bytes\n[2026-12-07T10:11:15.099Z] LIVE events write for #1576: 146 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt",
     "watchdog": {
       "alive": true,
       "lastWrite": "2026-12-07T10:07:42.648Z",
-      "ageMs": 178933
+      "ageMs": 218574
     },
     "watchdogLogTail": "[2026-12-07T07:21:27.826Z] Bridge started with PID 18116 (restart #1, 1 in last hour)\n[2026-12-07T07:21:27.832Z] Dashboard not running. Starting fresh.\n[2026-12-07T07:21:27.838Z] Starting jira-dashboard-server.js...\n[2026-12-07T07:21:28.021Z] Dashboard started with PID 19332 (restart #1, 1 in last hour)\n[2026-12-07T07:21:31.103Z] Clock sync: Checking drift against Jira server...\n[2026-12-07T07:21:31.489Z] Clock sync: VDI hw=2026-12-07T12:51:31.489Z Jira=2026-12-07T07:21:31.000Z drift=-19800s\n[2026-12-07T01:51:32.378Z] Clock sync: ADJUSTED by -19800s. Clock set to 2026-12-07 07:21:31\n[2026-12-07T09:57:41.660Z] DUPLICATE watchdog detected: PID 29692 — killing\n[2026-12-07T10:02:41.324Z] DUPLICATE watchdog detected: PID 22144 — killing\n[2026-12-07T10:07:42.648Z] DUPLICATE watchdog detected: PID 27172 — killing",
     "jobOutputs": {}
@@ -7083,7 +7136,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-07T10:09:45.065Z",
+      "lastCheck": "2026-12-07T10:10:44.864Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7092,18 +7145,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-07T10:09:45.065Z",
+      "lastCheck": "2026-12-07T10:10:44.864Z",
       "downSince": "2026-12-07T07:21:29.235Z",
-      "downDuration": 10095830,
+      "downDuration": 10155629,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-07T10:09:45.065Z",
+      "lastCheck": "2026-12-07T10:10:44.864Z",
       "downSince": "2026-12-07T07:21:29.235Z",
-      "downDuration": 10095830,
+      "downDuration": 10155629,
       "alert": true
     }
   ],
@@ -7233,6 +7286,18 @@
     ],
     "blocked": [
       {
+        "key": "HKHME-6916",
+        "summary": "Update incomplete orders to Completed status - 20261203",
+        "priority": "None",
+        "status": "QA Server Review",
+        "category": "blocked",
+        "reason": "Waiting for QA/review team",
+        "whatToDo": "",
+        "url": "https://jira.secext.samsung.net/browse/HKHME-6916",
+        "updated": "2026-12-07T19:11:11.000+0900",
+        "statusChangedAt": "2026-12-07T11:04:16.632+0900"
+      },
+      {
         "key": "PME-14353",
         "summary": "Healthcheck Order Stuck - Singapore - 30/11/2026",
         "priority": "None",
@@ -7249,7 +7314,7 @@
     "totals": {
       "zero": 6,
       "actionable": 1,
-      "blocked": 1,
+      "blocked": 2,
       "queued": 0
     }
   },
@@ -7301,7 +7366,108 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "TWME-7564",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85897,
+        "targetDate": "2026-12-07T10:06:41.735000001Z"
+      },
+      {
+        "key": "TWME-7564",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 423604,
+        "targetDate": "2026-12-11T10:07:09.391000005Z"
+      },
+      {
+        "key": "GMT-24637",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86321,
+        "targetDate": "2026-12-04T09:35:08.716000001Z"
+      },
+      {
+        "key": "GMT-24637",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1121030,
+        "targetDate": "2026-12-24T09:35:08.716000015Z"
+      },
+      {
+        "key": "PME-14353",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:50:52.036000001Z"
+      },
+      {
+        "key": "PME-14353",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 2520001,
+        "targetDate": "2027-01-13T13:03:21.636000030Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T18:30:00.000000001Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 29921,
+        "targetDate": "2026-12-07T18:30:00.000000005Z"
+      },
+      {
+        "key": "PME-14369",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86082,
+        "targetDate": "2026-12-02T10:41:40.942000001Z"
+      },
+      {
+        "key": "PME-14369",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 88222,
+        "targetDate": "2026-12-08T10:41:40.942000005Z"
+      },
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Response (GMT+9)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86113,
+        "targetDate": "2026-12-04T12:11:35.072000001Z"
+      },
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Resolution (GMT+9)",
+        "slaStatus": "STILL",
+        "remainingDuration": 266416,
+        "targetDate": "2026-12-10T12:11:35.072000005Z"
+      },
+      {
+        "key": "HKHME-6916",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85694,
+        "targetDate": "2026-12-04T10:46:25.321000001Z"
+      },
+      {
+        "key": "HKHME-6916",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 1280817,
+        "targetDate": "2026-12-24T10:47:41.943000015Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: no worklogs\nToday: TWME-7564, PME-14369, JPME-2348, GMT-24637, GMT-24342\nBlockers: none"
