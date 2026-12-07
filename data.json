@@ -1,51 +1,7 @@
 {
-  "generatedAt": "2026-12-07T13:15:44.715Z",
-  "totalTickets": 10,
+  "generatedAt": "2026-12-07T13:16:26.513Z",
+  "totalTickets": 9,
   "tickets": [
-    {
-      "key": "GMT-24637",
-      "summary": "ccv2-cronjob-fail-high sms p1 knoxPromotionPublishingJob ABORTED ERROR",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Global Monitoring",
-      "projectKey": "GMT",
-      "issuetype": "Issue - Global Hybris",
-      "updated": "2026-12-07T22:13:53.000+0900",
-      "created": "2026-12-03T18:35:08.000+0900",
-      "statusChangedAt": "2026-12-03T18:36:27.633+0900",
-      "assignedToMeAt": "",
-      "description": "Alert triggered: ccv2-cronjob-fail-high sms p1 \ncjcode: knoxPromotionPublishingJob \nStatus: ABORTED \nResult: ERROR \nTimestamp:2026-12-03T09:25:28.724Z\nQuery: category:history AND priority.keyword:high AND NOT result:SUCCESS",
-      "commentsCount": 2,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-12-07T22:12:47.070+0900",
-          "snippet": "Hi ,\n\nThe knoxPromotionPublishingJob cronjob on SMS cluster is running normally — current status is FINISHED/SUCCESS as of 2026-12-07 12:16 UTC, and no remediation is needed.\n\n||Field||Value||\n|CronJob Code|knoxPromotionPublishingJob|\n|Current Status|FINISHED|\n|Current Result|SUCCESS|\n|Last Start Ti"
-        },
-        {
-          "author": "Aryan Verma",
-          "date": "2026-12-07T22:06:46.983+0900",
-          "snippet": "Hi ,\\n\\nThe knoxPromotionPublishingJob cronjob on SMS cluster is running normally — current status is FINISHED/SUCCESS as of 2026-12-07 12:16 UTC, and no remediation is needed.\\n\\n||Field||Value||\\n|CronJob Code|knoxPromotionPublishingJob|\\n|Current Status|FINISHED|\\n|Current Result|SUCCESS|\\n|Last "
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi ,\n\nThe knoxPromotionPublishingJob cronjob on SMS cluster is running normally — current status is FINISHED/SUCCESS as of 2026-12-07 12:16 UTC, and no remediation is needed.\n\n||Field||Value||\n|CronJob Code|knoxPromotionPublishingJob|\n|Current Status|FINISHED|\n|Current Result|SUCCESS|\n|Last Start Ti",
-      "lastCommentDate": "2026-12-07T22:12:47.070+0900",
-      "url": "https://jira.secext.samsung.net/browse/GMT-24637",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "Ticket: ccv2-cronjob-fail-high sms p1 knoxPromotionPublishingJob ABORTED ERROR\r\nGenerated: 2026-12-05T07:05:00Z\r\n\r\nIssue:\r\nThe knoxPromotionPublishingJob cronjob on the ccv2 cluster ended with ABORTED status and ERROR result. This is a P1 SMS (Samsung Monitoring System) alert indicating the cronjob failed to complete its normal execution cycle. The job is responsible for compiling and publishing KNOX-approved promotion rules to the Drools rule engine for each BaseStore.\r\n\r\nRCA:\r\nThe knoxPromotionPublishingJob is implemented by TokoKnoxPromotionPublishingJob (extends PromotionPublishingJob) in the tokopromotiongerpservice extension. The job's perform() method executes the following chain:\r\n\r\n1. Queries all PromotionSourceRule records with status KNOXAPPROVED via PromotionApprovalDao.getPromotionByKnoxStatus()\r\n2. Groups the approved promotions by BaseStore UID using getBaseStoreForPromotionSourceRule(), which resolves the promotion group to a CMS site and then to a BaseStore\r\n3. For each BaseStore, calls RuleMaintenanceService.compileAndPublishRulesWithBlocking() to compile and publish the promotion rules into the store's Drools KIE module\r\n4. Resets any promotions that remain in KNOXAPPROVED status after publishing to INACTIVE (indicating a publish failure for that specific rule)\r\n\r\nThe ABORTED status in Hybris cronjobs indicates that the job execution was interrupted by an unhandled exception — the job did not return a PerformResult normally. This is distinct from ERROR (which is a normal return with CronJobResult.ERROR) or FINISHED (normal completion). The ERROR result combined with ABORTED status means the job encountered an unhandled exception before it could return a proper PerformResult.\r\n\r\nThe TokoKnoxPromotionPublishingJob.perform() method does not have a top-level try-catch block. The only caught exception in the publish loop is IllegalStateException (caught and downgraded to PARTIAL_SUCCESS). Any other exception thrown during the following operations would cause an ABORTED:\r\n\r\n- getApprovedPromotions(): FlexibleSearch failure due to DB connectivity issues\r\n- getBaseStoreForPromotionSourceRule(): UnknownIdentifierException if a CMS site referenced by a promotion group does not exist, or getModelByExample() failure\r\n- compileAndPublishRulesWithBlocking(): NullPointerException, ClassCastException, or RuleEngineServiceException during Drools rule compilation — these are NOT caught by the IllegalStateException handler\r\n- resetFailedPromotions(): ModelSavingException during modelService.save()\r\n\r\nThe most probable root cause is an unhandled exception during the compileAndPublishRulesWithBlocking() call. The Drools rule engine compilation is a complex operation that can throw various runtime exceptions (NullPointerException in rule condition evaluation, ClassCastException in rule action parameters, or RuleEngineServiceException when the KIE module is in an inconsistent state). These exceptions propagate through the perform() method without being caught, causing the Hybris cronjob framework to mark the job as ABORTED.\r\n\r\nThis is the same class of failure seen in the related knoxPromotionStatusJob (GMT-19500), where TokoKnoxPromotionStatusJob catches all exceptions and returns PerformResult(FAILURE, ABORTED). The publishing job lacks this catch-all handler, so the framework handles the ABORTED marking instead.\r\n\r\nNote: Jira was inaccessible during this investigation (401 Login Required — session expired). Kibana logs and HAC cronjob logs could not be queried. The exact exception that caused the ABORTED cannot be confirmed without the cronjob's log output from HAC (Monitoring > Cron Jobs > knoxPromotionPublishingJob > Log). The analysis above is based on codebase trace of the full execution path.\r\n\r\nPossible remediation:\r\n1. Check the cronjob log in HAC: Navigate to HAC > Cron Jobs > knoxPromotionPublishingJob > view the log file. The stack trace will identify the exact unhandled exception.\r\n2. Re-trigger the cronjob: The job is configured as singleExecutable=false, so it can be re-run. Use HAC or a Groovy script: cronJobService.performCronJob(cronJobService.getCronJob(\"knoxPromotionPublishingJob\"), true)\r\n3. If the ABORTED was caused by a specific corrupt promotion rule, identify it from the log stack trace, fix or deactivate the rule, then re-trigger.\r\n4. If the ABORTED was caused by a transient issue (DB connectivity, KIE module corruption), restart the ccv2 cluster node or redeploy the promotion module, then re-trigger the job.\r\n5. A remediation script similar to script-gmt19501-gmt19500-knox-cronjob-remediation.groovy (used for GMT-19500/GMT-19501) can be adapted for this ticket. That script diagnoses the cronjob status, reports pending KNOXAPPROVED records, and re-triggers the job.\r\n\r\nCode references:\r\n- Job class: com.samsung.toko.gerp.promotion.jobs.TokoKnoxPromotionPublishingJob (tokopromotiongerpservice/src/)\r\n- Parent class: com.samsung.toko.gerp.promotion.jobs.PromotionPublishingJob (tokopromotiongerpservice/src/)\r\n- Service: com.samsung.toko.promotion.gerp.approval.core.knox.services.impl.TokoKnoxPromotionApprovalServiceImpl (tokopromotiongerpapprovalcore/src/)\r\n- DAO: com.samsung.toko.promotion.gerp.approval.core.daos.impl.PromotionApprovalDaoImpl (tokopromotiongerpapprovalcore/src/)\r\n- Spring bean: tokopromotiongerpservice/resources/tokopromotiongerpservice-spring.xml\r\n- ImpEx config: tokodeployment/import/release/clustersplit/uk/common/global_cron_jobs.impex\r\n- Prior remediation: script-gmt19501-gmt19500-knox-cronjob-remediation.groovy (GMT-19500/GMT-19501)",
-        "sections": {
-          "issue": "The knoxPromotionPublishingJob cronjob on the ccv2 cluster ended with ABORTED status and ERROR result. This is a P1 SMS (Samsung Monitoring System) alert indicating the cronjob failed to complete its normal execution cycle. The job is responsible for compiling and publishing KNOX-approved promotion rules to the Drools rule engine for each BaseStore.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-12-05T05:43:35.179Z"
-      }
-    },
     {
       "key": "TWME-7566",
       "summary": "Invoice not generated during SO creation",
@@ -581,7 +537,7 @@
       }
     ],
     "pid": 18116,
-    "uptime": 21253,
+    "uptime": 21298,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
@@ -593,7 +549,7 @@
       {
         "pid": 19684,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 38425,
+        "ageSeconds": 38466,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -603,7 +559,7 @@
       {
         "pid": 14892,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 38411,
+        "ageSeconds": 38453,
         "status": "running",
         "isChild": false,
         "taskSummary": "draft a comment",
@@ -613,7 +569,7 @@
       {
         "pid": 16708,
         "cwd": "c:\\windows",
-        "ageSeconds": 38408,
+        "ageSeconds": 38450,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -623,7 +579,7 @@
       {
         "pid": 17852,
         "cwd": "c:\\users\\aryan.v1\\.gemini\\tmp\\aryan-v1",
-        "ageSeconds": 38406,
+        "ageSeconds": 38447,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -7158,7 +7114,7 @@
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-12-07T13:01:43.158Z",
-      "ageMs": 845550
+      "ageMs": 887240
     },
     "watchdogLogTail": "[2026-12-07T13:00:27.423Z] DUPLICATE jira-dashboard-server detected: PID 31920 — killing\n[2026-12-07T13:01:12.051Z] DASHBOARD RESTART NEEDED: Dashboard heartbeat is stale (45s old)\n[2026-12-07T13:01:15.189Z] Killed dashboard PID 30684\n[2026-12-07T13:01:25.889Z] DASHBOARD RESTART NEEDED: Dashboard heartbeat is stale (59s old)\n[2026-12-07T13:01:28.062Z] Could not kill dashboard PID 30684: Command failed: taskkill /PID 30684 /F /T\n[2026-12-07T13:01:28.064Z] Starting jira-dashboard-server.js...\n[2026-12-07T13:01:28.227Z] Dashboard started with PID 29112 (restart #4, 3 in last hour)\n[2026-12-07T13:01:33.958Z] Starting jira-dashboard-server.js...\n[2026-12-07T13:01:34.132Z] Dashboard started with PID 12068 (restart #5, 4 in last hour)\n[2026-12-07T13:01:43.156Z] DUPLICATE jira-dashboard-server detected: PID 29112 — killing"
   },
@@ -7167,7 +7123,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-07T13:14:43.554Z",
+      "lastCheck": "2026-12-07T13:15:43.948Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7176,18 +7132,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-07T13:14:43.554Z",
+      "lastCheck": "2026-12-07T13:15:43.948Z",
       "downSince": "2026-12-07T13:01:35.164Z",
-      "downDuration": 788390,
+      "downDuration": 848784,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-07T13:14:43.554Z",
+      "lastCheck": "2026-12-07T13:15:43.948Z",
       "downSince": "2026-12-07T13:01:35.164Z",
-      "downDuration": 788390,
+      "downDuration": 848784,
       "alert": true
     }
   ],
@@ -7228,18 +7184,6 @@
   "actionQueue": [],
   "actionItems": {
     "zero": [
-      {
-        "key": "GMT-24637",
-        "summary": "ccv2-cronjob-fail-high sms p1 knoxPromotionPublishingJob ABORTED ERROR",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/GMT-24637",
-        "updated": "2026-12-07T22:13:53.000+0900",
-        "statusChangedAt": "2026-12-03T18:36:27.633+0900"
-      },
       {
         "key": "TWME-7566",
         "summary": "Invoice not generated during SO creation",
@@ -7355,7 +7299,7 @@
     ],
     "queued": [],
     "totals": {
-      "zero": 7,
+      "zero": 6,
       "actionable": 1,
       "blocked": 2,
       "queued": 0
@@ -7412,7 +7356,7 @@
   "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: no worklogs\nToday: GMT-24637, TWME-7566, SPHME-14222, TWME-7564, PME-14369\nBlockers: none"
+    "standupText": "Yesterday: no worklogs\nToday: TWME-7566, SPHME-14222, TWME-7564, PME-14369, GMT-24342\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
