@@ -1,88 +1,146 @@
 {
-  "generatedAt": "2026-12-05T02:45:11.898Z",
-  "totalTickets": 10,
+  "generatedAt": "2026-12-07T01:52:05.852Z",
+  "totalTickets": 9,
   "tickets": [
     {
-      "key": "PME-14380",
-      "summary": "[SEPCO] Samsung Reward Points Requesting for Refund Dec 2, 2026",
+      "key": "TWME-7564",
+      "summary": "Order remediation",
       "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Taiwan Maintenance & Enhancements",
+      "projectKey": "TWME",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-12-07T11:50:00.000+0900",
+      "created": "2026-12-04T19:06:38.000+0900",
+      "statusChangedAt": "2026-12-07T11:49:56.112+0900",
+      "assignedToMeAt": "",
+      "description": "Hi team,\n\nBelow order please help with triggering Requested Action\n||Order Number||Payment Method||Installment||Status||Action Required||\n|TW261007-80324747| |N|SHIPPED|Please help to trigger Refund, RFI and Credit note|\n\n\nBest regards,\nClaire\nCC. ~@email ~@email ~@email ~@email ~@email",
+      "commentsCount": 2,
+      "recentComments": [
+        {
+          "author": "Claire Huang",
+          "date": "2026-12-07T11:49:51.293+0900",
+          "snippet": "Hi ~@email,\n\nCould you please provide the refund request and response so we can further investigate the issue?\n\nThanks,\nClaire\ncc. ~@email ~@email ~@email ~@email ~@email"
+        },
+        {
+          "author": "Aryan Verma",
+          "date": "2026-12-04T21:26:08.742+0900",
+          "snippet": "Hi ~@email ,\n\nWe have triggered the RFI and Credit Note for order TW261007-80324747. New GERP Financial Number 6A0A20261204D0592001 has been created and the NERP FI transformation was sent successfully. The external credit note A261204201851953 has been generated via EzPay.\n\nThe automated refund pro"
+        }
+      ],
+      "lastCommentBy": "Claire Huang",
+      "lastCommentSnippet": "Hi ~@email,\n\nCould you please provide the refund request and response so we can further investigate the issue?\n\nThanks,\nClaire\ncc. ~@email ~@email ~@email ~@email ~@email",
+      "lastCommentDate": "2026-12-07T11:49:51.293+0900",
+      "url": "https://jira.secext.samsung.net/browse/TWME-7564",
+      "linkedTickets": [],
+      "solution": {
+        "status": "found",
+        "excerpt": "Order remediation\r\nGenerated: 2026-12-05T03:15:00Z\r\n\r\nIssue:\r\nOrder TW261007-80324747 (TW region, Installment=N, SHIPPED status) requires triggering of Refund, RFI (Request for Invoice), and Credit Note. The reporter (Claire) raised this as an order remediation request, asking the team to trigger these three downstream financial processes that were not initiated or completed after the order reached its current state. The order is in SHIPPED status, meaning the physical fulfillment has completed, but the post-shipment financial document generation (refund to payment gateway, RFI posting to GERP/NERP, and credit note generation) has not been triggered.\r\n\r\nRCA:\r\nThe order TW261007-80324747 is in SHIPPED status. In the Samsung Toko platform, when an order is shipped (or cancelled/returned), the downstream financial processes are expected to fire automatically:\r\n\r\n1. Refund process — sends a refund request to the payment gateway to return the customer's money\r\n2. RFI (Request for Information/Invoice) — posts the order/cancellation data to GERP (SAP) for financial recording\r\n3. Credit Note — generates a credit note document in GERP for accounting purposes\r\n\r\nThese processes are triggered by the order's business process workflow. When the order reached SHIPPED status, the business process either did not trigger the downstream financial subprocesses, or the subprocesses failed silently without leaving visible error traces in the BusinessProcess endMessage or ProcessTaskLog.\r\n\r\nThis is a known and well-documented pattern in the TW region. The closest matching prior investigation is TWME-7552 (two CANCELLED TW orders needing the same refund/RFI/credit note retrigger, reporter Claire, same action required text). TWME-7544 (order TW261027-88385386, also reported by Claire) involved a similar refund failure for a CTBC installment order. 331+ similar resolved TWME tickets exist where TW orders needed refund/RFI/credit note retriggered (e.g., TWME-5143, TWME-5778, TWME-5762, TWME-5724, TWME-5196, TWME-5142, TWME-5585). All were resolved by manually triggering the refund/RFI/credit note processes via HAC Groovy scripts.\r\n\r\nSince the order is in SHIPPED status (not CANCELLED or RETURN_COMPLETED), the refund/RFI/credit note trigger may be related to a post-shipment adjustment or a return/refund request that was raised after delivery. The exact trigger for why these processes need to be manually initiated cannot be determined without DB verification.\r\n\r\nINVESTIGATION LIMITATIONS: HAC PROD connectivity is unavailable (authentication failing — login_error=1). Jira REST API is also unavailable (401 Login Required — session expired). Kibana cookies are stale (browser may be closed, cookies not refreshed in 2,830,447 seconds). The DB state (order process state, consignment process state, BusinessProcess endMessage, PaymentTransaction status, ExternalService status) could not be verified directly. The RCA is based on: (1) ticket description and order details captured by the dashboard server on Dec 4 at 10:15 UTC before Jira session expired, (2) prior TWME investigation patterns covering 331+ similar resolved tickets, (3) the pc-script-library.json index of reusable PC tickets. Once HAC and Jira access are restored, the BusinessProcess state, endMessage, and ProcessTaskLog should be checked for order TW261007-80324747 to identify whether the processes are in ERROR state, WAITING state, or were never started.\r\n\r\nPossible remediation:\r\nThe remediation requires triggering three separate processes for order TW261007-80324747. The approach is well-established in the TW region with 331+ precedent tickets.\r\n\r\n1. Refund retrigger: Use the reusable refund-retrigger script (PC-52765, REUSABLE label, script: script-SAME-3941-sa260722-return-refund-retrigger.groovy) as a base. Adapt it for the TW-region order and the specific payment provider. The script needs to:\r\n   - Check if a ReturnRequest exists for the order; if not, create one\r\n   - Trigger the refund process (RefundProcess) to send refund request to the payment gateway\r\n   - Monitor for WAITING_FOR_REFUND_RESULT state\r\n\r\n2. RFI retrigger: Post the order/cancellation data to GERP/NERP for financial recording. Use the fi-remediation script (PC-24155, script: AEME-4651.groovy) or the refund-fi-posting script (PC-35218, script: SAHME-2747.groovy) as reference. The script needs to:\r\n   - Check if RFI was already posted (check ExternalService or BusinessProcessParameter)\r\n   - If not posted, trigger the RFI posting action\r\n\r\n3. Credit Note retrigger: Generate the credit note in GERP. This is typically handled by the same cancellation/return subprocess that handles RFI. If the process is stuck, it may need to be restarted from the credit note generation action. Use the process-restart script (PC-52605, REUSABLE label, script: script-TKME-2279-retrigger-business-process.groovy) to restart stuck business processes.\r\n\r\nRecommended approach:\r\n- First restore HAC PROD access to verify the current BusinessProcess state for TW261007-80324747\r\n- Check whether the order process and any return-refund/cancellation subprocess are in ERROR, WAITING, or were never started\r\n- If processes are in ERROR: restart them from the failing action after fixing any blocking condition\r\n- If processes were never started: trigger the refund/RFI/credit note subprocesses manually\r\n- Reuse PC-52765 (refund-retrigger, REUSABLE) as the base script for the refund portion\r\n- For RFI and credit note, check if PC-24155 (fi-remediation) or PC-35218 (refund-fi-posting) can be adapted\r\n- Use PC-52605 (process-restart, REUSABLE) for any stuck business processes\r\n\r\n## Remediation\r\nReusable PC tickets available:\r\n- PC-52765 (refund-retrigger, REUSABLE) — script-SAME-3941-sa260722-return-refund-retrigger.groovy — for refund process retrigger\r\n- PC-24155 (fi-remediation) — AEME-4651.groovy — for refund FI posting\r\n- PC-35218 (refund-fi-posting) — SAHME-2747.groovy — for refund FI posting\r\n- PC-52605 (process-restart, REUSABLE) — script-TKME-2279-retrigger-business-process.groovy — for retriggering stuck business processes\r\n\r\nSimilar resolved tickets for reference:\r\n- TWME-7552 (same reporter Claire, same refund/RFI/credit note pattern, two CANCELLED TW orders)\r\n- TWME-7544 (same reporter Claire, refund failure for CTBC installment order)\r\n- TWME-5143, TWME-5778, TWME-5762, TWME-5142, TWME-5585 (all closed, same refund/RFI/credit note retrigger pattern)",
+        "sections": {
+          "issue": "Order TW261007-80324747 (TW region, Installment=N, SHIPPED status) requires triggering of Refund, RFI (Request for Invoice), and Credit Note. The reporter (Claire) raised this as an order remediation request, asking the team to trigger these three downstream financial processes that were not initiated or completed after the order reached its current state. The order is in SHIPPED status, meaning the physical fulfillment has completed, but the post-shipment financial document generation (refund to payment gateway, RFI posting to GERP/NERP, and credit note generation) has not been triggered.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-05T04:20:06.532Z"
+      }
+    },
+    {
+      "key": "PME-14353",
+      "summary": "Healthcheck Order Stuck - Singapore - 30/11/2026",
+      "status": "QA Server Review",
       "statusCategory": "In Progress",
       "priority": "None",
       "project": "Philippines Maintenance & Enhancements",
       "projectKey": "PME",
       "issuetype": "Maintenance Request",
-      "updated": "2026-12-04T17:06:08.000+0900",
-      "created": "2026-12-02T16:32:16.000+0900",
-      "statusChangedAt": "2026-12-02T16:33:23.256+0900",
+      "updated": "2026-12-07T11:05:33.000+0900",
+      "created": "2026-11-30T21:50:49.000+0900",
+      "statusChangedAt": "2026-12-07T11:05:33.960+0900",
       "assignedToMeAt": "",
-      "description": "Hi Team,\n\n \n\nWe need your assistance in processing a Samsung Rewards points refund for a recently cancelled order. Although the order was cancelled, the reward points used for the purchase have not been reverted to the account.\n\n \n\n \n\nHere's the Reward Details of the Customer.\n|SA GUID|Transaction I",
-      "commentsCount": 1,
+      "description": "Hi Team,\n\nBelow order is found stuck on the Hybris platform and needs attention.\n\n|Order|Date|Status|Issue|\n|SG261130-02016649|2026/11/30|WAITING_FOR_EXTERNAL_SERVICE_PROCESS|OP ERROR: processExternalServicesAction|\n\nThanks,\nAryan",
+      "commentsCount": 3,
       "recentComments": [
         {
           "author": "Raymond Acojido Inumerable",
-          "date": "2026-12-04T17:06:08.066+0900",
-          "snippet": "Hi ~@email \n\n \n\nAny updates with this ticket?\n\n \n\nThanks,\n\nRaymond"
+          "date": "2026-12-04T16:01:29.720+0900",
+          "snippet": "Hi ~@email \n\nThis is an SG order?\n\n \n\nThanks,\n\nRaymond"
+        },
+        {
+          "author": "Aryan Verma",
+          "date": "2026-12-01T18:06:27.193+0900",
+          "snippet": "Hi Team ,\n\nOrder was stuck at \"processExternalServicesAction\" due to a transient I/O timeout while calling external services. Payment was already captured successfully.\n\nRetriggered the order process under PC-52678. The process resumed and is now in RUNNING state. Iit moved past processExternalServi"
         }
       ],
       "lastCommentBy": "Raymond Acojido Inumerable",
-      "lastCommentSnippet": "Hi ~@email \n\n \n\nAny updates with this ticket?\n\n \n\nThanks,\n\nRaymond",
-      "lastCommentDate": "2026-12-04T17:06:08.066+0900",
-      "url": "https://jira.secext.samsung.net/browse/PME-14380",
+      "lastCommentSnippet": "Hi ~@email \n\nThis is an SG order?\n\n \n\nThanks,\n\nRaymond",
+      "lastCommentDate": "2026-12-04T16:01:29.720+0900",
+      "url": "https://jira.secext.samsung.net/browse/PME-14353",
       "linkedTickets": [],
       "solution": {
         "status": "found",
-        "excerpt": "Summary: [SEPCO] Samsung Reward Points Requesting for Refund Dec 2, 2026\r\nGenerated: 2026-12-02T00:00:00Z\r\n\r\nIssue:\r\nOrder PH260302-02844920 (Philippines/ph base store) was cancelled, but the 1840 Samsung Reward Points used for the purchase were not reverted to the customer's account. The ticket reporter (raymond.inu@partner.samsung.com) is requesting a manual refund of the reward points. The customer's SA GUID is hchf5iv2xj and the reward transaction ID is 2026000040702191.\r\n\r\nRCA:\r\nWhen a customer places an order using Samsung Reward Points, the platform creates a rewards PaymentTransaction (PT) with an AUTHORIZATION entry. When the order is cancelled, the cancellation flow is supposed to call tokoSplitPaymentService.processRedeemedRewardsRefund() to issue a VOID transaction against the rewards PT, reverting the points to the customer's Samsung Account.\r\n\r\nThis refund step fails silently in certain cancellation scenarios. The root cause is a known gap in the reward points refund flow where the VOID transaction is either not triggered or fails without retrying. This has been observed across multiple regions (SA, ES, CZ, BT, CL, SK, PH) and is documented in 11+ closed PC tickets (PC-52853, PC-41521, PC-50251, PC-52537, PC-54864, PC-55908, PC-56388, PC-38926, and others).\r\n\r\nThe script in PC-52853 (script-SAME-3938-rewards-reversal-remediation.groovy) uses TokoRewardsUtilForPayments to locate the rewards PaymentTransaction on the order, verify that an AUTHORIZATION entry exists and no successful refund has already been processed, then calls tokoSplitPaymentService.processRedeemedRewardsRefund() to trigger the VOID and restore the points.\r\n\r\nDB verification was not possible in this investigation due to HAC authentication failure. The DB state (order status, rewards PT state, PTE entries) should be verified before running the remediation script to confirm the rewards PT exists and the refund has not already been processed.\r\n\r\nPossible remediation:\r\n1. Reuse PC-52853 (Closed, REUSABLE) — the approved rewards reversal script. Copy script-SAME-3938-rewards-reversal-remediation.groovy, update the order list to include PH260302-02844920, update the ITGC header to reference PME-14380 and PC-52853.\r\n2. Before running the script, verify via HAC that:\r\n   - The order PH260302-02844920 exists and its status is CANCELLED\r\n   - A rewards PaymentTransaction exists on the order\r\n   - The rewards PT has an accepted AUTHORIZATION entry\r\n   - No successful VOID/refund entry already exists\r\n3. Run the script with commit=false first to validate, then with commit=true to execute the refund.\r\n4. The script will call tokoSplitPaymentService.processRedeemedRewardsRefund() which issues a VOID transaction against the rewards PT, restoring 1840 points to the customer's Samsung Account (SA GUID: hchf5iv2xj).\r\n\r\nReferences:\r\n- Reusable PC ticket: https://jira.secext.samsung.net/browse/PC-52853\r\n- Similar analogous ticket: https://jira.secext.samsung.net/browse/PC-41521\r\n- Parent ticket: https://jira.secext.samsung.net/browse/PME-14380",
+        "excerpt": "Healthcheck Order Stuck - Singapore - 30/11/2026\r\nGenerated: 2026-11-30T18:35:00Z\r\n\r\nIssue:\r\n7 Singapore region orders are stuck on the Hybris platform across 4 different order process error patterns. All orders were placed between Nov 26-30, 2026. The ticket was auto-generated by the healthcheck monitoring system.\r\n\r\nOrders and error types:\r\n1. SG261130-02016649 (Nov 30) — WAITING_FOR_EXTERNAL_SERVICE_PROCESS — OP ERROR: processExternalServicesAction\r\n2. SG261127-01075573 (Nov 27) — WAITING_FOR_EXTERNAL_SERVICE_PROCESS — OP ERROR: processExternalServicesAction\r\n3. SG261128-01421256 (Nov 28) — ORDER_SPLIT — CP ERROR: sendConsignmentToWarehouse\r\n4. SG261127-00999091 (Nov 27) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: sendFinancialUpdate\r\n5. SG261127-01175206 (Nov 27) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: splitOrder\r\n6. SG261126-00795281 (Nov 26) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: splitOrder\r\n7. SG261126-00650714 (Nov 26) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: splitOrder\r\n\r\nRCA:\r\nHAC authentication failed during this investigation, so DB-level verification of current order statuses, BusinessProcess endMessage, ProcessTaskLog error details, consignment statuses, external service statuses, and payment transaction details could not be performed. The analysis below is based on the ticket description and Jira cross-reference data. This limitation should be addressed before remediation — some orders may have already progressed (stale healthcheck data is a known pattern).\r\n\r\nThese 4 error patterns are well-known recurring issues in the Singapore (SG) region with extensive resolution precedent:\r\n\r\n1. processExternalServicesAction (2 orders: SG261130-02016649, SG261127-01075573):\r\nThe order process is stuck at the processExternalServicesAction node in ERROR state. This action handles calling external services (Samsung Care+, insurance, etc.) during order fulfillment. When the external service call fails (API timeout, rejection, or missing configuration), the process enters ERROR and the order remains at WAITING_FOR_EXTERNAL_SERVICE_PROCESS. 162 resolved PME tickets exist with this same error pattern, confirming this is a recurring platform issue, not an order-specific defect.\r\n\r\n2. sendConsignmentToWarehouse (1 order: SG261128-01421256):\r\nThe consignment process is stuck at the sendConsignmentToWarehouse action in ERROR state. This action sends consignment data to the warehouse system (GERP/LES) for fulfillment. Failures occur when the warehouse integration encounters connectivity issues, data validation errors, or missing warehouse configuration on the consignment. The order is at ORDER_SPLIT status, indicating the consignment process failed during the split-to-warehouse handshake. 162 resolved PME tickets exist with this pattern.\r\n\r\n3. sendFinancialUpdate (1 order: SG261127-00999091):\r\nThe order process is stuck at the sendFinancialUpdate action in ERROR state. This action sends financial data to the GERP financial interface. The most common cause is an I/O error during GERP communication (connection reset, timeout, or service unavailable). 49 resolved PME tickets exist with this pattern.\r\n\r\n4. splitOrder (3 orders: SG261127-01175206, SG261126-00795281, SG261126-00650714):\r\nThe order process is stuck at the splitOrder action in ERROR state. This action splits the order into consignments based on warehouse assignment and product availability. Failures occur when warehouse configuration is missing, product-warehouse mapping cannot be resolved, or the BaseStore/BaseSite warehouse list does not contain the required warehouse. All 3 orders are at WAITING_FOR_SEND_FINANCIAL with splitOrder as the failing action. 65 resolved PME tickets exist with this pattern.\r\n\r\nAll 4 error types are process-level errors where the BusinessProcess is stuck in ERROR state at a specific action node. The root cause for each is a transient or configuration-dependent failure at that action, not a systemic platform bug. The standard remediation is to retrigger the business process from the failed action after verifying the underlying data and configuration are correct.\r\n\r\nPossible remediation:\r\n\r\n1. Verify current DB state: HAC authentication failed during this investigation. Before any remediation, verify each order's current status, BusinessProcess state, and endMessage via HAC FlexiSearch. Some orders may have already progressed to resolved states (stale healthcheck data is a known pattern). Use flexi-order-full.cjs or hac-direct.cjs to run: order core status, BusinessProcess state and endMessage, consignment statuses, external service statuses, and ProcessTaskLog for the failing action.\r\n\r\n2. processExternalServicesAction orders (SG261130-02016649, SG261127-01075573): Check ExternalService status for each order. If SC+ related (provider=samsungcareplus, status=ERROR or UPDATE_ERROR), use PC-52678 (REUSABLE) to reset ES to NEW and retrigger ProcessExternalServicesOnConsignmentAction. If other external services, retrigger the business process from processExternalServicesAction using PC-52605 (REUSABLE, process-restart).\r\n\r\n3. sendConsignmentToWarehouse order (SG261128-01421256): Check consignment status and warehouse assignment via FlexiSearch. Verify the consignment has a valid warehouse and the warehouse is in the BaseStore warehouse list. Retrigger the consignment process from sendConsignmentToWarehouse using PC-52605.\r\n\r\n4. sendFinancialUpdate order (SG261127-00999091): Check for GERP I/O errors in Kibana logs. If the error is transient (connection timeout/reset), retrigger the business process from sendFinancialUpdate using PC-52605. If persistent, escalate to GERP team.\r\n\r\n5. splitOrder orders (SG261127-01175206, SG261126-00795281, SG261126-00650714): Verify warehouse configuration for each order's products via FlexiSearch. Check BaseStore/BaseSite warehouse lists, product-warehouse mappings, and divisionWarehouses. If configuration is correct, retrigger the business process from splitOrder using PC-52605.\r\n\r\n6. Reusable PC ticket: PC-52605 (REUSABLE, parent TKME-2279, script: script-TKME-2279-retrigger-business-process.groovy) covers retriggering business processes stuck at ERROR. This script can be adapted for all 4 error types by specifying the appropriate action node for each order.\r\n\r\n## Limitations\r\n- HAC (DB) was DOWN — authentication failed for all 7 order queries. No DB-level verification was possible. All status information is from the ticket description only.\r\n- Kibana MCP was not available — no log analysis was performed.\r\n- Per LEARNING-1 from past investigations: healthcheck tickets are often raised with stale data. Some orders may have already progressed. DB verification is mandatory before remediation.",
         "sections": {
-          "issue": "Order PH260302-02844920 (Philippines/ph base store) was cancelled, but the 1840 Samsung Reward Points used for the purchase were not reverted to the customer's account. The ticket reporter (raymond.inu@partner.samsung.com) is requesting a manual refund of the reward points. The customer's SA GUID is hchf5iv2xj and the reward transaction ID is 2026000040702191.",
+          "issue": "7 Singapore region orders are stuck on the Hybris platform across 4 different order process error patterns. All orders were placed between Nov 26-30, 2026. The ticket was auto-generated by the healthcheck monitoring system.\r\n\r\nOrders and error types:\r\n1. SG261130-02016649 (Nov 30) — WAITING_FOR_EXTERNAL_SERVICE_PROCESS — OP ERROR: processExternalServicesAction\r\n2. SG261127-01075573 (Nov 27) — WAITING_FOR_EXTERNAL_SERVICE_PROCESS — OP ERROR: processExternalServicesAction\r\n3. SG261128-01421256 (Nov 28) — ORDER_SPLIT — CP ERROR: sendConsignmentToWarehouse\r\n4. SG261127-00999091 (Nov 27) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: sendFinancialUpdate\r\n5. SG261127-01175206 (Nov 27) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: splitOrder\r\n6. SG261126-00795281 (Nov 26) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: splitOrder\r\n7. SG261126-00650714 (Nov 26) — WAITING_FOR_SEND_FINANCIAL — OP ERROR: splitOrder",
           "rca": "",
           "remediation": ""
         },
         "source": "RCA MD",
-        "foundAt": "2026-12-02T08:22:06.958Z"
+        "foundAt": "2026-11-30T13:30:57.008Z"
       }
     },
     {
-      "key": "VNME-30821",
-      "summary": "Healthcheck Order Stuck - Vietnam - 30/11/2026",
-      "status": "In Progress",
+      "key": "HKHME-6916",
+      "summary": "Update incomplete orders to Completed status - 20261203",
+      "status": "QA Server Review",
       "statusCategory": "In Progress",
       "priority": "None",
-      "project": "Vietnam Maintenance & Enhancements",
-      "projectKey": "VNME",
+      "project": "Hong Kong Maintenance & Enhancements",
+      "projectKey": "HKHME",
       "issuetype": "Maintenance Request",
-      "updated": "2026-12-04T16:05:07.000+0900",
-      "created": "2026-11-30T21:51:05.000+0900",
-      "statusChangedAt": "2026-11-30T21:51:07.343+0900",
+      "updated": "2026-12-07T11:04:16.000+0900",
+      "created": "2026-12-03T19:45:44.000+0900",
+      "statusChangedAt": "2026-12-07T11:04:16.632+0900",
       "assignedToMeAt": "",
-      "description": "Hi Team,\n\nBelow orders are found stuck on the Hybris platform and need attention.\n\n|Order|Date|Status|Issue|\n|VN261128-01347805|2026/11/28|ORDER_SPLIT|CP ERROR: sendConsignmentToWarehouse|\n|VN261126-00636473|2026/11/26|ORDER_SPLIT|CP ERROR: sendConsignmentToWarehouse|\n|VN261120-97993545|2026/11/20|O",
-      "commentsCount": 7,
+      "description": "Hi team,\n\nWe are working with Order Hub team to check all incomplete orders that were placed in Nov 2026,  but order status is still not updated to Completed. \n\nOrder List:\nPlease update below orders' status to Completed {}with sending Order Completion Email{}{}:{}\nHK261103-91095774 \nHK261120-981765",
+      "commentsCount": 2,
       "recentComments": [
         {
-          "author": "Pham Huong Thao",
-          "date": "2026-12-04T16:05:07.863+0900",
-          "snippet": "Hi ~@email \n\nCuz stock of order VN261130-02064327 quite limit, so pls ping me through knox chat whenever you are avaibable. I will update stock and you push the order at the same time.\n\nThanks"
+          "author": "Rayson Hung",
+          "date": "2026-12-04T11:08:11.949+0900",
+          "snippet": "Hi ~@email \n\nFor order HK261120-98176528, we checked SC+ SMC-HK-NPC-PREM-1998 is in ERROR status, can you help to check error?\n\nMeanwhile, we checked with SC+ server team and confirmed that SMC-HK-NPC-PREM-1998 is registered in SC+ server, please help to update SC+ status to UPDATED, thank you.\n\n!im"
         },
         {
-          "author": "Pham Hong Nhung",
-          "date": "2026-12-04T13:35:39.496+0900",
-          "snippet": "Hi ~@email ,\n\nStock has been updated for order  VN261126-00876093.\n\nplease support to push it.\n\nThanks\n\nNhung"
+          "author": "Aryan Verma",
+          "date": "2026-12-03T23:58:08.815+0900",
+          "snippet": "Hi ~@email ,\n\nBoth orders have been updated to COMPLETED with order completion email sent.\n\n||Order||Status||Order Completion Email||\n|HK261103-91095774|COMPLETED|Sent|\n|HK261120-98176528|COMPLETED|Sent|\n\nRemediation executed under PC-52596.\n\nRegards\n\nAryan"
         }
       ],
-      "lastCommentBy": "Pham Huong Thao",
-      "lastCommentSnippet": "Hi ~@email \n\nCuz stock of order VN261130-02064327 quite limit, so pls ping me through knox chat whenever you are avaibable. I will update stock and you push the order at the same time.\n\nThanks",
-      "lastCommentDate": "2026-12-04T16:05:07.863+0900",
-      "url": "https://jira.secext.samsung.net/browse/VNME-30821",
-      "linkedTickets": [],
+      "lastCommentBy": "Rayson Hung",
+      "lastCommentSnippet": "Hi ~@email \n\nFor order HK261120-98176528, we checked SC+ SMC-HK-NPC-PREM-1998 is in ERROR status, can you help to check error?\n\nMeanwhile, we checked with SC+ server team and confirmed that SMC-HK-NPC-PREM-1998 is registered in SC+ server, please help to update SC+ status to UPDATED, thank you.\n\n!im",
+      "lastCommentDate": "2026-12-04T11:08:11.949+0900",
+      "url": "https://jira.secext.samsung.net/browse/HKHME-6916",
+      "linkedTickets": [
+        {
+          "key": "HKHME-6730",
+          "summary": "Update incomplete orders to Completed status - 20261014",
+          "status": "Closed",
+          "statusCategory": "Done",
+          "relation": "clones",
+          "assignee": null
+        }
+      ],
       "solution": {
         "status": "found",
-        "excerpt": "Healthcheck Order Stuck - Vietnam - 30/11/2026\r\nGenerated: 2026-11-30T18:35:00Z\r\n\r\nIssue:\r\n5 Vietnam orders are stuck on the Hybris platform with 2 distinct error types. Orders VN261128-01347805, VN261126-00636473, VN261120-97993545, and VN261126-00876093 are stuck at ORDER_SPLIT status with consignment process error at sendConsignmentToWarehouse. Order VN261130-02064327 is stuck at PAYMENT_CAPTURED status with order process error at splitOrder due to missing warehouse value in ConsignmentModel.\r\n\r\nRCA:\r\n\r\nVN261128-01347805, VN261126-00636473, VN261120-97993545, VN261126-00876093 (sendConsignmentToWarehouse):\r\nKibana logs (SMS instance, logs-json-* index) confirm ERROR-level entries on 2026-11-28 at approximately 05:23-07:00 UTC. The error is \"Error executing ActionNode with ID [sendConsignmentToWarehouse]: Internal Error\" logged by de.hybris.platform.processengine.process.ProcessengineTaskRunner. A corresponding SOAP Fault response with faultstring \"Internal Error\" was received from the GERP/warehouse integration at 06:57:39 UTC on 2026-11-28. This is a GERP-side I/O error — the warehouse system returned a generic Internal Error when Hybris attempted to send the consignment details. The consignment process moved to ERROR state and the order process is now looping at WaitForSendToWarehouse, polling every 30 minutes (confirmed by 1718+ INFO log entries for VN261128-01347805 alone, showing repeated \"Waking process\" and \"Checking process/Consignment to sent to warehouse\" every 30 minutes from 2026-11-28 through 2026-11-30 13:27 UTC). This is the same pattern seen in 1033+ resolved tickets globally including VNME-30254, VNME-29996, VNME-27768, and PC-57631. The root cause is a transient GERP integration failure — the warehouse system was temporarily unavailable or returned an error during the sendConsignmentToWarehouse action, and the process did not auto-recover.\r\n\r\nVN261130-02064327 (splitOrder missing warehouse):\r\nKibana logs confirm ERROR-level entries starting 2026-11-27 at 07:28 UTC through 2026-11-30 at 11:32 UTC. The error is \"Error executing ActionNode with ID [splitOrder]: [MandatoryAttributesValidator]: missing values for [warehouse] in model ConsignmentModel (<unsaved>) to create a new Consignment\" logged by ProcessengineTaskRunner. This occurs when the splitOrder action attempts to create a new ConsignmentModel but the warehouse attribute is null. The order is at PAYMENT_CAPTURED status, meaning payment was successfully captured but the order split step could not complete because no warehouse could be determined for the consignment. This is a known recurring platform issue — 849+ resolved tickets match this pattern across regions (NUKME-12321, NGME-15213, GMT-21267, GMT-20636, NGME-17407). The root cause is a warehouse configuration or stock allocation issue — the product's warehouse mapping or the base store's warehouse list does not include a valid warehouse for the order's delivery mode, causing the ConsignmentModel to be created without a warehouse, which fails the mandatory attribute validation.\r\n\r\nHAC database verification could not be performed — the PROD HAC authentication credentials have expired. DB state is based on ticket description and Kibana log evidence only. Kibana cookies for the SMI-MENA instance (used by kibana-prod.cjs) were also expired, but the SMS Kibana instance had valid cookies and covered the VN region logs.\r\n\r\nPossible remediation:\r\n\r\nVN261128-01347805, VN261126-00636473, VN261120-97993545, VN261126-00876093:\r\nThe sendConsignmentToWarehouse error is a transient GERP integration failure. The consignment process needs to be retriggered from the sendConsignmentToWarehouse action. Reusable PC ticket PC-52605 (process-restart, script-TKME-2279-retrigger-business-process.groovy) is available and applicable — it retriggers business processes from the ERROR state. Alternatively, PC-57631 is purpose-built for sendConsignmentToWarehouse retrigger. The standard approach is to retrigger the consignment process from the same state, which will re-attempt the sendConsignmentToWarehouse action. If GERP is now available (which it appears to be based on other VN orders completing successfully in the same timeframe), the retrigger should succeed.\r\n\r\nVN261130-02064327:\r\nThe splitOrder error requires the warehouse to be set before retriggering. First, verify the product's warehouse mapping in the base store configuration for the VN region. The product codes visible in logs are UA55M8EHAKXXV and HW-B400F/XV. Check if these products have a valid warehouse assignment in the VN base store. If the warehouse assignment is correct and the issue is a transient stock allocation failure, setting the warehouse directly on the consignment entry and retriggering the splitOrder action should resolve the issue. If no warehouse is configured for these products, the warehouse team needs to update the product-warehouse mapping before the order can be split. No reusable PC ticket exists for this specific remediation type — a new script would need to be created once the warehouse configuration is verified.\r\n\r\nInvestigation limitations: HAC DB access was unavailable (expired credentials). DB state for all 5 orders is based on ticket description and Kibana log evidence only. The SMI-MENA Kibana instance was also unavailable. The SMS Kibana instance provided comprehensive log coverage for the VN region.",
+        "excerpt": "**Generated:** 2026-12-05T20:00:00+0530\r\n\r\nIssue:\r\nTwo Hong Kong orders (HK261103-91095774 and HK261120-98176528) are stuck in SHIPPED status despite all consignments being marked COMPLETED in the database and physical fulfilment being complete (GERP SO/DO numbers populated, tracking IDs present). The order process (order-process-v25-69) is looping at the isProcessCompleted action because child and consignment processes are in ERROR state, preventing the order from transitioning to COMPLETED.\r\n\r\nRCA:\r\nFor HK261103-91095774, the consignment process HK261103-91095774_1 is in ERROR state. The last action isShippingPreparationDone returned NOK on 2026-11-09. The consignment is marked COMPLETED in the database but the process never reached SUCCEEDED. This blocks the order process from detecting all consignment processes as complete.\r\n\r\nFor HK261120-98176528, the order process child _1 (spawned by splitOrder for one consignment) is in ERROR state with endMessage \"All went wrong.\" The last action processExternalServices returned NOK on 2026-11-23. This similarly prevents the order process isProcessCompleted check from passing.\r\n\r\nIn both cases, the consignments have already been delivered — GERP SO and DO numbers are populated, tracking IDs are present for order 2. The physical fulfilment is complete. The issue is a process engine synchronisation gap where the consignment and child processes entered ERROR but the consignments were already marked COMPLETED in the database. The order process cannot detect all consignment processes as complete while these ERROR-state processes remain unresolved.\r\n\r\nPossible remediation:\r\nReuse existing approved PC ticket PC-52596 (SAME-3931) which has a reusable script for pushing SHIPPED orders to COMPLETED. The original script suppresses the order completion email, but the reporter has requested the email to be sent, so the script should be adapted to not suppress notifications.\r\n\r\nThe remediation script will:\r\n1. Restart the ERROR-state consignment process for HK261103-91095774 from isShippedComplete action\r\n2. Restart the ERROR-state child process _1 for HK261120-98176528 from the processExternalServices action\r\n3. Restart the main order process from the \"success\" action for both orders\r\n4. This will set the order to COMPLETED and trigger the order completion email\r\n\r\nScript filename: script-HKHME-6916-push-to-completed.groovy\r\n\r\nNote: PROD HAC authentication was unavailable during this re-investigation (password expired). The RCA is based on the original investigation from 2026-12-03 which included full DB verification via flexi-order-full.cjs for both orders. Fresh DB verification should be performed before executing the remediation script to confirm the orders have not progressed since the original investigation.",
         "sections": {
-          "issue": "5 Vietnam orders are stuck on the Hybris platform with 2 distinct error types. Orders VN261128-01347805, VN261126-00636473, VN261120-97993545, and VN261126-00876093 are stuck at ORDER_SPLIT status with consignment process error at sendConsignmentToWarehouse. Order VN261130-02064327 is stuck at PAYMENT_CAPTURED status with order process error at splitOrder due to missing warehouse value in ConsignmentModel.",
+          "issue": "Two Hong Kong orders (HK261103-91095774 and HK261120-98176528) are stuck in SHIPPED status despite all consignments being marked COMPLETED in the database and physical fulfilment being complete (GERP SO/DO numbers populated, tracking IDs present). The order process (order-process-v25-69) is looping at the isProcessCompleted action because child and consignment processes are in ERROR state, preventing the order from transitioning to COMPLETED.",
           "rca": "",
           "remediation": ""
         },
         "source": "RCA MD",
-        "foundAt": "2026-11-30T14:03:00.551Z"
+        "foundAt": "2026-12-05T04:03:17.982Z"
       }
     },
     {
@@ -125,35 +183,6 @@
       }
     },
     {
-      "key": "GMT-24647",
-      "summary": "SMS | Order Stuck in Multiple Status - Nov 21st to Dec 2nd",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Global Monitoring",
-      "projectKey": "GMT",
-      "issuetype": "Issue - Global Hybris",
-      "updated": "2026-12-03T22:21:11.000+0900",
-      "created": "2026-12-03T21:48:57.000+0900",
-      "statusChangedAt": "2026-12-03T22:20:46.833+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\n\nWe have extracted a bulk set of orders stuck in multiple statuses (details below). Kindly investigate in the system and confirm the current state of these orders:\n * Whether the orders have progressed further in the order lifecycle,\n * Whether they were cancelled as per customer request, o",
-      "commentsCount": 0,
-      "recentComments": [],
-      "lastCommentBy": "",
-      "lastCommentSnippet": "",
-      "lastCommentDate": "",
-      "url": "https://jira.secext.samsung.net/browse/GMT-24647",
-      "linkedTickets": [],
-      "solution": {
-        "status": "none",
-        "excerpt": "",
-        "source": "",
-        "foundAt": "",
-        "issueNumber": null
-      }
-    },
-    {
       "key": "JPME-2348",
       "summary": "[Instant T/I] Refund error - JP261103-51479698,JP261103-51483000",
       "status": "In Progress",
@@ -192,11 +221,15 @@
         }
       ],
       "solution": {
-        "status": "none",
-        "excerpt": "",
-        "source": "",
-        "foundAt": "",
-        "issueNumber": null
+        "status": "found",
+        "excerpt": "[Instant T/I] Refund error - JP261103-51479698, JP261103-51483000\r\nGenerated: 2026-12-05T08:00:00Z\r\n\r\n## Issue\r\n\r\nTwo Japan-region orders (JP261103-51479698 and JP261103-51483000) encountered refund errors during the Instant Trade-In (T/I) refund process. The ticket title indicates these are \"Instant T/I\" orders - meaning orders that used Samsung's Instant Trade-In / Instant Credit payment method, where a refund (follow-on refund) failed during the cancellation/SIT return flow.\r\n\r\nThe \"Instant T/I\" designation refers to the `tokoCancelSITReturnInstantRefundProcess` - the Hybris business process that handles instant refunds for SIT (Site Integration Test / Samsung Instant Trade-in) returns. When this process fails (returns NOK transition or throws an exception), the process enters FAILED or ERROR state, and the order is set to `REFUND_FAILED` status.\r\n\r\n## RCA\r\n\r\nThe Instant T/I refund flow works as follows:\r\n\r\n1. When an order with Trade-In entries is cancelled or has SIT returns, the `tokoCancelSITReturnInstantRefundProcess` is triggered.\r\n2. The process evaluates cancellation trigger conditions, then reaches the `tokoCancelSITReturnInstantRefund` action (bean: `tokoCancelSITReturnInstantRefundActionV2`).\r\n3. This action calls `TokoRefundShortPicksServiceImpl.processRefund()` which:\r\n   a. Calculates the total refund amount from cancelled entries and SIT return entries\r\n   b. Checks if refund is already processed (chargeback or full refund)\r\n   c. Checks if instant refund was already done via script (business manual intervention)\r\n   d. Calls `doRefund()` which delegates to `handleNonRewardOrder()` or `handlePossibleRewardTransaction()`\r\n   e. Inside `handleNonRewardOrder()`, the actual refund is executed via `getTokoPaymentService().refundFollowOn()`, which invokes the payment provider's `FollowOnRefundCommand`\r\n4. The refund result is checked: if the payment transaction entry has ERROR or REJECTED status, the order is set to `REFUND_FAILED` and the process returns NOK (leading to FAILED state).\r\n5. If an `AdapterException` (payment gateway connectivity error) or `TokoPaymentRetryException` occurs, the exception propagates up, potentially causing the process to enter ERROR state.\r\n\r\nVERIFIED: Codebase trace confirms the exact process flow and error handling paths. Process XML (v6: `tokocancel-sitreturn-instantrefund-process-v6.xml`) shows NOK transition leads to \"failed\" end state (FAILED), while exceptions lead to \"error\" end state (ERROR).\r\n\r\nSPECULATION (limitation noted): Without DB access (PROD HAC authentication failed - password changed or account locked) and Kibana access (relay timed out), the specific error for each order cannot be confirmed from logs. The following are the most probable root causes based on codebase analysis:\r\n\r\nMost likely root causes for \"Instant T/I Refund error\":\r\n\r\nA. Payment gateway AdapterException: The `refundFollowOn()` call to the payment provider failed due to a connectivity issue, timeout, or HTTP error from the gateway. This would cause an `AdapterException` in `handleNonRewardOrder()`, which is re-thrown, causing the process to enter ERROR state. This is the most common refund error pattern.\r\n\r\nB. Refund transaction returned ERROR/REJECTED: The payment gateway responded but with an error status (declined, invalid request, amount mismatch). The `isPaymentTrasactionError()` check would catch this, set the order to `REFUND_FAILED`, and return NOK (process goes to FAILED state).\r\n\r\nC. CalculationException during refund amount computation: `getTotalRefundAmount()` or `getRefundAmountForStandAloneCancellation()` threw a `CalculationException`, caught by `TokoCancelSITReturnInstantRefundActionV2.executeAction()`, which calls `handleRefundException()` and throws `TokoRefundProcessException`.\r\n\r\nD. Split payment refund failure: If the order has multiple payment transactions (e.g., rewards + regular payment), `handlePossibleRewardTransaction()` calls `splitPaymentRefund()`, which can fail with `TokoPaymentUtil.isAnyRefundEntryError()` returning true, setting order to `REFUND_FAILED`.\r\n\r\n## Possible remediation\r\n\r\n1. Re-establish infrastructure access: PROD HAC (samsungel2) authentication is failing - the password may have changed or the account is locked. Jira cookie bridge session is expired. These must be restored before DB-level verification and remediation can proceed.\r\n\r\n2. Once HAC access is restored, run `node order-error-check.cjs JP261103-51479698` and `node order-error-check.cjs JP261103-51483000` to identify the exact error pattern from BusinessProcess endMessage, BusinessProcessParameter errorStackTrace, and ProcessTaskLog.\r\n\r\n3. Run `node flexi-order-full.cjs JP261103-51479698` and `node flexi-order-full.cjs JP261103-51483000` to get full DB state: order status, payment transactions, consignment status, process states, and external service status.\r\n\r\n4. Based on the DB state, determine the remediation:\r\n   a. If the order is in REFUND_FAILED status and the `tokoCancelSITReturnInstantRefundProcess` is in FAILED state: check the PaymentTransactionEntry for the refund attempt. If the refund was never actually processed by the gateway (AdapterException), the refund can be retried by restarting the process from the `tokoCancelSITReturnInstantRefund` action.\r\n   b. If the refund was partially processed (REVIEW state): wait for the async refund result check, or manually verify with the payment provider.\r\n   c. If the process is in ERROR state due to a CalculationException: verify the order's cancelled entries and SIT return entries have correct pricing, then restart the process.\r\n\r\n5. Reusable PC ticket available: PC-52765 (REUSABLE, label \"refund-retrigger\") with script `script-SAME-3941-sa260722-return-refund-retrigger.groovy` can be adapted for refund retrigger remediation once the exact error is confirmed.\r\n\r\n6. Search Kibana logs (once relay access is restored) for each order code with ERROR level to find the exact exception message and timestamp, which will pinpoint the specific failure point in the refund flow.\r\n\r\n## Investigation Limitations\r\n\r\n- Jira MCP: DOWN (cookie bridge session expired, HTTP 401) - ticket details, comments, and labels could not be fetched\r\n- PROD HAC (samsungel2): DOWN (authentication failed - password changed or account locked) - DB state for both orders could not be queried\r\n- Kibana relay: TIMED OUT - no log analysis could be performed\r\n- S2 HAC: UP but JP orders are not on S2 staging\r\n- Codebase analysis: COMPLETE - full refund process flow traced from process XML through action classes to service implementation",
+        "sections": {
+          "issue": "Two Japan-region orders (JP261103-51479698 and JP261103-51483000) encountered refund errors during the Instant Trade-In (T/I) refund process. The ticket title indicates these are \"Instant T/I\" orders - meaning orders that used Samsung's Instant Trade-In / Instant Credit payment method, where a refund (follow-on refund) failed during the cancellation/SIT return flow.\r\n\r\nThe \"Instant T/I\" designation refers to the `tokoCancelSITReturnInstantRefundProcess` - the Hybris business process that handles instant refunds for SIT (Site Integration Test / Samsung Instant Trade-in) returns. When this process fails (returns NOK transition or throws an exception), the process enters FAILED or ERROR state, and the order is set to `REFUND_FAILED` status.",
+          "rca": "The Instant T/I refund flow works as follows:\r\n\r\n1. When an order with Trade-In entries is cancelled or has SIT returns, the `tokoCancelSITReturnInstantRefundProcess` is triggered.\r\n2. The process evaluates cancellation trigger conditions, then reaches the `tokoCancelSITReturnInstantRefund` action (bean: `tokoCancelSITReturnInstantRefundActionV2`).\r\n3. This action calls `TokoRefundShortPicksServiceImpl.processRefund()` which:\r\n   a. Calculates the total refund amount from cancelled entries and SIT return entries\r\n   b. Checks if refund is already processed (chargeback or full refund)\r\n   c. Checks if instant refund was already done via script (business manual intervention)\r\n   d. Calls `doRefund()` which delegates to `handleNonRewardOrder()` or `handlePossibleRewardTransaction()`\r\n   e. Inside `handleNonRewardOrder()`, the actual refund is executed via `getTokoPaymentService().refundFollowOn()`, which invokes the payment provider's `FollowOnRefundCommand`\r\n4. The refund result is checked: if the payment transaction entry has ERROR or REJECTED status, the order is set to `REFUND_FAILED` and the process returns NOK (leading to FAILED state).\r\n5. If an `AdapterException` (payment gateway connectivity error) or `TokoPaymentRetryException` occurs, the exception propagates up, potentially causing the process to enter ERROR state.\r\n\r\nVERIFIED: Codebase trace confirms the exact process flow and error handling paths. Process XML (v6: `tokocancel-sitreturn-instantrefund-process-v6.xml`) shows NOK transition leads to \"failed\" end state (FAILED), while exceptions lead to \"error\" end state (ERROR).\r\n\r\nSPECULATION (limitation noted): Without DB access (PROD HAC authentication failed - password changed or account locked) and Kibana access (relay timed out), the specific error for each order cannot be confirmed from logs. The following are the most probable root causes based on codebase analysis:\r\n\r\nMost likely root causes for \"Instant T/I Refund error\":\r\n\r\nA. Payment gateway AdapterException: The `refundFollowOn()` call to the payment provider failed due to a connectivity issue, timeout, or HTTP error from the gateway. This would cause an `AdapterException` in `handleNonRewardOrder()`, which is re-thrown, causing the process to enter ERROR state. This is the most common refund error pattern.\r\n\r\nB. Refund transaction returned ERROR/REJECTED: The payment gateway responded but with an error status (declined, invalid request, amount mismatch). The `isPaymentTrasactionError()` check would catch this, set the order to `REFUND_FAILED`, and return NOK (process goes to FAILED state).\r\n\r\nC. CalculationException during refund amount computation: `getTotalRefundAmount()` or `getRefundAmountForStandAloneCancellation()` threw a `CalculationException`, caught by `TokoCancelSITReturnInstantRefundActionV2.executeAction()`, which calls `handleRefundException()` and throws `TokoRefundProcessException`.\r\n\r\nD. Split payment refund failure: If the order has multiple payment transactions (e.g., rewards + regular payment), `handlePossibleRewardTransaction()` calls `splitPaymentRefund()`, which can fail with `TokoPaymentUtil.isAnyRefundEntryError()` returning true, setting order to `REFUND_FAILED`.",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-05T06:04:36.932Z"
       }
     },
     {
@@ -221,55 +254,15 @@
       "url": "https://jira.secext.samsung.net/browse/GMT-24637",
       "linkedTickets": [],
       "solution": {
-        "status": "none",
-        "excerpt": "",
-        "source": "",
-        "foundAt": "",
-        "issueNumber": null
-      }
-    },
-    {
-      "key": "GMT-24292",
-      "summary": "SMS_AU2 | full-vnEaRetailIndex-cronJob | ABORTED",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Global Monitoring",
-      "projectKey": "GMT",
-      "issuetype": "Issue - Global Hybris",
-      "updated": "2026-11-30T02:40:29.000+0900",
-      "created": "2026-11-28T03:29:17.000+0900",
-      "statusChangedAt": "2026-11-30T02:40:21.626+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\n\nWe could see the job is in ABORTED state.\n\ncan you please check this ?\n||CronJob Name||full-vnEaRetailIndex-cronJob||\n||Cluster||SMS_AU2||\n||CronJob Priority||P2||\n||CronJob Mail / Grafana CronJob Dashboard||Grafana||\n||No of occurance in last 15 days||GMT-24149||\n||No of tickets raised be",
-      "commentsCount": 3,
-      "recentComments": [
-        {
-          "author": "M Dhinesh",
-          "date": "2026-11-30T02:40:13.633+0900",
-          "snippet": "Hi ~@email \n\nThe cronjob is still in ABORTED state (last run Nov 29, 2026, 5:19:19 PM). \n\nSo the \"self-resolves in next run\" pattern isn't holding-  it's failing every hourly run.\n\nSince the RCA is confirmed (resolver depends on session BaseStoreModel during indexing),\n\nplease share the details : \n "
-        },
-        {
-          "author": "Aryan Verma",
-          "date": "2026-11-29T16:57:00.665+0900",
-          "snippet": "Hi M Dhinesh ,\n\nThe cronjob full-vnEaRetailIndex-cronJob is failing due to 8 specific product PKs that consistently throw errors during Solr index updates. The error occurs in TokoProductBackOrderMessageResolver.getAttributeValue() when it calls tokoCommerceStockService.getBackOrderMessage(model) fo"
-        }
-      ],
-      "lastCommentBy": "M Dhinesh",
-      "lastCommentSnippet": "Hi ~@email \n\nThe cronjob is still in ABORTED state (last run Nov 29, 2026, 5:19:19 PM). \n\nSo the \"self-resolves in next run\" pattern isn't holding-  it's failing every hourly run.\n\nSince the RCA is confirmed (resolver depends on session BaseStoreModel during indexing),\n\nplease share the details : \n ",
-      "lastCommentDate": "2026-11-30T02:40:13.633+0900",
-      "url": "https://jira.secext.samsung.net/browse/GMT-24292",
-      "linkedTickets": [],
-      "solution": {
         "status": "found",
-        "excerpt": "SMS_AU2 | full-vnEaRetailIndex-cronJob | ABORTED\r\nGenerated: 2026-11-29T00:00:00Z\r\n\r\nIssue:\r\nThe full-vnEaRetailIndex-cronJob on the SMS_AU2 (Vietnam) cluster aborted with the error \"Error during indexer call: vnEaRetailIndex\". This is a recurring issue with 8 prior tickets raised over the past 12 months (GMT-24149, GMT-23533, GMT-19481, GMT-7703, GMT-7462, GMT-7349, GMT-5642), indicating an ongoing systemic problem with the Solr retail index for the Vietnam EA site.\r\n\r\nRCA:\r\nThe cronjob aborts due to an IndexerRuntimeException thrown by the Solr indexing pipeline when resolving the BackOrderMessage indexed property for certain products.\r\n\r\nThe root cause was definitively identified in the linked ticket VNME-25884. The error chain is:\r\n\r\n1. The full-vnEaRetailIndex-cronJob runs the Solr full indexer for the vnEaRetailIndex indexed type.\r\n2. During indexing, the Solr pipeline resolves indexed properties for each product using configured value resolvers.\r\n3. The BackOrderMessage property uses the resolver tokoProductBackOrderMessageResolver (class: TokoProductBackOrderMessageResolver), which calls TokoCommerceStockServiceImpl.getBackOrderMessage().\r\n4. The getBackOrderMessage() method requires site and catalog context to resolve backorder messaging components. When a product being indexed belongs to a catalog that is not part of the current site (vn_ea_showcase_loyalty), the CMS relation lookup fails.\r\n5. This throws de.hybris.platform.cms2.exceptions.CMSItemNotFoundException: \"Catalog [CatalogModel (...)] is not part of current site [vn_ea_showcase_loyalty]\".\r\n6. The exception propagates up as de.hybris.platform.solrfacetsearch.indexer.exceptions.IndexerRuntimeException: \"Failed to index item with PK ...: Failed to resolve values for item with PK: ..., by resolver: tokoProductBackOrderMessageResolver, for properties: [BackOrderMessage]\".\r\n7. The indexer aborts the entire cronjob run due to the unhandled exception.\r\n\r\nThe code path (verified):\r\n- TokoProductBackOrderMessageResolver.getAttributeValue() (line 13) delegates to tokoCommerceStockService.getBackOrderMessage(model)\r\n- TokoCommerceStockServiceImpl.getBackOrderMessage(ProductModel) (line 1442) delegates to getBackOrderMessage(product, DEFAULT_PRODUCT_QTY)\r\n- TokoCommerceStockServiceImpl.getBackOrderMessage(ProductModel, int) (line 1446) calls baseStoreService.getCurrentBaseStore() and then queries backorder config and CMS components\r\n- The CMS component lookup fails when the product catalog does not match the current site catalog, throwing CMSItemNotFoundException\r\n\r\nThis is a configuration issue, not a code bug. The Solr index configuration (vnEaRetailIndex) attempts to index products across catalogs, but the BackOrderMessage resolver requires products to be in a catalog that is associated with the current site (vn_ea_showcase_loyalty). When a product from an unrelated catalog is encountered during the full index, the resolver crashes.\r\n\r\nIn VNME-25884, the fix was to remove the Solr config for the vn_ea_showcase_loyalty site. However, the issue has recurred 8 times since then, indicating the fix was either temporary or a different trigger exists. The previous tickets show the cronjob typically succeeds on the next scheduled run, suggesting intermittent triggers (specific products in transient states or catalog synchronization timing).\r\n\r\nAll previous tickets were closed without code changes — either the next run succeeded or config adjustments were made by the Vietnam site team.\r\n\r\nPossible remediation:\r\n1. Immediate: Manually re-trigger the full-vnEaRetailIndex-cronJob from Backoffice. Based on 8 prior occurrences, the cronjob typically succeeds on the next run, suggesting the problematic product/catalog state is transient.\r\n2. Short-term: Review the cronjob logs (attachment 20261127_114906-7a11ff4b-5da0-4ea0-8266-512a534ad5d8.zip in the ticket) to identify the specific product PK that caused this abort. Check if that product's catalog assignment is incorrect.\r\n3. Long-term (code fix): Add a try-catch in TokoProductBackOrderMessageResolver.getAttributeValue() or TokoCommerceStockServiceImpl.getBackOrderMessage() to catch CMSItemNotFoundException and return null instead of propagating the exception. This would make the indexer skip the BackOrderMessage property for products whose catalogs don't match the current site, rather than aborting the entire index run. The getBackOrderMessage() method already returns null for products that are not in backorder state, so returning null for CMS-unresolvable products is consistent behaviour.\r\n4. Long-term (config fix): Ensure the vnEaRetailIndex Solr configuration only indexes products from catalogs that are properly associated with the vn_ea_showcase_loyalty site, preventing cross-catalog product indexing from triggering the CMS lookup failure.\r\n\r\nThis is the same recurring issue documented in VNME-25884, GMT-7703, GMT-7462, GMT-7349, GMT-5642, GMT-19481, GMT-23533, and GMT-24149. The Vietnam site team (t.animesh@samsung.com, manikanta.v1@samsung.com) previously resolved it by adjusting Solr config. Recommend escalating to them for a permanent fix.",
+        "excerpt": "Ticket: ccv2-cronjob-fail-high sms p1 knoxPromotionPublishingJob ABORTED ERROR\r\nGenerated: 2026-12-05T07:05:00Z\r\n\r\nIssue:\r\nThe knoxPromotionPublishingJob cronjob on the ccv2 cluster ended with ABORTED status and ERROR result. This is a P1 SMS (Samsung Monitoring System) alert indicating the cronjob failed to complete its normal execution cycle. The job is responsible for compiling and publishing KNOX-approved promotion rules to the Drools rule engine for each BaseStore.\r\n\r\nRCA:\r\nThe knoxPromotionPublishingJob is implemented by TokoKnoxPromotionPublishingJob (extends PromotionPublishingJob) in the tokopromotiongerpservice extension. The job's perform() method executes the following chain:\r\n\r\n1. Queries all PromotionSourceRule records with status KNOXAPPROVED via PromotionApprovalDao.getPromotionByKnoxStatus()\r\n2. Groups the approved promotions by BaseStore UID using getBaseStoreForPromotionSourceRule(), which resolves the promotion group to a CMS site and then to a BaseStore\r\n3. For each BaseStore, calls RuleMaintenanceService.compileAndPublishRulesWithBlocking() to compile and publish the promotion rules into the store's Drools KIE module\r\n4. Resets any promotions that remain in KNOXAPPROVED status after publishing to INACTIVE (indicating a publish failure for that specific rule)\r\n\r\nThe ABORTED status in Hybris cronjobs indicates that the job execution was interrupted by an unhandled exception — the job did not return a PerformResult normally. This is distinct from ERROR (which is a normal return with CronJobResult.ERROR) or FINISHED (normal completion). The ERROR result combined with ABORTED status means the job encountered an unhandled exception before it could return a proper PerformResult.\r\n\r\nThe TokoKnoxPromotionPublishingJob.perform() method does not have a top-level try-catch block. The only caught exception in the publish loop is IllegalStateException (caught and downgraded to PARTIAL_SUCCESS). Any other exception thrown during the following operations would cause an ABORTED:\r\n\r\n- getApprovedPromotions(): FlexibleSearch failure due to DB connectivity issues\r\n- getBaseStoreForPromotionSourceRule(): UnknownIdentifierException if a CMS site referenced by a promotion group does not exist, or getModelByExample() failure\r\n- compileAndPublishRulesWithBlocking(): NullPointerException, ClassCastException, or RuleEngineServiceException during Drools rule compilation — these are NOT caught by the IllegalStateException handler\r\n- resetFailedPromotions(): ModelSavingException during modelService.save()\r\n\r\nThe most probable root cause is an unhandled exception during the compileAndPublishRulesWithBlocking() call. The Drools rule engine compilation is a complex operation that can throw various runtime exceptions (NullPointerException in rule condition evaluation, ClassCastException in rule action parameters, or RuleEngineServiceException when the KIE module is in an inconsistent state). These exceptions propagate through the perform() method without being caught, causing the Hybris cronjob framework to mark the job as ABORTED.\r\n\r\nThis is the same class of failure seen in the related knoxPromotionStatusJob (GMT-19500), where TokoKnoxPromotionStatusJob catches all exceptions and returns PerformResult(FAILURE, ABORTED). The publishing job lacks this catch-all handler, so the framework handles the ABORTED marking instead.\r\n\r\nNote: Jira was inaccessible during this investigation (401 Login Required — session expired). Kibana logs and HAC cronjob logs could not be queried. The exact exception that caused the ABORTED cannot be confirmed without the cronjob's log output from HAC (Monitoring > Cron Jobs > knoxPromotionPublishingJob > Log). The analysis above is based on codebase trace of the full execution path.\r\n\r\nPossible remediation:\r\n1. Check the cronjob log in HAC: Navigate to HAC > Cron Jobs > knoxPromotionPublishingJob > view the log file. The stack trace will identify the exact unhandled exception.\r\n2. Re-trigger the cronjob: The job is configured as singleExecutable=false, so it can be re-run. Use HAC or a Groovy script: cronJobService.performCronJob(cronJobService.getCronJob(\"knoxPromotionPublishingJob\"), true)\r\n3. If the ABORTED was caused by a specific corrupt promotion rule, identify it from the log stack trace, fix or deactivate the rule, then re-trigger.\r\n4. If the ABORTED was caused by a transient issue (DB connectivity, KIE module corruption), restart the ccv2 cluster node or redeploy the promotion module, then re-trigger the job.\r\n5. A remediation script similar to script-gmt19501-gmt19500-knox-cronjob-remediation.groovy (used for GMT-19500/GMT-19501) can be adapted for this ticket. That script diagnoses the cronjob status, reports pending KNOXAPPROVED records, and re-triggers the job.\r\n\r\nCode references:\r\n- Job class: com.samsung.toko.gerp.promotion.jobs.TokoKnoxPromotionPublishingJob (tokopromotiongerpservice/src/)\r\n- Parent class: com.samsung.toko.gerp.promotion.jobs.PromotionPublishingJob (tokopromotiongerpservice/src/)\r\n- Service: com.samsung.toko.promotion.gerp.approval.core.knox.services.impl.TokoKnoxPromotionApprovalServiceImpl (tokopromotiongerpapprovalcore/src/)\r\n- DAO: com.samsung.toko.promotion.gerp.approval.core.daos.impl.PromotionApprovalDaoImpl (tokopromotiongerpapprovalcore/src/)\r\n- Spring bean: tokopromotiongerpservice/resources/tokopromotiongerpservice-spring.xml\r\n- ImpEx config: tokodeployment/import/release/clustersplit/uk/common/global_cron_jobs.impex\r\n- Prior remediation: script-gmt19501-gmt19500-knox-cronjob-remediation.groovy (GMT-19500/GMT-19501)",
         "sections": {
-          "issue": "The full-vnEaRetailIndex-cronJob on the SMS_AU2 (Vietnam) cluster aborted with the error \"Error during indexer call: vnEaRetailIndex\". This is a recurring issue with 8 prior tickets raised over the past 12 months (GMT-24149, GMT-23533, GMT-19481, GMT-7703, GMT-7462, GMT-7349, GMT-5642), indicating an ongoing systemic problem with the Solr retail index for the Vietnam EA site.",
+          "issue": "The knoxPromotionPublishingJob cronjob on the ccv2 cluster ended with ABORTED status and ERROR result. This is a P1 SMS (Samsung Monitoring System) alert indicating the cronjob failed to complete its normal execution cycle. The job is responsible for compiling and publishing KNOX-approved promotion rules to the Drools rule engine for each BaseStore.",
           "rca": "",
           "remediation": ""
         },
         "source": "RCA MD",
-        "foundAt": "2026-11-29T06:16:53.990Z"
+        "foundAt": "2026-12-05T05:43:35.179Z"
       }
     },
     {
@@ -405,460 +398,429 @@
     "online": true,
     "activeSessions": [],
     "stats": {
-      "totalProcessed": 393
+      "totalProcessed": 422
     },
     "recentActivity": [
       {
-        "issueNum": 1476,
-        "title": "Investigate ticket AUME-21220",
-        "received": "2026-12-02T10:01:11.439Z",
-        "responded": "2026-12-02T10:34:10.871Z",
-        "responseSnippet": "A lock file already exists. Let me check its contents and look for any existing cache/RCA files.Lock exists from earlier today (10:00 UTC) but no cache or RCA was produced — prior attempt likely failed. I'll remove the stale lock and proceed with a fresh investigation. Now fetching the Jira ticket and probing MCP availability in parallel.Now let me create a fresh lock and fetch the Jira ticket. Let me also read the Aryantone style guide.Now let me fetch the Jira ticket and read the Aryantone sty"
+        "issueNum": 1495,
+        "title": "Investigate ticket GMT-24647",
+        "received": "2026-12-05T01:11:59.798Z",
+        "responded": "2026-12-05T06:28:26.823Z",
+        "responseSnippet": "Starting investigation for GMT-24647. Let me initialize the pre-flight checks and ticket intake.Now running the session start protocol and Phase 0 pre-flight checks in parallel:Good. Learnings loaded (8 entries). No lock or cache exists — fresh investigation. Last review is \"never\" with open observations, but I'll defer the review and proceed with the investigation.\n\nLet me fix the bash path and run the session scan, create the lock file, and fetch the Jira ticket in parallel.The Jira cookie bri"
       },
       {
-        "issueNum": 1475,
-        "title": "Investigate ticket PME-14380",
-        "received": "2026-12-02T08:01:50.898Z",
-        "responded": "2026-12-02T08:23:01.497Z",
-        "responseSnippet": "I'll start the investigation workflow for PME-14380. Let me activate the investigate skill and run the session start protocol in parallel.Starting the PME-14380 investigation. Let me read the prerequisites and fetch the ticket in parallel.Now I need to fetch the Jira ticket. Let me use the jira-ops.cjs script and create the lock file.Ticket fetched. Key findings:\n- Order: PH260302-02844920, region: ph (Philippines)\n- Issue: Order cancelled but Samsung Reward Points (1840 pts) not reverted to cus"
+        "issueNum": 1505,
+        "title": "Investigate ticket GMT-24647",
+        "received": "2026-12-05T01:11:53.068Z",
+        "responded": "2026-12-05T06:15:19.540Z",
+        "responseSnippet": "Starting the investigation for GMT-24647. Let me begin with Phase 0 pre-flight checks — reading learnings, checking for existing RCA files, and setting up the lock file.Good - no existing RCA or cache file for GMT-24647. This is a fresh investigation. Let me create the lock file, find the Aryantone template, and start fetching the ticket.The issue mentions using \"workflow MCP\" tools - `workflow_fetch_ticket` and `workflow_save_rca`. Let me check if those MCP tools are available, and also try the"
       },
       {
-        "issueNum": 1474,
-        "title": "Investigate ticket PME-14359",
-        "received": "2026-12-02T07:35:28.883Z",
-        "responded": "2026-12-02T07:55:32.541Z",
-        "responseSnippet": "I'll investigate ticket PME-14359. Let me activate the investigate skill and fetch the ticket details.Now let me fetch the Jira ticket and read the Aryantone style file.Good. I have the ticket details. 4 PH-region orders (SMS cluster) need cancellation without refund. Let me now run the parallel investigation fan-out: DB diagnostics, Kibana logs, Jira cross-reference, codebase trace, and reusable PC ticket search.The HAC direct scripts are failing with auth issues. Let me try alternative approac"
+        "issueNum": 1544,
+        "title": "Investigate ticket JPME-2348",
+        "received": "2026-12-05T06:41:33.301Z",
+        "responded": "2026-12-05T06:09:53.415Z",
+        "responseSnippet": "Let me start the investigation. First, I'll create the lock file and try to fetch the ticket details.The Jira API returned 401 (login required). Let me try with the MCP Jira tool instead, and also look at alternative ways to fetch the ticket.The cookie bridge isn't running. Let me try a different approach - use the Jira MCP bridge directly.The cookie bridge IS up. The issue is that `jira-ops.cjs` connects to it but got a 401. Let me retry the fetch now - the bridge might have needed a warm-up.Th"
       },
       {
-        "issueNum": 1465,
-        "title": "Investigate ticket PME-14369",
-        "received": "2026-12-01T10:49:15.295Z",
-        "responded": "2026-12-01T12:03:24.049Z",
-        "responseSnippet": "I'll investigate ticket PME-14369. Let me start by activating the investigate skill and fetching the ticket details.Good. The ticket is about Samsung Reward Points not being credited for order PH250123-84350870 (Philippines). Let me now run DB diagnostics and check for similar tickets in parallel.Let me run the codebase searches directly.The workspace is restricted to `.gemini` directories. I need to use shell commands for codebase searches.Now I can see the reward points earning (crediting) flo"
+        "issueNum": 1545,
+        "title": "Investigate ticket GMT-24637",
+        "received": "2026-12-05T06:41:31.246Z",
+        "responded": "2026-12-05T05:49:21.106Z",
+        "responseSnippet": "Jira auth is expired (401 Login Required). I'll proceed with codebase investigation and available data. Let me search for the cronjob and similar past tickets.Found a related script for knox cronjob remediation. Let me read it and the existing GMT ticket files to understand the pattern.Excellent. Now let me search the codebase for `knoxPromotionPublishingJob` specifically (different from `knoxPromotionStatusJob`), and check for any prior similar tickets.Now let me search the Hybris codebase for "
       },
       {
-        "issueNum": 1464,
-        "title": "Investigate ticket TWME-7552",
-        "received": "2026-12-01T09:41:09.023Z",
-        "responded": "2026-12-01T10:07:23.950Z",
-        "responseSnippet": "Starting investigation for TWME-7552. Let me do the pre-flight checks and fetch the ticket.No existing cache or RCA. Lock file exists from auto-trigger. Let me fetch the ticket and check MCP availability in parallel.Good, I have the ticket details. Two orders need refund/RFI/credit note triggered:\n\n1. **TW261112-94741789** - LINEPAY, CANCELLED\n2. **TW261130-02005565** - Credit Card, CANCELLED\n\nBoth are CANCELLED orders where the refund/RFI/credit note processes haven't completed. Let me run the "
+        "issueNum": 1535,
+        "title": "Investigate ticket GMT-24647",
+        "received": "2026-12-05T01:11:36.897Z",
+        "responded": "2026-12-05T05:30:18.515Z",
+        "responseSnippet": "Lock file created. Now fetching the Jira ticket. Let me fetch ticket details and check for reusable PC scripts in parallel.Jira auth failed (401). Let me try the cookie-bridge approach and the SMS-specific HAC scripts.Good, cookie-bridge is UP. Now let me fetch the ticket directly using cookies from the bridge.Inline script is getting mangled by PowerShell. Let me write a temp file.Jira cookies seem to have an Imperva WAF issue. Let me check the jira-ops.cjs approach and try the workflow MCP.The"
       },
       {
-        "issueNum": 1455,
-        "title": "Investigate ticket NPSM-94121",
-        "received": "2026-12-01T01:32:21.602Z",
-        "responded": "",
-        "responseSnippet": ""
+        "issueNum": 1497,
+        "title": "Investigate ticket JPME-2348",
+        "received": "2026-12-05T01:11:57.374Z",
+        "responded": "2026-12-05T05:29:33.188Z",
+        "responseSnippet": "I'll investigate ticket JPME-2348. Let me start by activating the investigate skill and kicking off the session start protocol.Now let me run the session start protocol and read learnings in parallel:Session start scan timed out (non-blocking). Let me proceed with the investigation. Checking for existing RCA/cache files and the observation log status:No existing RCA or cache files. Let me create the lock file and check for existing RCA files in the bin directory, then start the investigation. Th"
       },
       {
-        "issueNum": 1441,
-        "title": "Investigate ticket NZHME-11526",
-        "received": "2026-11-30T13:04:14.943Z",
-        "responded": "2026-11-30T14:16:46.013Z",
-        "responseSnippet": "Now I'll run Phase 0 checks in parallel: check for existing RCA/cache files, create lock file, and fetch the Jira ticket.Got the ticket details. 5 NZ orders stuck at ORDER_SPLIT with consignments WAITING_FOR_TRANSFER, all failing at `sendConsignmentToWarehouse` with \"Internal Error\". Now launching parallel investigation sub-agents.Sub-agents cancelled. I'll run the investigation directly. Starting with DB diagnostics for all 5 orders and codebase searches in parallel.HAC auth failed for the erro"
+        "issueNum": 1538,
+        "title": "Investigate ticket GMT-24647",
+        "received": "2026-12-05T01:11:33.409Z",
+        "responded": "2026-12-05T05:28:30.787Z",
+        "responseSnippet": "I'll begin investigating ticket GMT-24647. Let me start the session protocol, read learnings, and check for existing files in parallel.No existing RCA, cache, or lock for GMT-24647. Let me start the investigation — fetching the ticket, creating the lock file, running the task observer scan with correct bash path, and checking for existing RCA txt files in the bin directory.Good — I have the pc-script-library.json with reusable PC tickets and can see there are existing RCA files but none for GMT-"
       },
       {
-        "issueNum": 1438,
-        "title": "Investigate ticket VNME-30821",
-        "received": "2026-11-30T13:01:17.753Z",
-        "responded": "2026-11-30T14:03:51.468Z",
-        "responseSnippet": "Now I'll proceed with Phase 0 — fetching the ticket, checking for existing RCA/cache files, and reading Aryantone style. Let me do these in parallel.Good. I have the Aryantone style guide and learnings. The lock file exists from a prior auto-trigger at 13:01 UTC. No existing RCA or cache file — this is a fresh investigation. Let me now fetch the Jira ticket.Now launching Phase 1 parallel sub-agents. Let me run the DB queries and Jira cross-reference simultaneously. I'll use the generalist sub-ag"
+        "issueNum": 1496,
+        "title": "Investigate ticket GMT-24647",
+        "received": "2026-12-05T01:11:58.522Z",
+        "responded": "2026-12-05T05:21:01.313Z",
+        "responseSnippet": "Starting the investigation workflow for GMT-24647. Let me begin with Phase 0 pre-flight checks.No existing RCA or cache file for GMT-24647 — fresh investigation. Now proceeding to Phase 0b (MCP health checks) and Phase 0c (ticket fetch) in parallel.PowerShell syntax fix — need to use `;` instead of `&&`.401 — need auth token. Let me check if there's a token file or environment variable needed.That's a GitHub token, not Jira. Let me look for the Jira token/config used by jira-ops.cjs.It uses a co"
       },
       {
-        "issueNum": 1440,
-        "title": "Investigate ticket IDME-11854",
-        "received": "2026-11-30T13:03:27.079Z",
-        "responded": "2026-11-30T13:53:52.797Z",
-        "responseSnippet": "Lock file exists from auto-trigger, no cache file yet — fresh investigation. Let me fetch the ticket details and check MCP/script availability.Now let me fetch the ticket details using the Jira script:Good. Single order: ID261128-01387597, stuck at ORDER_SPLIT with consignment WAITING_FOR_TRANSFER. Now launching parallel sub-agents for DB state, Kibana logs, codebase trace, and Jira cross-reference.The sub-agents had issues — the DB one was cancelled, and the codebase one couldn't access the cod"
+        "issueNum": 1514,
+        "title": "Investigate ticket GMT-24647",
+        "received": "2026-12-05T01:11:44.862Z",
+        "responded": "2026-12-05T05:20:18.969Z",
+        "responseSnippet": "Starting the investigation for GMT-24647. Let me run the pre-flight checks.Now let me fetch the ticket details and set up the lock file. Let me check what tools are available for Jira access and HAC queries.Now let me fetch the Jira ticket. Let me use the jira-ops script to fetch GMT-24647.Cookie bridge is running. The 401 might be because the session expired or GMT project requires different access. Let me try the fetch again with the cookie bridge running.The Jira cookie appears to be expired."
       },
       {
-        "issueNum": 1439,
-        "title": "Investigate ticket TWME-7546",
-        "received": "2026-11-30T13:02:04.391Z",
-        "responded": "2026-11-30T13:47:40.159Z",
-        "responseSnippet": "Let me read the existing lock file and fetch the ticket details in parallel.Good, I have the ticket details. Order: TW261128-01365659, stuck at ORDER_SPLIT with \"sendConsignmentToWarehouse: Internal Error\". Now launching the parallel investigation fan-out.HAC authentication failed. Let me set up the HAC environment properly and find the Aryantone reference.Now let me retry HAC with proper env setup and also search Jira for similar tickets and find Aryantone.HAC auth is failing. Let me search for"
+        "issueNum": 1543,
+        "title": "Investigate ticket GMT-24647",
+        "received": "2026-12-05T06:41:32.320Z",
+        "responded": "2026-12-05T05:14:49.099Z",
+        "responseSnippet": "I'll start by activating the investigate skill and checking the workspace setup.Starting Phase 0: pre-flight checks. Reading learnings, checking for existing RCA/cache files, and running session start scan.No existing RCA or cache for GMT-24647. Let me fetch the ticket using available tools and check MCP/script availability.The Hybris bin directory is outside the workspace for file tools, but I can access it via shell commands. Let me fetch the ticket and set up the investigation infrastructure."
       },
       {
-        "issueNum": 1444,
-        "title": "Investigate ticket SPHME-14222",
-        "received": "2026-11-30T13:05:01.586Z",
-        "responded": "2026-11-30T13:35:09.814Z",
-        "responseSnippet": "I'll investigate ticket SPHME-14222 using the investigate workflow. Let me start by activating the required skills and fetching the ticket details.Now let me execute Phase 0 — read past learnings, check for existing RCA/cache files, and fetch the ticket. I'll run these in parallel.Found a lock file. Let me check if it's stale (older than 2 hours) and read its content.The lock is fresh from the auto-trigger. No existing RCA or cache files — this is a fresh investigation. Let me fetch the Jira tic"
+        "issueNum": 1539,
+        "title": "Investigate ticket JPME-2348",
+        "received": "2026-12-05T01:11:32.379Z",
+        "responded": "2026-12-05T04:52:51.278Z",
+        "responseSnippet": "Let me start the investigation. I'll read the learnings file, check for existing RCA/cache files, read the Aryantone style guide, and check available scripts — all in parallel.No existing RCA or cache file — this is a fresh investigation. Let me read the Aryantone style guide and check the bin directory for hac-direct-prod.cjs, order-error-check.cjs, and flexi-order-full.cjs availability.Subagents timed out. Let me run the investigation steps directly myself — starting with fetching the Jira tic"
       },
       {
-        "issueNum": 1442,
-        "title": "Investigate ticket THAME-18587",
-        "received": "2026-11-30T13:05:04.359Z",
-        "responded": "2026-11-30T13:35:05.655Z",
-        "responseSnippet": "I'll start the investigation. Let me run pre-flight checks: read learnings, check for existing RCA/cache files, locate Jira and HAC scripts, and find the Aryantone style file.No existing RCA or cache. No `hac-direct-prod.cjs` (4th check is False). Let me fetch the ticket via Jira API and read the Aryantone style file from the accessible path.The workspace restricts commands to allowed directories. Let me run from the temp directory with full paths to the scripts.Good — got the ticket. Two Thaila"
+        "issueNum": 1498,
+        "title": "Investigate ticket GMT-24637",
+        "received": "2026-12-05T01:11:55.903Z",
+        "responded": "2026-12-05T04:44:26.400Z",
+        "responseSnippet": "Starting the investigation. Let me read past learnings, check for existing files, and begin tracing the codebase in parallel.Now let me check for existing files and start the investigation in parallel.No existing RCA or cache. This is a fresh investigation. Let me check the existing ticket-rca directory and start tracing the cronjob in the codebase.Lock file created. Now let me search the codebase for the knoxPromotionPublishingJob cronjob and check the ticket-rca directory for any existing cach"
       },
       {
-        "issueNum": 1443,
-        "title": "Investigate ticket PME-14353",
-        "received": "2026-11-30T13:05:02.949Z",
-        "responded": "2026-11-30T13:32:22.331Z",
-        "responseSnippet": "Good — I have the ticket. 7 Singapore orders across 4 error patterns:\n1. processExternalServicesAction (2 orders) — WAITING_FOR_EXTERNAL_SERVICE_PROCESS\n2. sendConsignmentToWarehouse (1 order) — ORDER_SPLIT\n3. sendFinancialUpdate (1 order) — WAITING_FOR_SEND_FINANCIAL\n4. splitOrder (3 orders) — WAITING_FOR_SEND_FINANCIAL\n\nLet me now run PROCESS-FIRST checks on all 7 orders in parallel, search for reusable PC tickets, and read the PC script library.HAC authentication is failing for all 7 orders. "
+        "issueNum": 1536,
+        "title": "Investigate ticket JPME-2348",
+        "received": "2026-12-05T01:11:35.825Z",
+        "responded": "2026-12-05T04:31:42.171Z",
+        "responseSnippet": "Let me fix the bash command paths and proceed with the investigation. The skill is now activated. Let me start Phase 0 - pre-flight checks.Good - no existing RCA or cache file. This is a fresh investigation. Let me read the Aryantone style guide and create the lock file, then fetch the ticket.The Aryantone style guide isn't accessible in the workspace. I'll follow the style rules from the skill instructions: plain text, no markdown, no tables, no emoji, no hedging, ends with \"Thanks, Aryan\".\n\nNo"
       },
       {
-        "issueNum": 1435,
-        "title": "Investigate ticket THAME-18581",
-        "received": "2026-11-30T10:35:10.579Z",
-        "responded": "2026-11-30T11:05:55.069Z",
-        "responseSnippet": "Starting the investigation. Let me do Phase 0 pre-flight checks in parallel - read learnings, check for existing RCA/cache, create lock file, and locate scripts.Let me adapt - workspace is restricted. I'll create the lock file differently, find the scripts, and use MCP for Jira.Now let me fetch the Jira ticket and check the memory for reusable PC tickets. Let me read the fetch-ticket script and MEMORY.md.Got the ticket details. Two Thailand (TH) region orders stuck at WAITING_FOR_SEND_FINANCIAL:"
+        "issueNum": 1537,
+        "title": "Investigate ticket TWME-7564",
+        "received": "2026-12-05T01:11:34.507Z",
+        "responded": "2026-12-05T04:25:36.498Z",
+        "responseSnippet": "Let me start Phase 0 — reading learnings, checking for existing RCA/cache files, running the task-observer session start scan, and checking for Jira access scripts.No existing RCA or cache files for TWME-7564. Let me fix the bash path and locate the investigation scripts.Let me check what scripts and tools are available for Jira access and investigation.Good. Found `jira-ops.cjs`, `order-error-check.cjs`, and `flexi-order-full.cjs` in the bin directory. No `hac-direct-prod.cjs` — let me check fo"
       },
       {
-        "issueNum": 1437,
-        "title": "Investigate ticket TWME-7516",
-        "received": "2026-11-30T10:35:05.875Z",
-        "responded": "2026-11-30T11:02:06.493Z",
-        "responseSnippet": "I'll investigate ticket TWME-7516 using the investigate workflow. Let me start by activating the required skills and fetching the ticket details.Now let me run the pre-flight checks: read past learnings, check for existing RCA/cache files, run the task-observer session start scan, and fetch the Jira ticket — all in parallel.Good. No existing RCA or cache file - fresh investigation. The lock file exists from a prior attempt. Let me read the lock file, fetch the Jira ticket, and prepare for the in"
+        "issueNum": 1491,
+        "title": "Investigate ticket GMT-24637",
+        "received": "2026-12-05T01:12:07.302Z",
+        "responded": "2026-12-05T04:21:05.700Z",
+        "responseSnippet": "I'll start by activating the task-observer skill and the investigate workflow skill to handle this ticket investigation.Good - the lock file already exists from a prior attempt. No cache or RCA file exists yet. This is a fresh investigation. Let me proceed with Phase 0 (ticket intake) and Phase 1 (parallel investigation fan-out).\n\nThis is a cronjob failure ticket, not an order investigation, so I'll adapt the sub-agents accordingly. Let me fetch the ticket and search the codebase in parallel.The"
       },
       {
-        "issueNum": 1436,
-        "title": "Investigate ticket VNME-30808",
-        "received": "2026-11-30T10:34:52.360Z",
-        "responded": "2026-11-30T10:54:01.100Z",
-        "responseSnippet": "Starting investigation of VNME-30808. Running Phase 0 pre-flight checks in parallel: reading past learnings, running task-observer session scan, checking for existing RCA/cache files.The bash scripts need the full Git path in PowerShell. Let me read the existing lock file and start the ticket investigation. I'll also check for available investigation scripts and try to fetch the Jira ticket.Ticket fetched. Order code: VN261125-99862910. VN region, \"FAIL PO ON CYBER\" - likely Cybersource payment "
+        "issueNum": 1508,
+        "title": "Investigate ticket VNME-30868",
+        "received": "2026-12-05T01:11:46.059Z",
+        "responded": "2026-12-05T04:19:27.284Z",
+        "responseSnippet": "I see there's already a lock file. Let me read it and start fetching the ticket details. Since this is a backfill investigation, I need to adapt the workflow to use available tools.Cookie bridge is working. The 401 is likely a session expiry issue. Let me retry the fetch now:The cookie shows `lout` in the XSRF token, suggesting the session was logged out. Let me try using the Jira MCP if available, or check the jira-rca.js approach:The cookie bridge session appears expired. Let me try using the "
       },
       {
-        "issueNum": 1434,
-        "title": "Investigate ticket TWME-7544",
-        "received": "2026-11-30T10:34:53.461Z",
-        "responded": "2026-11-30T10:51:01.917Z",
-        "responseSnippet": "Let me start Phase 0 — reading past learnings, checking for existing RCA/cache files, and reading Aryantone style.Now I need to fetch the Jira ticket TWME-7544. Let me check what tools are available for Jira access and find the relevant scripts.Good, I have the ticket details. Now let me launch Phase 1 - parallel investigation. The order code is TW261027-88385386. Let me run the DB diagnostic and check for existing RCA files, and search Jira for similar tickets.Found a critical cross-reference: "
+        "issueNum": 1492,
+        "title": "Investigate ticket HKHME-6916",
+        "received": "2026-12-05T01:12:05.562Z",
+        "responded": "2026-12-05T04:08:33.946Z",
+        "responseSnippet": "Starting Phase 0. Let me read past learnings, check for existing RCA files, read the Aryantone style guide, and run the task observer session start scan — all in parallel.There's already an RCA file for HKHME-6916. Let me read it along with checking for lock/cache files and the Aryantone style guide.Good — there's already an RCA from Dec 3rd and no lock file. This is a re-trigger. Let me fetch the ticket to check for updates and verify if the orders have been remediated since then. The existing "
       },
       {
-        "issueNum": 1402,
-        "title": "Investigate ticket GMT-24342",
-        "received": "2026-11-29T10:07:48.158Z",
-        "responded": "2026-11-29T10:31:52.736Z",
-        "responseSnippet": "Now let me fetch the Jira ticket and search the codebase in parallel. Let me also check what Jira tools are available.Got the ticket. This is a Solr indexing/classification issue, not an order investigation. Let me now run parallel investigations.I now have all the information I need. I can see from the `solr-common.impex` that Screensize is defined as a classification facet property with `$classAttributeAssignment` pointing to `tokocls:::Screensize::::`. When the ClassAttributeAssignment for th"
+        "issueNum": 1534,
+        "title": "Investigate ticket VNME-30891",
+        "received": "2026-12-05T01:11:37.916Z",
+        "responded": "2026-12-05T04:01:50.049Z",
+        "responseSnippet": "Starting investigation for VNME-30891. Let me begin with Phase 0 pre-flight checks.Lock file already exists but no cache file — fresh investigation. Let me check available MCP tools and scripts, then fetch the ticket.Good. Scripts available include `fetch-ticket.cjs`, `hac-direct.cjs`, `flexi-order-full.cjs`, `order-error-check.cjs`. Let me fetch the ticket details from Jira.Got a 401 from the fetch-ticket script. The cookie bridge may be down. Let me try using the Jira MCP tool and also check t"
       },
       {
-        "issueNum": 1394,
-        "title": "Investigate ticket THAME-18572",
-        "received": "2026-11-29T06:02:06.552Z",
-        "responded": "2026-11-29T07:00:07.063Z",
-        "responseSnippet": "I'll investigate ticket THAME-18572. Let me start by activating the required skills and fetching the ticket details.Let me proceed with the investigation. I need to read past learnings, check for existing RCA/cache files, and fetch the Jira ticket.Good — I've read the learnings. A stale lock file exists but no cache file, so this is a fresh investigation. Let me create the lock file and fetch the Jira ticket. I'll also check for the bin scripts.Now let me run the order-error-check script for all"
+        "issueNum": 1499,
+        "title": "Investigate ticket VNME-30868",
+        "received": "2026-12-05T01:11:54.066Z",
+        "responded": "2026-12-05T03:51:46.520Z",
+        "responseSnippet": "Now I need to fetch the Jira ticket. Let me check what tools are available for this.Good, the scripts are there. Now let me fetch the Jira ticket and run the investigation in parallel. I'll use the jira-ops skill to fetch the ticket.Cookie bridge is up. The issue is that jira-ops.cjs got a 401. Let me retry - perhaps the cookie was stale.The cookie bridge is returning cookies but they seem to be anonymous/unauthenticated. Let me try the Jira MCP tool instead, and also look at the ticket info we "
       },
       {
-        "issueNum": 1396,
-        "title": "Investigate ticket SPHME-14218",
-        "received": "2026-11-29T06:02:03.905Z",
-        "responded": "2026-11-29T06:48:20.959Z",
-        "responseSnippet": "I'll start by activating the investigate skill and fetching the ticket details. Let me kick off several things in parallel.Now let me run the pre-flight checks: read past learnings, check for existing RCA files, run MCP health checks, and set up the workspace.Good. Lock file created. Now let me fetch the Jira ticket and check for existing cache. Let me also check MCP availability.Good. Now launching all 5 investigation sub-agents in parallel.The sub-agents had issues. Let me handle the investiga"
+        "issueNum": 1507,
+        "title": "Investigate ticket GMT-24637",
+        "received": "2026-12-05T01:11:50.589Z",
+        "responded": "2026-12-05T03:47:20.807Z",
+        "responseSnippet": "Good - lock file already exists (pre-created by dashboard). No RCA MD exists yet. Let me fetch the ticket and check existing similar GMT cronjob RCAs for pattern reference.Now let me fetch the Jira ticket. Let me look at similar GMT cronjob failure RCAs for reference patterns, and use the workflow MCP to fetch ticket details.Good context. Now I need to fetch the GMT-24637 ticket. Let me use jira-ops.cjs to fetch ticket details.Jira auth issue. Let me try the workflow MCP which uses cookie-bridge"
       }
     ],
-    "pid": 17204,
-    "uptime": 6205,
+    "pid": 18116,
+    "uptime": 36,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
-    "startTime": "2026-12-03T02:46:02.800Z",
+    "startTime": "2026-12-07T07:21:28.181Z",
     "version": "v3",
-    "lastResponseAt": "2026-12-02T10:34:10.892Z",
-    "lastResponseIssue": 1476,
-    "ideSessions": [
-      {
-        "pid": 23028,
-        "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 221439,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
-        "lastExchange": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.sap/app/data-explorer/discover#?_a=h@5389b62&_g=h@c823129&_q=h@fd5d437 afterwards with the confluence links as 2sign ins together create issue",
-        "sessionId": "aryan-v1"
-      },
-      {
-        "pid": 20140,
-        "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 221428,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "check it against a normal order",
-        "lastExchange": "check it against a normal order",
-        "sessionId": "bin"
-      },
-      {
-        "pid": 14304,
-        "cwd": "c:\\windows",
-        "ageSeconds": 221423,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "windows",
-        "lastExchange": null,
-        "sessionId": "windows"
-      }
-    ],
+    "lastResponseAt": "2026-12-05T06:28:26.845Z",
+    "lastResponseIssue": 1495,
+    "ideSessions": [],
     "activityLog": [
       {
-        "id": "1796207650895-dou58y",
-        "timestamp": "2026-12-02T10:34:10.895Z",
+        "id": "1796452106847-3bu9oo",
+        "timestamp": "2026-12-05T06:28:26.847Z",
         "type": "agent-response",
         "source": "bridge",
-        "title": "Investigate ticket AUME-21220",
-        "detail": "A lock file already exists. Let me check its contents and look for any existing cache/RCA files.Lock exists from earlier today (10:00 UTC) but no cache or RCA was produced — prior attempt likely faile",
+        "title": "Investigate ticket GMT-24647",
+        "detail": "Starting investigation for GMT-24647. Let me initialize the pre-flight checks and ticket intake.Now running the session start protocol and Phase 0 pre-flight checks in parallel:Good. Learnings loaded ",
         "status": "success"
       },
       {
-        "id": "1796205672369-c5dhf7",
-        "timestamp": "2026-12-02T10:01:12.369Z",
+        "id": "1796451319563-wls56k",
+        "timestamp": "2026-12-05T06:15:19.563Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket GMT-24647",
+        "detail": "Starting the investigation for GMT-24647. Let me begin with Phase 0 pre-flight checks — reading learnings, checking for existing RCA files, and setting up the lock file.Good - no existing RCA or cache",
+        "status": "success"
+      },
+      {
+        "id": "1796450993438-hoj0qg",
+        "timestamp": "2026-12-05T06:09:53.438Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket JPME-2348",
+        "detail": "Let me start the investigation. First, I'll create the lock file and try to fetch the ticket details.The Jira API returned 401 (login required). Let me try with the MCP Jira tool instead, and also loo",
+        "status": "success"
+      },
+      {
+        "id": "1796449761130-p8lsv9",
+        "timestamp": "2026-12-05T05:49:21.130Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket GMT-24637",
+        "detail": "Jira auth is expired (401 Login Required). I'll proceed with codebase investigation and available data. Let me search for the cronjob and similar past tickets.Found a related script for knox cronjob r",
+        "status": "success"
+      },
+      {
+        "id": "1796448618537-aj6su7",
+        "timestamp": "2026-12-05T05:30:18.537Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket GMT-24647",
+        "detail": "Lock file created. Now fetching the Jira ticket. Let me fetch ticket details and check for reusable PC scripts in parallel.Jira auth failed (401). Let me try the cookie-bridge approach and the SMS-spe",
+        "status": "success"
+      },
+      {
+        "id": "1796448573209-bm1poq",
+        "timestamp": "2026-12-05T05:29:33.209Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket JPME-2348",
+        "detail": "I'll investigate ticket JPME-2348. Let me start by activating the investigate skill and kicking off the session start protocol.Now let me run the session start protocol and read learnings in parallel:",
+        "status": "success"
+      },
+      {
+        "id": "1796448510810-t4cyp5",
+        "timestamp": "2026-12-05T05:28:30.810Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket GMT-24647",
+        "detail": "I'll begin investigating ticket GMT-24647. Let me start the session protocol, read learnings, and check for existing files in parallel.No existing RCA, cache, or lock for GMT-24647. Let me start the i",
+        "status": "success"
+      },
+      {
+        "id": "1796448061337-jznizj",
+        "timestamp": "2026-12-05T05:21:01.337Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket GMT-24647",
+        "detail": "Starting the investigation workflow for GMT-24647. Let me begin with Phase 0 pre-flight checks.No existing RCA or cache file for GMT-24647 — fresh investigation. Now proceeding to Phase 0b (MCP health",
+        "status": "success"
+      },
+      {
+        "id": "1796448018992-5ff18a",
+        "timestamp": "2026-12-05T05:20:18.992Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket GMT-24647",
+        "detail": "Starting the investigation for GMT-24647. Let me run the pre-flight checks.Now let me fetch the ticket details and set up the lock file. Let me check what tools are available for Jira access and HAC q",
+        "status": "success"
+      },
+      {
+        "id": "1796447689122-lcukd6",
+        "timestamp": "2026-12-05T05:14:49.122Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket GMT-24647",
+        "detail": "I'll start by activating the investigate skill and checking the workspace setup.Starting Phase 0: pre-flight checks. Reading learnings, checking for existing RCA/cache files, and running session start",
+        "status": "success"
+      },
+      {
+        "id": "1796446371300-cgq6i8",
+        "timestamp": "2026-12-05T04:52:51.300Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket JPME-2348",
+        "detail": "Let me start the investigation. I'll read the learnings file, check for existing RCA/cache files, read the Aryantone style guide, and check available scripts — all in parallel.No existing RCA or cache",
+        "status": "success"
+      },
+      {
+        "id": "1796445866423-cj6kkm",
+        "timestamp": "2026-12-05T04:44:26.423Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket GMT-24637",
+        "detail": "Starting the investigation. Let me read past learnings, check for existing files, and begin tracing the codebase in parallel.Now let me check for existing files and start the investigation in parallel",
+        "status": "success"
+      },
+      {
+        "id": "1796445102198-ya03lp",
+        "timestamp": "2026-12-05T04:31:42.198Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket JPME-2348",
+        "detail": "Let me fix the bash command paths and proceed with the investigation. The skill is now activated. Let me start Phase 0 - pre-flight checks.Good - no existing RCA or cache file. This is a fresh investi",
+        "status": "success"
+      },
+      {
+        "id": "1796444736520-zrs9xz",
+        "timestamp": "2026-12-05T04:25:36.520Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket TWME-7564",
+        "detail": "Let me start Phase 0 — reading learnings, checking for existing RCA/cache files, running the task-observer session start scan, and checking for Jira access scripts.No existing RCA or cache files for T",
+        "status": "success"
+      },
+      {
+        "id": "1796444465724-6bfub5",
+        "timestamp": "2026-12-05T04:21:05.724Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket GMT-24637",
+        "detail": "I'll start by activating the task-observer skill and the investigate workflow skill to handle this ticket investigation.Good - the lock file already exists from a prior attempt. No cache or RCA file e",
+        "status": "success"
+      },
+      {
+        "id": "1796444367309-2sxpxd",
+        "timestamp": "2026-12-05T04:19:27.309Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket VNME-30868",
+        "detail": "I see there's already a lock file. Let me read it and start fetching the ticket details. Since this is a backfill investigation, I need to adapt the workflow to use available tools.Cookie bridge is wo",
+        "status": "success"
+      },
+      {
+        "id": "1796443713969-h9xwhq",
+        "timestamp": "2026-12-05T04:08:33.969Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket HKHME-6916",
+        "detail": "Starting Phase 0. Let me read past learnings, check for existing RCA files, read the Aryantone style guide, and run the task observer session start scan — all in parallel.There's already an RCA file f",
+        "status": "success"
+      },
+      {
+        "id": "1796443310069-itodtr",
+        "timestamp": "2026-12-05T04:01:50.069Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket VNME-30891",
+        "detail": "Starting investigation for VNME-30891. Let me begin with Phase 0 pre-flight checks.Lock file already exists but no cache file — fresh investigation. Let me check available MCP tools and scripts, then ",
+        "status": "success"
+      },
+      {
+        "id": "1796442706549-2yqe08",
+        "timestamp": "2026-12-05T03:51:46.549Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket VNME-30868",
+        "detail": "Now I need to fetch the Jira ticket. Let me check what tools are available for this.Good, the scripts are there. Now let me fetch the Jira ticket and run the investigation in parallel. I'll use the ji",
+        "status": "success"
+      },
+      {
+        "id": "1796442440880-o1ps0u",
+        "timestamp": "2026-12-05T03:47:20.880Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket GMT-24637",
+        "detail": "Good - lock file already exists (pre-created by dashboard). No RCA MD exists yet. Let me fetch the ticket and check existing similar GMT cronjob RCAs for pattern reference.Now let me fetch the Jira ti",
+        "status": "success"
+      },
+      {
+        "id": "1796442132744-ao7t95",
+        "timestamp": "2026-12-05T03:42:12.744Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket VNME-30868",
+        "detail": "Let me start by reading past learnings, checking for existing RCA/cache files, and fetching the ticket details.A `.lock` file already exists but no RCA or cache. This is a fresh investigation. Let me ",
+        "status": "success"
+      },
+      {
+        "id": "1796441164096-1ee8ab",
+        "timestamp": "2026-12-05T03:26:04.096Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket GMT-24637",
+        "detail": "Let me begin the investigation by reading learnings and checking for existing files.No existing RCA or cache files found. Creating the lock file and checking for available investigation tools.The inve",
+        "status": "success"
+      },
+      {
+        "id": "1796440748466-enn382",
+        "timestamp": "2026-12-05T03:19:08.466Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket VNME-30868",
+        "detail": "Starting the investigation workflow for VNME-30868. Let me begin with Phase 0 pre-flight checks.Now let me fetch the Jira ticket and check for available investigation tools.Jira auth issue. Let me try",
+        "status": "success"
+      },
+      {
+        "id": "1796440148561-hn9bh3",
+        "timestamp": "2026-12-05T03:09:08.561Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket JPME-2348",
+        "detail": "Starting the investigation for JPME-2348. Let me kick off Phase 0 — reading past learnings, checking for existing RCA/cache files, locating investigation scripts, and fetching the ticket.Found existin",
+        "status": "success"
+      },
+      {
+        "id": "1796439227911-tkqk8a",
+        "timestamp": "2026-12-05T02:53:47.911Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket VNME-30868",
+        "detail": "Let me begin the investigation workflow. Phase 0: reading past learnings, checking for existing RCA/cache files, and running the session-start scan.Lock file exists from a previous trigger but no RCA ",
+        "status": "success"
+      },
+      {
+        "id": "1796438432718-tfv2pk",
+        "timestamp": "2026-12-05T02:40:32.718Z",
+        "type": "agent-response",
+        "source": "bridge",
+        "title": "Investigate ticket GMT-24637",
+        "detail": "I'll investigate ticket GMT-24637. Let me activate the investigate skill and start the process.Starting investigation for GMT-24637. Let me initialize by reading learnings, running the task-observer s",
+        "status": "success"
+      },
+      {
+        "id": "1796433128124-dgyxeu",
+        "timestamp": "2026-12-05T01:12:08.124Z",
         "type": "command",
         "source": "aryanverma2410",
-        "title": "Investigate ticket AUME-21220",
-        "detail": "#1476",
+        "title": "Investigate ticket GMT-24637",
+        "detail": "#1491",
         "status": "pending"
       },
       {
-        "id": "1796199781516-g5tnav",
-        "timestamp": "2026-12-02T08:23:01.516Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket PME-14380",
-        "detail": "I'll start the investigation workflow for PME-14380. Let me activate the investigate skill and run the session start protocol in parallel.Starting the PME-14380 investigation. Let me read the prerequi",
-        "status": "success"
-      },
-      {
-        "id": "1796198511780-cxmqb8",
-        "timestamp": "2026-12-02T08:01:51.780Z",
+        "id": "1796433126708-xbwdvs",
+        "timestamp": "2026-12-05T01:12:06.708Z",
         "type": "command",
         "source": "aryanverma2410",
-        "title": "Investigate ticket PME-14380",
-        "detail": "#1475",
+        "title": "Investigate ticket HKHME-6916",
+        "detail": "#1492",
         "status": "pending"
       },
       {
-        "id": "1796198132563-0pe88i",
-        "timestamp": "2026-12-02T07:55:32.563Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket PME-14359",
-        "detail": "I'll investigate ticket PME-14359. Let me activate the investigate skill and fetch the ticket details.Now let me fetch the Jira ticket and read the Aryantone style file.Good. I have the ticket details",
-        "status": "success"
-      },
-      {
-        "id": "1796196929690-7at0g6",
-        "timestamp": "2026-12-02T07:35:29.690Z",
+        "id": "1796433125134-52fues",
+        "timestamp": "2026-12-05T01:12:05.134Z",
         "type": "command",
         "source": "aryanverma2410",
-        "title": "Investigate ticket PME-14359",
-        "detail": "#1474",
+        "title": "Investigate ticket JPME-2348",
+        "detail": "#1493",
         "status": "pending"
       },
       {
-        "id": "1796126604135-5l4prg",
-        "timestamp": "2026-12-01T12:03:24.135Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket PME-14369",
-        "detail": "I'll investigate ticket PME-14369. Let me start by activating the investigate skill and fetching the ticket details.Good. The ticket is about Samsung Reward Points not being credited for order PH25012",
-        "status": "success"
-      },
-      {
-        "id": "1796122156165-3155o3",
-        "timestamp": "2026-12-01T10:49:16.165Z",
+        "id": "1796433123675-219hkl",
+        "timestamp": "2026-12-05T01:12:03.675Z",
         "type": "command",
         "source": "aryanverma2410",
-        "title": "Investigate ticket PME-14369",
-        "detail": "#1465",
-        "status": "pending"
-      },
-      {
-        "id": "1796119643977-w254nv",
-        "timestamp": "2026-12-01T10:07:23.977Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket TWME-7552",
-        "detail": "Starting investigation for TWME-7552. Let me do the pre-flight checks and fetch the ticket.No existing cache or RCA. Lock file exists from auto-trigger. Let me fetch the ticket and check MCP availabil",
-        "status": "success"
-      },
-      {
-        "id": "1796118069881-dcoch8",
-        "timestamp": "2026-12-01T09:41:09.881Z",
-        "type": "command",
-        "source": "aryanverma2410",
-        "title": "Investigate ticket TWME-7552",
-        "detail": "#1464",
-        "status": "pending"
-      },
-      {
-        "id": "1796088742409-artnlu",
-        "timestamp": "2026-12-01T01:32:22.409Z",
-        "type": "command",
-        "source": "aryanverma2410",
-        "title": "Investigate ticket NPSM-94121",
-        "detail": "#1455",
-        "status": "pending"
-      },
-      {
-        "id": "1796048206051-5jyz5l",
-        "timestamp": "2026-11-30T14:16:46.052Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket NZHME-11526",
-        "detail": "Now I'll run Phase 0 checks in parallel: check for existing RCA/cache files, create lock file, and fetch the Jira ticket.Got the ticket details. 5 NZ orders stuck at ORDER_SPLIT with consignments WAIT",
-        "status": "success"
-      },
-      {
-        "id": "1796047431689-80ixs8",
-        "timestamp": "2026-11-30T14:03:51.689Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket VNME-30821",
-        "detail": "Now I'll proceed with Phase 0 — fetching the ticket, checking for existing RCA/cache files, and reading Aryantone style. Let me do these in parallel.Good. I have the Aryantone style guide and learning",
-        "status": "success"
-      },
-      {
-        "id": "1796046832851-d94ms6",
-        "timestamp": "2026-11-30T13:53:52.851Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket IDME-11854",
-        "detail": "Lock file exists from auto-trigger, no cache file yet — fresh investigation. Let me fetch the ticket details and check MCP/script availability.Now let me fetch the ticket details using the Jira script",
-        "status": "success"
-      },
-      {
-        "id": "1796046460452-c89ysi",
-        "timestamp": "2026-11-30T13:47:40.452Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket TWME-7546",
-        "detail": "Let me read the existing lock file and fetch the ticket details in parallel.Good, I have the ticket details. Order: TW261128-01365659, stuck at ORDER_SPLIT with \"sendConsignmentToWarehouse: Internal E",
-        "status": "success"
-      },
-      {
-        "id": "1796045709860-pr3bw6",
-        "timestamp": "2026-11-30T13:35:09.860Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket SPHME-14222",
-        "detail": "I'll investigate ticket SPHME-14222 using the investigate workflow. Let me start by activating the required skills and fetching the ticket details.Now let me execute Phase 0 — read past learnings, che",
-        "status": "success"
-      },
-      {
-        "id": "1796045705892-rgq2vo",
-        "timestamp": "2026-11-30T13:35:05.892Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket THAME-18587",
-        "detail": "I'll start the investigation. Let me run pre-flight checks: read learnings, check for existing RCA/cache files, locate Jira and HAC scripts, and find the Aryantone style file.No existing RCA or cache.",
-        "status": "success"
-      },
-      {
-        "id": "1796045542445-us1276",
-        "timestamp": "2026-11-30T13:32:22.446Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket PME-14353",
-        "detail": "Good — I have the ticket. 7 Singapore orders across 4 error patterns:\n1. processExternalServicesAction (2 orders) — WAITING_FOR_EXTERNAL_SERVICE_PROCESS\n2. sendConsignmentToWarehouse (1 order) — ORDER",
-        "status": "success"
-      },
-      {
-        "id": "1796043905147-758qxs",
-        "timestamp": "2026-11-30T13:05:05.147Z",
-        "type": "command",
-        "source": "aryanverma2410",
-        "title": "Investigate ticket THAME-18587",
-        "detail": "#1442",
-        "status": "pending"
-      },
-      {
-        "id": "1796043903749-5cjbsl",
-        "timestamp": "2026-11-30T13:05:03.749Z",
-        "type": "command",
-        "source": "aryanverma2410",
-        "title": "Investigate ticket PME-14353",
-        "detail": "#1443",
-        "status": "pending"
-      },
-      {
-        "id": "1796043902657-jy2e86",
-        "timestamp": "2026-11-30T13:05:02.657Z",
-        "type": "command",
-        "source": "aryanverma2410",
-        "title": "Investigate ticket SPHME-14222",
-        "detail": "#1444",
-        "status": "pending"
-      },
-      {
-        "id": "1796043855803-dramjv",
-        "timestamp": "2026-11-30T13:04:15.803Z",
-        "type": "command",
-        "source": "aryanverma2410",
-        "title": "Investigate ticket NZHME-11526",
-        "detail": "#1441",
-        "status": "pending"
-      },
-      {
-        "id": "1796043808120-wkugq2",
-        "timestamp": "2026-11-30T13:03:28.120Z",
-        "type": "command",
-        "source": "aryanverma2410",
-        "title": "Investigate ticket IDME-11854",
-        "detail": "#1440",
-        "status": "pending"
-      },
-      {
-        "id": "1796043725380-c0qo91",
-        "timestamp": "2026-11-30T13:02:05.380Z",
-        "type": "command",
-        "source": "aryanverma2410",
-        "title": "Investigate ticket TWME-7546",
-        "detail": "#1439",
-        "status": "pending"
-      },
-      {
-        "id": "1796043678595-0wehvk",
-        "timestamp": "2026-11-30T13:01:18.595Z",
-        "type": "command",
-        "source": "aryanverma2410",
-        "title": "Investigate ticket VNME-30821",
-        "detail": "#1438",
-        "status": "pending"
-      },
-      {
-        "id": "1796036755094-7leh3m",
-        "timestamp": "2026-11-30T11:05:55.094Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket THAME-18581",
-        "detail": "Starting the investigation. Let me do Phase 0 pre-flight checks in parallel - read learnings, check for existing RCA/cache, create lock file, and locate scripts.Let me adapt - workspace is restricted.",
-        "status": "success"
-      },
-      {
-        "id": "1796036526537-5my5vw",
-        "timestamp": "2026-11-30T11:02:06.537Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket TWME-7516",
-        "detail": "I'll investigate ticket TWME-7516 using the investigate workflow. Let me start by activating the required skills and fetching the ticket details.Now let me run the pre-flight checks: read past learnin",
-        "status": "success"
-      },
-      {
-        "id": "1796036041125-bbo4g1",
-        "timestamp": "2026-11-30T10:54:01.125Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket VNME-30808",
-        "detail": "Starting investigation of VNME-30808. Running Phase 0 pre-flight checks in parallel: reading past learnings, running task-observer session scan, checking for existing RCA/cache files.The bash scripts ",
-        "status": "success"
-      },
-      {
-        "id": "1796035861943-d8atsl",
-        "timestamp": "2026-11-30T10:51:01.943Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket TWME-7544",
-        "detail": "Let me start Phase 0 — reading past learnings, checking for existing RCA/cache files, and reading Aryantone style.Now I need to fetch the Jira ticket TWME-7544. Let me check what tools are available f",
-        "status": "success"
-      },
-      {
-        "id": "1796034911344-q0c58v",
-        "timestamp": "2026-11-30T10:35:11.344Z",
-        "type": "command",
-        "source": "aryanverma2410",
-        "title": "Investigate ticket THAME-18581",
-        "detail": "#1435",
+        "title": "Investigate ticket VNME-30868",
+        "detail": "#1494",
         "status": "pending"
       }
     ],
@@ -6667,23 +6629,452 @@
         ],
         "endTime": "2026-12-02T10:34:10.896Z",
         "lastOutput": "A lock file already exists. Let me check its contents and look for any existing cache/RCA files.Lock exists from earlier today (10:00 UTC) but no cache or RCA was produced — prior attempt likely failed. I'll remove the stale lock and proceed with a fresh investigation. Now fetching the Jira ticket and probing MCP availability in parallel.Now let me create a fresh lock and fetch the Jira ticket. Let me also read the Aryantone style guide.Now let me fetch the Jira ticket and read the Aryantone sty"
+      },
+      "1491": {
+        "sessionId": "572cb340-9f78-446e-a32d-ccee382d809f",
+        "issueNum": 1491,
+        "title": "Investigate ticket GMT-24637",
+        "startTime": "2026-12-05T01:12:08.808Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket GMT-24637",
+            "time": "2026-12-05T01:12:08.808Z"
+          }
+        ],
+        "endTime": "2026-12-05T04:21:05.725Z",
+        "lastOutput": "I'll start by activating the task-observer skill and the investigate workflow skill to handle this ticket investigation.Good - the lock file already exists from a prior attempt. No cache or RCA file exists yet. This is a fresh investigation. Let me proceed with Phase 0 (ticket intake) and Phase 1 (parallel investigation fan-out).\n\nThis is a cronjob failure ticket, not an order investigation, so I'll adapt the sub-agents accordingly. Let me fetch the ticket and search the codebase in parallel.The"
+      },
+      "1492": {
+        "sessionId": "d68aef5a-0d14-4888-bf6a-06def5cc3457",
+        "issueNum": 1492,
+        "title": "Investigate ticket HKHME-6916",
+        "startTime": "2026-12-05T01:12:07.249Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket HKHME-6916",
+            "time": "2026-12-05T01:12:07.249Z"
+          }
+        ],
+        "endTime": "2026-12-05T04:08:33.970Z",
+        "lastOutput": "Starting Phase 0. Let me read past learnings, check for existing RCA files, read the Aryantone style guide, and run the task observer session start scan — all in parallel.There's already an RCA file for HKHME-6916. Let me read it along with checking for lock/cache files and the Aryantone style guide.Good — there's already an RCA from Dec 3rd and no lock file. This is a re-trigger. Let me fetch the ticket to check for updates and verify if the orders have been remediated since then. The existing "
+      },
+      "1493": {
+        "sessionId": "20568a2b-de1d-426c-a70d-fcec807ce109",
+        "issueNum": 1493,
+        "title": "Investigate ticket JPME-2348",
+        "startTime": "2026-12-05T01:12:05.552Z",
+        "status": "thinking",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket JPME-2348",
+            "time": "2026-12-05T01:12:05.552Z"
+          }
+        ]
+      },
+      "1494": {
+        "sessionId": "0c7eee33-c5fb-4e63-86b2-b3d4859cd0e3",
+        "issueNum": 1494,
+        "title": "Investigate ticket VNME-30868",
+        "startTime": "2026-12-05T01:12:04.368Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket VNME-30868",
+            "time": "2026-12-05T01:12:04.368Z"
+          }
+        ],
+        "endTime": "2026-12-05T02:53:47.912Z",
+        "lastOutput": "Let me begin the investigation workflow. Phase 0: reading past learnings, checking for existing RCA/cache files, and running the session-start scan.Lock file exists from a previous trigger but no RCA or cache file yet. Now fetching the Jira ticket details. Let me check what Jira scripts are available and fetch the ticket.The cookie bridge is down. Let me check if the bridge is running and try to fetch the ticket.Cookie bridge is up. Let me try fetching the ticket again — the 401 might have been "
+      },
+      "1495": {
+        "sessionId": "812b33e5-8f5b-4e66-a230-c97d98b5c84b",
+        "issueNum": 1495,
+        "title": "Investigate ticket GMT-24647",
+        "startTime": "2026-12-05T01:12:00.913Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket GMT-24647",
+            "time": "2026-12-05T01:12:00.913Z"
+          }
+        ],
+        "endTime": "2026-12-05T06:28:26.848Z",
+        "lastOutput": "Starting investigation for GMT-24647. Let me initialize the pre-flight checks and ticket intake.Now running the session start protocol and Phase 0 pre-flight checks in parallel:Good. Learnings loaded (8 entries). No lock or cache exists — fresh investigation. Last review is \"never\" with open observations, but I'll defer the review and proceed with the investigation.\n\nLet me fix the bash path and run the session scan, create the lock file, and fetch the Jira ticket in parallel.The Jira cookie bri"
+      },
+      "1496": {
+        "sessionId": "11b78b96-27d3-48ec-bdf6-caead6b895a8",
+        "issueNum": 1496,
+        "title": "Investigate ticket GMT-24647",
+        "startTime": "2026-12-05T01:11:59.788Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket GMT-24647",
+            "time": "2026-12-05T01:11:59.788Z"
+          }
+        ],
+        "endTime": "2026-12-05T05:21:01.338Z",
+        "lastOutput": "Starting the investigation workflow for GMT-24647. Let me begin with Phase 0 pre-flight checks.No existing RCA or cache file for GMT-24647 — fresh investigation. Now proceeding to Phase 0b (MCP health checks) and Phase 0c (ticket fetch) in parallel.PowerShell syntax fix — need to use `;` instead of `&&`.401 — need auth token. Let me check if there's a token file or environment variable needed.That's a GitHub token, not Jira. Let me look for the Jira token/config used by jira-ops.cjs.It uses a co"
+      },
+      "1497": {
+        "sessionId": "34113e3a-24ae-4278-839b-3bcc8a9f3aec",
+        "issueNum": 1497,
+        "title": "Investigate ticket JPME-2348",
+        "startTime": "2026-12-05T01:11:58.514Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket JPME-2348",
+            "time": "2026-12-05T01:11:58.514Z"
+          }
+        ],
+        "endTime": "2026-12-05T05:29:33.210Z",
+        "lastOutput": "I'll investigate ticket JPME-2348. Let me start by activating the investigate skill and kicking off the session start protocol.Now let me run the session start protocol and read learnings in parallel:Session start scan timed out (non-blocking). Let me proceed with the investigation. Checking for existing RCA/cache files and the observation log status:No existing RCA or cache files. Let me create the lock file and check for existing RCA files in the bin directory, then start the investigation. Th"
+      },
+      "1498": {
+        "sessionId": "4fcb5c45-54ad-421b-80a2-51e05ea557da",
+        "issueNum": 1498,
+        "title": "Investigate ticket GMT-24637",
+        "startTime": "2026-12-05T01:11:57.365Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket GMT-24637",
+            "time": "2026-12-05T01:11:57.365Z"
+          }
+        ],
+        "endTime": "2026-12-05T04:44:26.424Z",
+        "lastOutput": "Starting the investigation. Let me read past learnings, check for existing files, and begin tracing the codebase in parallel.Now let me check for existing files and start the investigation in parallel.No existing RCA or cache. This is a fresh investigation. Let me check the existing ticket-rca directory and start tracing the cronjob in the codebase.Lock file created. Now let me search the codebase for the knoxPromotionPublishingJob cronjob and check the ticket-rca directory for any existing cach"
+      },
+      "1499": {
+        "sessionId": "00b4c97f-a711-4aac-923c-797b03eb87da",
+        "issueNum": 1499,
+        "title": "Investigate ticket VNME-30868",
+        "startTime": "2026-12-05T01:11:55.894Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket VNME-30868",
+            "time": "2026-12-05T01:11:55.894Z"
+          }
+        ],
+        "endTime": "2026-12-05T03:51:46.595Z",
+        "lastOutput": "Now I need to fetch the Jira ticket. Let me check what tools are available for this.Good, the scripts are there. Now let me fetch the Jira ticket and run the investigation in parallel. I'll use the jira-ops skill to fetch the ticket.Cookie bridge is up. The issue is that jira-ops.cjs got a 401. Let me retry - perhaps the cookie was stale.The cookie bridge is returning cookies but they seem to be anonymous/unauthenticated. Let me try the Jira MCP tool instead, and also look at the ticket info we "
+      },
+      "1505": {
+        "sessionId": "5dc131bb-ddc3-4c85-bcd7-a4daf5e550fa",
+        "issueNum": 1505,
+        "title": "Investigate ticket GMT-24647",
+        "startTime": "2026-12-05T01:11:54.057Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket GMT-24647",
+            "time": "2026-12-05T01:11:54.057Z"
+          }
+        ],
+        "endTime": "2026-12-05T06:15:19.564Z",
+        "lastOutput": "Starting the investigation for GMT-24647. Let me begin with Phase 0 pre-flight checks — reading learnings, checking for existing RCA files, and setting up the lock file.Good - no existing RCA or cache file for GMT-24647. This is a fresh investigation. Let me create the lock file, find the Aryantone template, and start fetching the ticket.The issue mentions using \"workflow MCP\" tools - `workflow_fetch_ticket` and `workflow_save_rca`. Let me check if those MCP tools are available, and also try the"
+      },
+      "1506": {
+        "sessionId": "2297eca7-8c85-473a-9753-6f9e2348f1d8",
+        "issueNum": 1506,
+        "title": "Investigate ticket JPME-2348",
+        "startTime": "2026-12-05T01:11:53.058Z",
+        "status": "thinking",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket JPME-2348",
+            "time": "2026-12-05T01:11:53.058Z"
+          }
+        ]
+      },
+      "1507": {
+        "sessionId": "744cb05f-967f-4bc4-8096-191f71d2e108",
+        "issueNum": 1507,
+        "title": "Investigate ticket GMT-24637",
+        "startTime": "2026-12-05T01:11:51.878Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket GMT-24637",
+            "time": "2026-12-05T01:11:51.878Z"
+          }
+        ],
+        "endTime": "2026-12-05T03:47:20.881Z",
+        "lastOutput": "Good - lock file already exists (pre-created by dashboard). No RCA MD exists yet. Let me fetch the ticket and check existing similar GMT cronjob RCAs for pattern reference.Now let me fetch the Jira ticket. Let me look at similar GMT cronjob failure RCAs for reference patterns, and use the workflow MCP to fetch ticket details.Good context. Now I need to fetch the GMT-24637 ticket. Let me use jira-ops.cjs to fetch ticket details.Jira auth issue. Let me try the workflow MCP which uses cookie-bridge"
+      },
+      "1508": {
+        "sessionId": "f142d8a5-0196-4f56-a056-8430b9c46f8b",
+        "issueNum": 1508,
+        "title": "Investigate ticket VNME-30868",
+        "startTime": "2026-12-05T01:11:47.162Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket VNME-30868",
+            "time": "2026-12-05T01:11:47.162Z"
+          }
+        ],
+        "endTime": "2026-12-05T04:19:27.310Z",
+        "lastOutput": "I see there's already a lock file. Let me read it and start fetching the ticket details. Since this is a backfill investigation, I need to adapt the workflow to use available tools.Cookie bridge is working. The 401 is likely a session expiry issue. Let me retry the fetch now:The cookie shows `lout` in the XSRF token, suggesting the session was logged out. Let me try using the Jira MCP if available, or check the jira-rca.js approach:The cookie bridge session appears expired. Let me try using the "
+      },
+      "1514": {
+        "sessionId": "78b08b11-6e1c-4f96-9c9a-99f30104dc33",
+        "issueNum": 1514,
+        "title": "Investigate ticket GMT-24647",
+        "startTime": "2026-12-05T01:11:46.020Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket GMT-24647",
+            "time": "2026-12-05T01:11:46.020Z"
+          }
+        ],
+        "endTime": "2026-12-05T05:20:18.995Z",
+        "lastOutput": "Starting the investigation for GMT-24647. Let me run the pre-flight checks.Now let me fetch the ticket details and set up the lock file. Let me check what tools are available for Jira access and HAC queries.Now let me fetch the Jira ticket. Let me use the jira-ops script to fetch GMT-24647.Cookie bridge is running. The 401 might be because the session expired or GMT project requires different access. Let me try the fetch again with the cookie bridge running.The Jira cookie appears to be expired."
+      },
+      "1515": {
+        "sessionId": "7cc8ee02-a9a0-4bd5-9a67-336f1bc42018",
+        "issueNum": 1515,
+        "title": "Investigate ticket JPME-2348",
+        "startTime": "2026-12-05T01:11:44.837Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket JPME-2348",
+            "time": "2026-12-05T01:11:44.837Z"
+          }
+        ],
+        "endTime": "2026-12-05T03:09:08.562Z",
+        "lastOutput": "Starting the investigation for JPME-2348. Let me kick off Phase 0 — reading past learnings, checking for existing RCA/cache files, locating investigation scripts, and fetching the ticket.Found existing comprehensive RCA in the bin directory. Let me create the lock file, fetch the Jira ticket to verify current state, and check for any updates.Good — the Jira API is returning 401 (auth issue), but I have a comprehensive existing RCA file with verified findings from SMA PROD FlexibleSearch and Kiba"
+      },
+      "1516": {
+        "sessionId": "74415b6d-17f7-477b-8cca-d02ab2d0652b",
+        "issueNum": 1516,
+        "title": "Investigate ticket GMT-24637",
+        "startTime": "2026-12-05T01:11:43.594Z",
+        "status": "thinking",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket GMT-24637",
+            "time": "2026-12-05T01:11:43.594Z"
+          }
+        ]
+      },
+      "1517": {
+        "sessionId": "ede89598-e46f-4102-bb23-21f182d5e626",
+        "issueNum": 1517,
+        "title": "Investigate ticket VNME-30868",
+        "startTime": "2026-12-05T01:11:42.440Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket VNME-30868",
+            "time": "2026-12-05T01:11:42.440Z"
+          }
+        ],
+        "endTime": "2026-12-05T03:42:12.764Z",
+        "lastOutput": "Let me start by reading past learnings, checking for existing RCA/cache files, and fetching the ticket details.A `.lock` file already exists but no RCA or cache. This is a fresh investigation. Let me check for available Jira scripts and fetch the ticket.Good. The lock was created by the backfill trigger. Now let me fetch the ticket details using jira-ops.cjs.Authentication issue with jira-ops.cjs. Let me check for alternative approaches to fetch the ticket.The script uses a cookie bridge on port"
+      },
+      "1532": {
+        "sessionId": "e244b153-11bc-4fff-95fd-c53c2fcabc02",
+        "issueNum": 1532,
+        "title": "Investigate ticket GMT-24637",
+        "startTime": "2026-12-05T01:11:41.392Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket GMT-24637",
+            "time": "2026-12-05T01:11:41.392Z"
+          }
+        ],
+        "endTime": "2026-12-05T02:40:32.719Z",
+        "lastOutput": "I'll investigate ticket GMT-24637. Let me activate the investigate skill and start the process.Starting investigation for GMT-24637. Let me initialize by reading learnings, running the task-observer scan, checking for existing RCA/cache files, and locating Jira tooling.Good, I have the fetch-ticket.cjs script. Let me fetch the ticket details and create the lock file.Cookie bridge returned 401. Let me check if the cookie bridge is running and try alternative approaches.Cookie bridge is up but Jir"
+      },
+      "1533": {
+        "sessionId": "f793b0e9-e4d5-41e5-98de-30b184ff1558",
+        "issueNum": 1533,
+        "title": "Investigate ticket VNME-30868",
+        "startTime": "2026-12-05T01:11:40.312Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket VNME-30868",
+            "time": "2026-12-05T01:11:40.312Z"
+          }
+        ],
+        "endTime": "2026-12-05T03:19:08.467Z",
+        "lastOutput": "Starting the investigation workflow for VNME-30868. Let me begin with Phase 0 pre-flight checks.Now let me fetch the Jira ticket and check for available investigation tools.Jira auth issue. Let me try with explicit credentials from the environment.The cookie bridge on port 9292 seems to be down. Let me check if the bridge is running and try alternative approaches.Good, the cookie bridge is running. Let me retry the Jira fetch.The cookie may be expired. Let me check the Jira JIRA cookie bridge mo"
+      },
+      "1534": {
+        "sessionId": "1313170b-5dc8-47a2-9dc3-294381239a4f",
+        "issueNum": 1534,
+        "title": "Investigate ticket VNME-30891",
+        "startTime": "2026-12-05T01:11:39.296Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket VNME-30891",
+            "time": "2026-12-05T01:11:39.296Z"
+          }
+        ],
+        "endTime": "2026-12-05T04:01:50.071Z",
+        "lastOutput": "Starting investigation for VNME-30891. Let me begin with Phase 0 pre-flight checks.Lock file already exists but no cache file — fresh investigation. Let me check available MCP tools and scripts, then fetch the ticket.Good. Scripts available include `fetch-ticket.cjs`, `hac-direct.cjs`, `flexi-order-full.cjs`, `order-error-check.cjs`. Let me fetch the ticket details from Jira.Got a 401 from the fetch-ticket script. The cookie bridge may be down. Let me try using the Jira MCP tool and also check t"
+      },
+      "1535": {
+        "sessionId": "a0022f23-7061-49ad-9723-eba59c03814b",
+        "issueNum": 1535,
+        "title": "Investigate ticket GMT-24647",
+        "startTime": "2026-12-05T01:11:37.906Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket GMT-24647",
+            "time": "2026-12-05T01:11:37.906Z"
+          }
+        ],
+        "endTime": "2026-12-05T05:30:18.538Z",
+        "lastOutput": "Lock file created. Now fetching the Jira ticket. Let me fetch ticket details and check for reusable PC scripts in parallel.Jira auth failed (401). Let me try the cookie-bridge approach and the SMS-specific HAC scripts.Good, cookie-bridge is UP. Now let me fetch the ticket directly using cookies from the bridge.Inline script is getting mangled by PowerShell. Let me write a temp file.Jira cookies seem to have an Imperva WAF issue. Let me check the jira-ops.cjs approach and try the workflow MCP.The"
+      },
+      "1536": {
+        "sessionId": "e96a7309-9434-44fa-abd2-1d58065c602c",
+        "issueNum": 1536,
+        "title": "Investigate ticket JPME-2348",
+        "startTime": "2026-12-05T01:11:36.889Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket JPME-2348",
+            "time": "2026-12-05T01:11:36.889Z"
+          }
+        ],
+        "endTime": "2026-12-05T04:31:42.201Z",
+        "lastOutput": "Let me fix the bash command paths and proceed with the investigation. The skill is now activated. Let me start Phase 0 - pre-flight checks.Good - no existing RCA or cache file. This is a fresh investigation. Let me read the Aryantone style guide and create the lock file, then fetch the ticket.The Aryantone style guide isn't accessible in the workspace. I'll follow the style rules from the skill instructions: plain text, no markdown, no tables, no emoji, no hedging, ends with \"Thanks, Aryan\".\n\nNo"
+      },
+      "1537": {
+        "sessionId": "af1a7df0-85c8-442d-a8ef-2733583bf743",
+        "issueNum": 1537,
+        "title": "Investigate ticket TWME-7564",
+        "startTime": "2026-12-05T01:11:35.815Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket TWME-7564",
+            "time": "2026-12-05T01:11:35.815Z"
+          }
+        ],
+        "endTime": "2026-12-05T04:25:36.521Z",
+        "lastOutput": "Let me start Phase 0 — reading learnings, checking for existing RCA/cache files, running the task-observer session start scan, and checking for Jira access scripts.No existing RCA or cache files for TWME-7564. Let me fix the bash path and locate the investigation scripts.Let me check what scripts and tools are available for Jira access and investigation.Good. Found `jira-ops.cjs`, `order-error-check.cjs`, and `flexi-order-full.cjs` in the bin directory. No `hac-direct-prod.cjs` — let me check fo"
+      },
+      "1538": {
+        "sessionId": "5c3915cf-0d13-48f2-9125-2226d53cf76d",
+        "issueNum": 1538,
+        "title": "Investigate ticket GMT-24647",
+        "startTime": "2026-12-05T01:11:34.499Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket GMT-24647",
+            "time": "2026-12-05T01:11:34.499Z"
+          }
+        ],
+        "endTime": "2026-12-05T05:28:30.812Z",
+        "lastOutput": "I'll begin investigating ticket GMT-24647. Let me start the session protocol, read learnings, and check for existing files in parallel.No existing RCA, cache, or lock for GMT-24647. Let me start the investigation — fetching the ticket, creating the lock file, running the task observer scan with correct bash path, and checking for existing RCA txt files in the bin directory.Good — I have the pc-script-library.json with reusable PC tickets and can see there are existing RCA files but none for GMT-"
+      },
+      "1539": {
+        "sessionId": "75ef28f6-77e8-4732-aa61-1e15e4e0c62c",
+        "issueNum": 1539,
+        "title": "Investigate ticket JPME-2348",
+        "startTime": "2026-12-05T01:11:33.402Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket JPME-2348",
+            "time": "2026-12-05T01:11:33.402Z"
+          }
+        ],
+        "endTime": "2026-12-05T04:52:51.301Z",
+        "lastOutput": "Let me start the investigation. I'll read the learnings file, check for existing RCA/cache files, read the Aryantone style guide, and check available scripts — all in parallel.No existing RCA or cache file — this is a fresh investigation. Let me read the Aryantone style guide and check the bin directory for hac-direct-prod.cjs, order-error-check.cjs, and flexi-order-full.cjs availability.Subagents timed out. Let me run the investigation steps directly myself — starting with fetching the Jira tic"
+      },
+      "1540": {
+        "sessionId": "da91e752-f97f-4f26-90b7-a9737f2c58c5",
+        "issueNum": 1540,
+        "title": "Investigate ticket GMT-24637",
+        "startTime": "2026-12-05T01:11:32.370Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket GMT-24637",
+            "time": "2026-12-05T01:11:32.370Z"
+          }
+        ],
+        "endTime": "2026-12-05T03:26:04.097Z",
+        "lastOutput": "Let me begin the investigation by reading learnings and checking for existing files.No existing RCA or cache files found. Creating the lock file and checking for available investigation tools.The investigation is constrained by workspace boundaries. Let me fetch the Jira ticket and search the codebase using shell commands.Jira auth failed (401). Let me try with environment-based credentials and search the codebase via shell commands.Found the key files. The cronjob is `TokoKnoxPromotionPublishin"
+      },
+      "1543": {
+        "sessionId": "e56604e8-9644-4f63-b352-973ad848e421",
+        "issueNum": 1543,
+        "title": "Investigate ticket GMT-24647",
+        "startTime": "2026-12-05T06:41:33.294Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket GMT-24647",
+            "time": "2026-12-05T06:41:33.294Z"
+          }
+        ],
+        "endTime": "2026-12-05T05:14:49.123Z",
+        "lastOutput": "I'll start by activating the investigate skill and checking the workspace setup.Starting Phase 0: pre-flight checks. Reading learnings, checking for existing RCA/cache files, and running session start scan.No existing RCA or cache for GMT-24647. Let me fetch the ticket using available tools and check MCP/script availability.The Hybris bin directory is outside the workspace for file tools, but I can access it via shell commands. Let me fetch the ticket and set up the investigation infrastructure."
+      },
+      "1544": {
+        "sessionId": "ee551d7d-e1b9-49a3-af7d-a1ff7e8ac947",
+        "issueNum": 1544,
+        "title": "Investigate ticket JPME-2348",
+        "startTime": "2026-12-05T01:11:31.432Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket JPME-2348",
+            "time": "2026-12-05T01:11:31.432Z"
+          }
+        ],
+        "endTime": "2026-12-05T06:09:53.439Z",
+        "lastOutput": "Let me start the investigation. First, I'll create the lock file and try to fetch the ticket details.The Jira API returned 401 (login required). Let me try with the MCP Jira tool instead, and also look at alternative ways to fetch the ticket.The cookie bridge isn't running. Let me try a different approach - use the Jira MCP bridge directly.The cookie bridge IS up. The issue is that `jira-ops.cjs` connects to it but got a 401. Let me retry the fetch now - the bridge might have needed a warm-up.Th"
+      },
+      "1545": {
+        "sessionId": "01dfe9d8-99a6-473c-9c8c-ac6e472c4bbf",
+        "issueNum": 1545,
+        "title": "Investigate ticket GMT-24637",
+        "startTime": "2026-12-05T06:41:32.311Z",
+        "status": "done",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket GMT-24637",
+            "time": "2026-12-05T06:41:32.311Z"
+          }
+        ],
+        "endTime": "2026-12-05T05:49:21.132Z",
+        "lastOutput": "Jira auth is expired (401 Login Required). I'll proceed with codebase investigation and available data. Let me search for the cronjob and similar past tickets.Found a related script for knox cronjob remediation. Let me read it and the existing GMT ticket files to understand the pattern.Excellent. Now let me search the codebase for `knoxPromotionPublishingJob` specifically (different from `knoxPromotionStatusJob`), and check for any prior similar tickets.Now let me search the Hybris codebase for "
       }
     },
-    "bridgeLogTail": "[2026-12-02T10:34:08.633Z] LIVE events write for #1476: 419 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.646Z] STDOUT data for #1476: 113 bytes\n[2026-12-02T10:34:08.650Z] LIVE events write for #1476: 420 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.663Z] STDOUT data for #1476: 111 bytes\n[2026-12-02T10:34:08.667Z] LIVE events write for #1476: 421 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:08.672Z] STDOUT data for #1476: 348 bytes\n[2026-12-02T10:34:08.675Z] LIVE events write for #1476: 422 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1476.txt\n[2026-12-02T10:34:09.895Z] aipro completed for #1476 (4334 chars)\n[2026-12-02T10:34:10.871Z] Comment posted on #1476\n[2026-12-02T15:43:21.031Z] ERROR poll #1: API returned 403 - backing off 10000ms\n[2026-12-03T02:46:02.779Z] ==========================================\n[2026-12-03T02:46:02.788Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-03T02:46:02.789Z] === with Aipro Auto-Launch ===\n[2026-12-03T02:46:02.791Z] ==========================================\n[2026-12-03T02:46:02.792Z] PID: 17204\n[2026-12-03T02:46:02.793Z] Repo: aryanverma2410/agent-bridge\n[2026-12-03T02:46:02.794Z] Poll interval: 10000ms\n[2026-12-03T02:46:02.795Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-03T02:46:02.796Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-03T02:46:02.797Z] Waiting for messages...",
+    "bridgeLogTail": "[2026-12-07T07:19:32.570Z] ==========================================\n[2026-12-07T07:19:35.750Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-07T07:19:35.869Z] === with Aipro Auto-Launch ===\n[2026-12-07T07:19:36.046Z] ==========================================\n[2026-12-07T07:19:36.165Z] PID: 19132\n[2026-12-07T07:19:36.241Z] Repo: aryanverma2410/agent-bridge\n[2026-12-07T07:19:36.314Z] Poll interval: 10000ms\n[2026-12-07T07:19:36.507Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-07T07:19:36.699Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-07T07:19:36.772Z] Waiting for messages...\n[2026-12-07T07:21:28.170Z] ==========================================\n[2026-12-07T07:21:28.173Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-07T07:21:28.174Z] === with Aipro Auto-Launch ===\n[2026-12-07T07:21:28.174Z] ==========================================\n[2026-12-07T07:21:28.175Z] PID: 18116\n[2026-12-07T07:21:28.176Z] Repo: aryanverma2410/agent-bridge\n[2026-12-07T07:21:28.176Z] Poll interval: 10000ms\n[2026-12-07T07:21:28.177Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-07T07:21:28.178Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-07T07:21:28.179Z] Waiting for messages...",
     "watchdog": {
       "alive": true,
-      "lastWrite": "2026-12-05T02:45:13.198Z",
-      "ageMs": 4252
+      "lastWrite": "2026-12-07T01:51:32.379Z",
+      "ageMs": 48327
     },
-    "watchdogLogTail": "[2026-12-05T02:42:58.125Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-05T02:43:13.129Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-05T02:43:28.142Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-05T02:43:43.150Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-05T02:43:58.161Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-05T02:44:13.167Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-05T02:44:28.170Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-05T02:44:43.180Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-05T02:44:58.193Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-05T02:45:13.193Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
+    "watchdogLogTail": "[2026-12-07T07:21:27.641Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-07T07:21:27.649Z] Bridge not running. Starting fresh.\n[2026-12-07T07:21:27.651Z] Starting bridge.js...\n[2026-12-07T07:21:27.826Z] Bridge started with PID 18116 (restart #1, 1 in last hour)\n[2026-12-07T07:21:27.832Z] Dashboard not running. Starting fresh.\n[2026-12-07T07:21:27.838Z] Starting jira-dashboard-server.js...\n[2026-12-07T07:21:28.021Z] Dashboard started with PID 19332 (restart #1, 1 in last hour)\n[2026-12-07T07:21:31.103Z] Clock sync: Checking drift against Jira server...\n[2026-12-07T07:21:31.489Z] Clock sync: VDI hw=2026-12-07T12:51:31.489Z Jira=2026-12-07T07:21:31.000Z drift=-19800s\n[2026-12-07T01:51:32.378Z] Clock sync: ADJUSTED by -19800s. Clock set to 2026-12-07 07:21:31"
   },
   "mcps": [
     {
       "name": "Jira",
-      "status": "up",
-      "httpStatus": 200,
-      "lastCheck": "2026-12-05T02:44:27.323Z",
-      "downSince": null,
+      "status": "down",
+      "httpStatus": 401,
+      "lastCheck": "2026-12-07T07:21:29.235Z",
+      "downSince": "2026-12-07T07:21:29.235Z",
       "downDuration": 0,
       "alert": false
     },
@@ -6691,24 +7082,24 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-05T02:44:27.323Z",
-      "downSince": "2026-12-04T16:19:51.979Z",
-      "downDuration": 37475344,
-      "alert": true
+      "lastCheck": "2026-12-07T07:21:29.235Z",
+      "downSince": "2026-12-07T07:21:29.235Z",
+      "downDuration": 0,
+      "alert": false
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-05T02:44:27.323Z",
-      "downSince": "2026-12-05T01:12:18.229Z",
-      "downDuration": 5529094,
-      "alert": true
+      "lastCheck": "2026-12-07T07:21:29.235Z",
+      "downSince": "2026-12-07T07:21:29.235Z",
+      "downDuration": 0,
+      "alert": false
     }
   ],
   "hacReport": {
-    "generatedAt": "2026-12-04T03:30:03.652Z",
-    "generatedAtLocal": "12/4/2026, 9:00:03 AM",
+    "generatedAt": "2026-12-07T07:20:52.136Z",
+    "generatedAtLocal": "12/7/2026, 12:50:52 PM",
     "error": "HAC authentication failed",
     "textReport": "Error: HAC authentication failed"
   },
@@ -6744,28 +7135,16 @@
   "actionItems": {
     "zero": [
       {
-        "key": "PME-14380",
-        "summary": "[SEPCO] Samsung Reward Points Requesting for Refund Dec 2, 2026",
+        "key": "TWME-7564",
+        "summary": "Order remediation",
         "priority": "None",
         "status": "In Progress",
         "category": "zero",
         "reason": "",
         "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/PME-14380",
-        "updated": "2026-12-04T17:06:08.000+0900",
-        "statusChangedAt": "2026-12-02T16:33:23.256+0900"
-      },
-      {
-        "key": "VNME-30821",
-        "summary": "Healthcheck Order Stuck - Vietnam - 30/11/2026",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/VNME-30821",
-        "updated": "2026-12-04T16:05:07.000+0900",
-        "statusChangedAt": "2026-11-30T21:51:07.343+0900"
+        "url": "https://jira.secext.samsung.net/browse/TWME-7564",
+        "updated": "2026-12-07T11:50:00.000+0900",
+        "statusChangedAt": "2026-12-07T11:49:56.112+0900"
       },
       {
         "key": "PME-14369",
@@ -6778,18 +7157,6 @@
         "url": "https://jira.secext.samsung.net/browse/PME-14369",
         "updated": "2026-12-04T12:35:56.000+0900",
         "statusChangedAt": "2026-12-01T19:46:57.973+0900"
-      },
-      {
-        "key": "GMT-24647",
-        "summary": "SMS | Order Stuck in Multiple Status - Nov 21st to Dec 2nd",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/GMT-24647",
-        "updated": "2026-12-03T22:21:11.000+0900",
-        "statusChangedAt": "2026-12-03T22:20:46.833+0900"
       },
       {
         "key": "JPME-2348",
@@ -6814,18 +7181,6 @@
         "url": "https://jira.secext.samsung.net/browse/GMT-24637",
         "updated": "2026-12-03T18:38:18.000+0900",
         "statusChangedAt": "2026-12-03T18:36:27.633+0900"
-      },
-      {
-        "key": "GMT-24292",
-        "summary": "SMS_AU2 | full-vnEaRetailIndex-cronJob | ABORTED",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/GMT-24292",
-        "updated": "2026-11-30T02:40:29.000+0900",
-        "statusChangedAt": "2026-11-30T02:40:21.626+0900"
       },
       {
         "key": "GMT-24342",
@@ -6866,24 +7221,49 @@
         "statusChangedAt": "2026-09-28T15:10:33.048+0900"
       }
     ],
-    "blocked": [],
+    "blocked": [
+      {
+        "key": "HKHME-6916",
+        "summary": "Update incomplete orders to Completed status - 20261203",
+        "priority": "None",
+        "status": "QA Server Review",
+        "category": "blocked",
+        "reason": "Waiting for QA/review team",
+        "whatToDo": "",
+        "url": "https://jira.secext.samsung.net/browse/HKHME-6916",
+        "updated": "2026-12-07T11:04:16.000+0900",
+        "statusChangedAt": "2026-12-07T11:04:16.632+0900"
+      },
+      {
+        "key": "PME-14353",
+        "summary": "Healthcheck Order Stuck - Singapore - 30/11/2026",
+        "priority": "None",
+        "status": "QA Server Review",
+        "category": "blocked",
+        "reason": "Waiting for QA/review team",
+        "whatToDo": "",
+        "url": "https://jira.secext.samsung.net/browse/PME-14353",
+        "updated": "2026-12-07T11:05:33.000+0900",
+        "statusChangedAt": "2026-12-07T11:05:33.960+0900"
+      }
+    ],
     "queued": [],
     "totals": {
-      "zero": 9,
+      "zero": 6,
       "actionable": 1,
-      "blocked": 0,
+      "blocked": 2,
       "queued": 0
     }
   },
   "worklogTotals": {
     "todayHours": 0,
-    "weekHours": 20.5,
+    "weekHours": 0,
     "dailyHours": [
-      6.83,
-      5.83,
-      1.75,
-      3.92,
-      2.17,
+      0,
+      0,
+      0,
+      0,
+      0,
       0,
       0
     ],
@@ -6896,8 +7276,8 @@
       "Sat",
       "Sun"
     ],
-    "weekStart": "2026-11-30",
-    "todayIndex": 5
+    "weekStart": "2026-12-07",
+    "todayIndex": 0
   },
   "tempoApproval": {
     "status": "open",
@@ -6923,10 +7303,111 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "TWME-7564",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85897,
+        "targetDate": "2026-12-07T10:06:41.735000001Z"
+      },
+      {
+        "key": "TWME-7564",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 423604,
+        "targetDate": "2026-12-11T10:07:09.391000005Z"
+      },
+      {
+        "key": "PME-14353",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:50:52.036000001Z"
+      },
+      {
+        "key": "PME-14353",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 2520001,
+        "targetDate": "2027-01-13T13:03:21.636000030Z"
+      },
+      {
+        "key": "HKHME-6916",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85694,
+        "targetDate": "2026-12-04T10:46:25.321000001Z"
+      },
+      {
+        "key": "HKHME-6916",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 1280817,
+        "targetDate": "2026-12-24T10:47:41.943000015Z"
+      },
+      {
+        "key": "PME-14369",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86082,
+        "targetDate": "2026-12-02T10:41:40.942000001Z"
+      },
+      {
+        "key": "PME-14369",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 98376,
+        "targetDate": "2026-12-08T10:41:40.942000005Z"
+      },
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Response (GMT+9)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86113,
+        "targetDate": "2026-12-04T12:11:35.072000001Z"
+      },
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Resolution (GMT+9)",
+        "slaStatus": "STILL",
+        "remainingDuration": 276570,
+        "targetDate": "2026-12-10T12:11:35.072000005Z"
+      },
+      {
+        "key": "GMT-24637",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86321,
+        "targetDate": "2026-12-04T09:35:08.716000001Z"
+      },
+      {
+        "key": "GMT-24637",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1131184,
+        "targetDate": "2026-12-24T09:35:08.716000015Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T18:30:00.000000001Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 40075,
+        "targetDate": "2026-12-07T18:30:00.000000005Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 1h on SAM-18531, 0.58h on VNME-30891, 0.58h on TWME-7564\nToday: PME-14380, VNME-30821, PME-14369, GMT-24647, JPME-2348\nBlockers: none"
+    "standupText": "Yesterday: no worklogs\nToday: TWME-7564, PME-14369, JPME-2348, GMT-24637, GMT-24342\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
