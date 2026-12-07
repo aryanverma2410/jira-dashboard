@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T14:50:40.854Z",
+  "generatedAt": "2026-12-07T14:51:25.390Z",
   "totalTickets": 12,
   "tickets": [
     {
@@ -33,9 +33,15 @@
         }
       ],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-12-07T14:02:36.573Z"
+        "status": "found",
+        "excerpt": "Healthcheck | Order Stuck - 07/12/26\r\nGenerated: 2026-12-07T18:45:00Z\r\n\r\nIssue:\r\nOrder TH261205-03601201 (Thailand, created 2026-12-06 10:48:50 UTC, total 60,697 THB) is stuck at FRAUD_CHECKED status. The order process (order-process-v25-71) is in FAILED state with endMessage \"Order failed.\" The order has no consignments, no fraud check case ID, and no fraud check result stored, indicating the external fraud check service call never completed successfully.\r\n\r\nRCA:\r\nThe process task logs (VERIFIED via HAC FlexibleSearch on PROD) show that the fraudCheckExternal action returned NOK. All other 11 actions in the order process completed successfully (fraudCheck=OK, checkOrder=OK, sendOrderAcknowledgementEmail=OK, etc.), and only fraudCheckExternal failed.\r\n\r\nThe fraudCheckExternal action is handled by FraudCheckOrderExternalAction.java (com.samsung.toko.fulfilmentprocess.actions.order). This action calls the external MSA fraud check service via tokoFraudService.fraudCheckExternal(countryIso3, order). When the MSA service returns a null, empty, or otherwise invalid response, the isInvalidResponse() method returns true, and the action returns Transition.NOK.\r\n\r\nIn the order-process-v25 process definition XML, the NOK transition from fraudCheckExternal goes directly to the \"failed\" state, which sets the process endMessage to \"Order failed.\" and terminates the process. The order remains at FRAUD_CHECKED status with no fraud case ID or result stored — confirming the fraud check service call failed before any response data was persisted.\r\n\r\nThe BusinessProcessParameter table has 0 entries for this process (VERIFIED via HAC), meaning no error stack traces were stored. This is consistent with the code path: the isInvalidResponse check returns NOK directly without throwing an exception, so no stack trace is captured.\r\n\r\nThis is a known recurring pattern across all Samsung Toko markets — 496 similar resolved tickets exist in Jira for orders errored at fraudCheckExternal. The MSA fraud service intermittently returns invalid responses (connection timeout, null response, or empty array), causing the order process to fail at this action.\r\n\r\nRoot cause pattern: fraudCheckExternal — MSA fraud service returned invalid/null response, causing NOK transition to failed state.\r\n\r\nPossible remediation:\r\nRetrigger the order process from the fraudCheckExternal action. This is a well-established remediation pattern with an approved reusable PC ticket:\r\n\r\n1. PC-57693 (Closed, REUSABLE) — \"Retriggering orders errored at fraudCheckExternal from same action state\" — approved by Abhik Sen and Vamseedhara Reddy Dhonadula, tested in staging. Labels: FraudCheckExternal, c=order_remediation, sc=remediate.\r\n\r\n2. The remediation involves restarting the order-process-v25-71 from the fraudCheckExternal action node, which will re-attempt the MSA fraud check call. If the MSA service is healthy, the call will succeed and the process will continue normally to waitForFraudCheckResult.\r\n\r\n3. Alternative reusable ticket: PC-54387 (Closed, mine) — \"Retrigger fraudCheckExternal for MSA unauthorized orders\" — specifically for MSA-related fraud check failures.\r\n\r\nSteps:\r\n- Reuse PC-57693's script, update the order list to include TH261205-03601201 and reference THAME-18634\r\n- Run the script on PROD HAC under the PC-57693 ITGC approval\r\n- Verify the order process moves from FAILED to RUNNING state and progresses past fraudCheckExternal\r\n- Monitor for the FraudCheckExternalResultVerified event to confirm the external fraud check completed\r\n\r\nNote: Kibana logs were not available in this session (Kibana MCP was not probed due to cookie bridge unavailability). The root cause is established from DB state (process task logs showing fraudCheckExternal=NOK) and code trace (FraudCheckOrderExternalAction.isInvalidResponse → NOK → failed state). If Kibana becomes available, search for \"TH261205-03601201\" AND \"fraudCheckExternal\" to confirm the exact MSA error (timeout vs null response).",
+        "sections": {
+          "issue": "Order TH261205-03601201 (Thailand, created 2026-12-06 10:48:50 UTC, total 60,697 THB) is stuck at FRAUD_CHECKED status. The order process (order-process-v25-71) is in FAILED state with endMessage \"Order failed.\" The order has no consignments, no fraud check case ID, and no fraud check result stored, indicating the external fraud check service call never completed successfully.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-07T14:51:13.930Z"
       }
     },
     {
@@ -431,13 +437,13 @@
       "created": "2026-09-28T14:44:48.000+0900",
       "statusChangedAt": "2026-09-28T15:10:33.048+0900",
       "assignedToMeAt": "",
-      "description": "Hi Team,\n\n \n\nEnv: STG2 Env\n\nBackground:\n\nBelow STG order placed to test Multiple SC+ services per order. \n\nThe order was processed to completed. However, we noticed the payment details token of the 2nd service when updated in my-orders page has not changed, though the \"Payment Info\" field got update",
+      "description": "Hi Team,\n\n��\n\nEnv: STG2 Env\n\nBackground:\n\nBelow STG order placed to test Multiple SC+ services per order. \n\nThe order was processed to completed. However, we noticed the payment details token of the 2nd service when updated in my-orders page has not changed, though the \"Payment Info\" field got updat",
       "commentsCount": 9,
       "recentComments": [
         {
           "author": "Talib Raza Zaidi",
           "date": "2026-11-06T21:23:01.146+0900",
-          "snippet": "Hi ~@email,\n\n \n\nPlease proceed to fix it in STG2 and let us know, we will test and let you know.\n\n \n\nRegards\n\nTalib"
+          "snippet": "Hi ~@email,\n\n��\n\nPlease proceed to fix it in STG2 and let us know, we will test and let you know.\n\n \n\nRegards\n\nTalib"
         },
         {
           "author": "Aryan Verma",
@@ -446,7 +452,7 @@
         }
       ],
       "lastCommentBy": "Talib Raza Zaidi",
-      "lastCommentSnippet": "Hi ~@email,\n\n \n\nPlease proceed to fix it in STG2 and let us know, we will test and let you know.\n\n \n\nRegards\n\nTalib",
+      "lastCommentSnippet": "Hi ~@email,\n\n��\n\nPlease proceed to fix it in STG2 and let us know, we will test and let you know.\n\n \n\nRegards\n\nTalib",
       "lastCommentDate": "2026-11-06T21:23:01.146+0900",
       "url": "https://jira.secext.samsung.net/browse/RT-722599",
       "linkedTickets": [],
@@ -657,7 +663,7 @@
       }
     ],
     "pid": 18116,
-    "uptime": 26953,
+    "uptime": 26993,
     "failures": 0,
     "activeJobCount": 1,
     "jobs": [
@@ -666,7 +672,7 @@
         "issueTitle": "Investigate ticket THAME-18634",
         "snippet": "Auto-triggered investigation for new ticket THAME-18634.\n\nTicket: THAME-18634\nSummary: Healthcheck | Order Stuck -07/12/",
         "pid": 33628,
-        "elapsed": 3037
+        "elapsed": 3077
       }
     ],
     "startTime": "2026-12-07T07:21:28.181Z",
@@ -677,7 +683,7 @@
       {
         "pid": 19684,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 44122,
+        "ageSeconds": 44165,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -687,7 +693,7 @@
       {
         "pid": 14892,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 44109,
+        "ageSeconds": 44152,
         "status": "running",
         "isChild": false,
         "taskSummary": "how to remediate and create a script eith old itgc",
@@ -697,7 +703,7 @@
       {
         "pid": 16708,
         "cwd": "c:\\windows",
-        "ageSeconds": 44106,
+        "ageSeconds": 44149,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -707,7 +713,7 @@
       {
         "pid": 17852,
         "cwd": "c:\\users\\aryan.v1\\.gemini\\tmp\\aryan-v1",
-        "ageSeconds": 44103,
+        "ageSeconds": 44146,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -7281,11 +7287,11 @@
         "lastOutput": "Starting the investigation workflow for VNME-30912. Let me begin with Phase 0 pre-flight checks.Good - learnings loaded, lock file already exists, no cache file yet. Now fetching the Jira ticket and checking MCP availability in parallel.Can't access the bin directory directly for grep. Let me fetch the Jira ticket and run the DB scripts via shell commands.Now launching parallel investigations for both orders. Running DB diagnostics and error checks for both orders, plus Jira cross-reference sear"
       }
     },
-    "bridgeLogTail": "[2026-12-07T14:50:09.198Z] aipro stderr for #1580: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-12-07T14:50:10.202Z] STDOUT data for #1580: 124 bytes\n[2026-12-07T14:50:10.212Z] LIVE events write for #1580: 274 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1580.txt\n[2026-12-07T14:50:14.209Z] STDOUT data for #1580: 522 bytes\n[2026-12-07T14:50:14.220Z] LIVE events write for #1580: 275 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1580.txt\n[2026-12-07T14:50:14.224Z] STDOUT data for #1580: 555 bytes\n[2026-12-07T14:50:14.234Z] LIVE events write for #1580: 276 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1580.txt",
+    "bridgeLogTail": "[2026-12-07T14:51:10.078Z] STDOUT data for #1580: 230 bytes\n[2026-12-07T14:51:10.091Z] LIVE events write for #1580: 386 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1580.txt\n[2026-12-07T14:51:10.095Z] STDOUT data for #1580: 109 bytes\n[2026-12-07T14:51:10.106Z] LIVE events write for #1580: 387 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1580.txt\n[2026-12-07T14:51:10.112Z] STDOUT data for #1580: 115 bytes\n[2026-12-07T14:51:10.124Z] LIVE events write for #1580: 388 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1580.txt\n[2026-12-07T14:51:10.129Z] STDOUT data for #1580: 221 bytes\n[2026-12-07T14:51:10.141Z] LIVE events write for #1580: 390 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1580.txt\n[2026-12-07T14:51:10.146Z] STDOUT data for #1580: 251 bytes\n[2026-12-07T14:51:10.157Z] LIVE events write for #1580: 392 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1580.txt\n[2026-12-07T14:51:10.162Z] STDOUT data for #1580: 112 bytes\n[2026-12-07T14:51:10.176Z] LIVE events write for #1580: 393 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1580.txt\n[2026-12-07T14:51:13.885Z] STDOUT data for #1580: 4271 bytes\n[2026-12-07T14:51:13.896Z] LIVE events write for #1580: 394 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1580.txt\n[2026-12-07T14:51:13.954Z] STDOUT data for #1580: 124 bytes\n[2026-12-07T14:51:13.966Z] LIVE events write for #1580: 395 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1580.txt\n[2026-12-07T14:51:22.409Z] STDOUT data for #1580: 435 bytes\n[2026-12-07T14:51:22.421Z] LIVE events write for #1580: 396 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1580.txt\n[2026-12-07T14:51:22.426Z] STDOUT data for #1580: 6891 bytes\n[2026-12-07T14:51:22.438Z] LIVE events write for #1580: 397 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1580.txt",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-12-07T14:37:54.814Z",
-      "ageMs": 772403
+      "ageMs": 813897
     },
     "watchdogLogTail": "[2026-12-07T14:35:40.145Z] DUPLICATE jira-dashboard-server detected: PID 36688 — killing\n[2026-12-07T14:37:23.217Z] DASHBOARD RESTART NEEDED: Dashboard heartbeat is stale (31s old)\n[2026-12-07T14:37:26.873Z] Killed dashboard PID 29648\n[2026-12-07T14:37:37.733Z] DASHBOARD RESTART NEEDED: Dashboard heartbeat is stale (45s old)\n[2026-12-07T14:37:40.780Z] Could not kill dashboard PID 29648: Command failed: taskkill /PID 29648 /F /T\n[2026-12-07T14:37:40.781Z] Starting jira-dashboard-server.js...\n[2026-12-07T14:37:40.953Z] Dashboard started with PID 36360 (restart #10, 5 in last hour)\n[2026-12-07T14:37:48.796Z] Starting jira-dashboard-server.js...\n[2026-12-07T14:37:49.137Z] Dashboard started with PID 33200 (restart #11, 6 in last hour)\n[2026-12-07T14:37:54.813Z] DUPLICATE jira-dashboard-server detected: PID 36360 — killing",
     "jobOutputs": {}
@@ -7295,7 +7301,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-07T14:49:52.890Z",
+      "lastCheck": "2026-12-07T14:50:53.285Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7304,18 +7310,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-07T14:49:52.890Z",
+      "lastCheck": "2026-12-07T14:50:53.285Z",
       "downSince": "2026-12-07T14:37:50.690Z",
-      "downDuration": 722200,
+      "downDuration": 782595,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-07T14:49:52.890Z",
+      "lastCheck": "2026-12-07T14:50:53.285Z",
       "downSince": "2026-12-07T14:37:50.690Z",
-      "downDuration": 722200,
+      "downDuration": 782595,
       "alert": true
     }
   ],
@@ -7561,7 +7567,150 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "THAME-18634",
+        "slaName": "Maintenance Response (GMT+7)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 84389,
+        "targetDate": "2026-12-08T13:24:44.150000001Z"
+      },
+      {
+        "key": "THAME-18634",
+        "slaName": "Maintenance Resolution (GMT+7)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1290799,
+        "targetDate": "2026-12-29T13:24:44.150000015Z"
+      },
+      {
+        "key": "VNME-30912",
+        "slaName": "Maintenance Response (GMT+7)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 84782,
+        "targetDate": "2026-12-08T13:31:20.509000001Z"
+      },
+      {
+        "key": "VNME-30912",
+        "slaName": "Maintenance Resolution (GMT+7)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2587195,
+        "targetDate": "2027-01-20T13:31:20.509000030Z"
+      },
+      {
+        "key": "TWME-7566",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86275,
+        "targetDate": "2026-12-08T10:03:02.414000001Z"
+      },
+      {
+        "key": "TWME-7566",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 414697,
+        "targetDate": "2026-12-14T10:03:02.414000005Z"
+      },
+      {
+        "key": "SPHME-14222",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:50:46.700000001Z"
+      },
+      {
+        "key": "SPHME-14222",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2568090,
+        "targetDate": "2027-01-20T08:12:54.689000035Z"
+      },
+      {
+        "key": "TWME-7564",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85897,
+        "targetDate": "2026-12-07T10:06:41.735000001Z"
+      },
+      {
+        "key": "TWME-7564",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 423604,
+        "targetDate": "2026-12-11T10:07:09.391000005Z"
+      },
+      {
+        "key": "HKHME-6924",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 84925,
+        "targetDate": "2026-12-08T13:33:48.120000001Z"
+      },
+      {
+        "key": "HKHME-6924",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1291343,
+        "targetDate": "2026-12-29T13:33:48.120000015Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T18:30:00.000000001Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 13115,
+        "targetDate": "2026-12-07T18:30:00.000000005Z"
+      },
+      {
+        "key": "HKHME-6916",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85694,
+        "targetDate": "2026-12-04T10:46:25.321000001Z"
+      },
+      {
+        "key": "HKHME-6916",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 1280817,
+        "targetDate": "2026-12-24T10:47:41.943000015Z"
+      },
+      {
+        "key": "PME-14353",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:50:52.036000001Z"
+      },
+      {
+        "key": "PME-14353",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 2520001,
+        "targetDate": "2027-01-13T13:03:21.636000030Z"
+      },
+      {
+        "key": "PME-14369",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86082,
+        "targetDate": "2026-12-02T10:41:40.942000001Z"
+      },
+      {
+        "key": "PME-14369",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 71415,
+        "targetDate": "2026-12-08T10:41:40.942000005Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: no worklogs\nToday: THAME-18634, VNME-30912, HKHME-6924, TWME-7566, SPHME-14222\nBlockers: none"
