@@ -1,7 +1,60 @@
 {
-  "generatedAt": "2026-12-07T03:42:38.369Z",
+  "generatedAt": "2026-12-07T03:43:27.278Z",
   "totalTickets": 9,
   "tickets": [
+    {
+      "key": "HKHME-6916",
+      "summary": "Update incomplete orders to Completed status - 20261203",
+      "status": "QA Server Review",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Hong Kong Maintenance & Enhancements",
+      "projectKey": "HKHME",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-12-07T18:13:21.000+0900",
+      "created": "2026-12-03T19:45:44.000+0900",
+      "statusChangedAt": "2026-12-07T11:04:16.632+0900",
+      "assignedToMeAt": "",
+      "description": "Hi team,\n\nWe are working with Order Hub team to check all incomplete orders that were placed in Nov 2026,  but order status is still not updated to Completed. \n\nOrder List:\nPlease update below orders' status to Completed {}with sending Order Completion Email{}{}:{}\nHK261103-91095774 \nHK261120-981765",
+      "commentsCount": 3,
+      "recentComments": [
+        {
+          "author": "Aryan Verma",
+          "date": "2026-12-07T18:13:21.431+0900",
+          "snippet": "Hi Rayson,\n\nThanks for confirming that SMC-HK-NPC-PREM-1998 is already registered in the SC+ server.\n\nSince the registration is already done on the SC+ server side, can we just update the SMC status to UPDATED in Hybris without triggering the activation flow? The external service is in ERROR, so ret"
+        },
+        {
+          "author": "Rayson Hung",
+          "date": "2026-12-04T11:08:11.949+0900",
+          "snippet": "Hi ~@email \n\nFor order HK261120-98176528, we checked SC+ SMC-HK-NPC-PREM-1998 is in ERROR status, can you help to check error?\n\nMeanwhile, we checked with SC+ server team and confirmed that SMC-HK-NPC-PREM-1998 is registered in SC+ server, please help to update SC+ status to UPDATED, thank you.\n\n!im"
+        }
+      ],
+      "lastCommentBy": "Aryan Verma",
+      "lastCommentSnippet": "Hi Rayson,\n\nThanks for confirming that SMC-HK-NPC-PREM-1998 is already registered in the SC+ server.\n\nSince the registration is already done on the SC+ server side, can we just update the SMC status to UPDATED in Hybris without triggering the activation flow? The external service is in ERROR, so ret",
+      "lastCommentDate": "2026-12-07T18:13:21.431+0900",
+      "url": "https://jira.secext.samsung.net/browse/HKHME-6916",
+      "linkedTickets": [
+        {
+          "key": "HKHME-6730",
+          "summary": "Update incomplete orders to Completed status - 20261014",
+          "status": "Closed",
+          "statusCategory": "Done",
+          "relation": "clones",
+          "assignee": null
+        }
+      ],
+      "solution": {
+        "status": "found",
+        "excerpt": "**Generated:** 2026-12-05T20:00:00+0530\r\n\r\nIssue:\r\nTwo Hong Kong orders (HK261103-91095774 and HK261120-98176528) are stuck in SHIPPED status despite all consignments being marked COMPLETED in the database and physical fulfilment being complete (GERP SO/DO numbers populated, tracking IDs present). The order process (order-process-v25-69) is looping at the isProcessCompleted action because child and consignment processes are in ERROR state, preventing the order from transitioning to COMPLETED.\r\n\r\nRCA:\r\nFor HK261103-91095774, the consignment process HK261103-91095774_1 is in ERROR state. The last action isShippingPreparationDone returned NOK on 2026-11-09. The consignment is marked COMPLETED in the database but the process never reached SUCCEEDED. This blocks the order process from detecting all consignment processes as complete.\r\n\r\nFor HK261120-98176528, the order process child _1 (spawned by splitOrder for one consignment) is in ERROR state with endMessage \"All went wrong.\" The last action processExternalServices returned NOK on 2026-11-23. This similarly prevents the order process isProcessCompleted check from passing.\r\n\r\nIn both cases, the consignments have already been delivered — GERP SO and DO numbers are populated, tracking IDs are present for order 2. The physical fulfilment is complete. The issue is a process engine synchronisation gap where the consignment and child processes entered ERROR but the consignments were already marked COMPLETED in the database. The order process cannot detect all consignment processes as complete while these ERROR-state processes remain unresolved.\r\n\r\nPossible remediation:\r\nReuse existing approved PC ticket PC-52596 (SAME-3931) which has a reusable script for pushing SHIPPED orders to COMPLETED. The original script suppresses the order completion email, but the reporter has requested the email to be sent, so the script should be adapted to not suppress notifications.\r\n\r\nThe remediation script will:\r\n1. Restart the ERROR-state consignment process for HK261103-91095774 from isShippedComplete action\r\n2. Restart the ERROR-state child process _1 for HK261120-98176528 from the processExternalServices action\r\n3. Restart the main order process from the \"success\" action for both orders\r\n4. This will set the order to COMPLETED and trigger the order completion email\r\n\r\nScript filename: script-HKHME-6916-push-to-completed.groovy\r\n\r\nNote: PROD HAC authentication was unavailable during this re-investigation (password expired). The RCA is based on the original investigation from 2026-12-03 which included full DB verification via flexi-order-full.cjs for both orders. Fresh DB verification should be performed before executing the remediation script to confirm the orders have not progressed since the original investigation.",
+        "sections": {
+          "issue": "Two Hong Kong orders (HK261103-91095774 and HK261120-98176528) are stuck in SHIPPED status despite all consignments being marked COMPLETED in the database and physical fulfilment being complete (GERP SO/DO numbers populated, tracking IDs present). The order process (order-process-v25-69) is looping at the isProcessCompleted action because child and consignment processes are in ERROR state, preventing the order from transitioning to COMPLETED.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-05T04:03:17.982Z"
+      }
+    },
     {
       "key": "TWME-7564",
       "summary": "Order remediation",
@@ -88,59 +141,6 @@
         },
         "source": "RCA MD",
         "foundAt": "2026-11-30T13:30:57.008Z"
-      }
-    },
-    {
-      "key": "HKHME-6916",
-      "summary": "Update incomplete orders to Completed status - 20261203",
-      "status": "QA Server Review",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Hong Kong Maintenance & Enhancements",
-      "projectKey": "HKHME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-12-07T11:04:16.000+0900",
-      "created": "2026-12-03T19:45:44.000+0900",
-      "statusChangedAt": "2026-12-07T11:04:16.632+0900",
-      "assignedToMeAt": "",
-      "description": "Hi team,\n\nWe are working with Order Hub team to check all incomplete orders that were placed in Nov 2026,  but order status is still not updated to Completed. \n\nOrder List:\nPlease update below orders' status to Completed {}with sending Order Completion Email{}{}:{}\nHK261103-91095774 \nHK261120-981765",
-      "commentsCount": 2,
-      "recentComments": [
-        {
-          "author": "Rayson Hung",
-          "date": "2026-12-04T11:08:11.949+0900",
-          "snippet": "Hi ~@email \n\nFor order HK261120-98176528, we checked SC+ SMC-HK-NPC-PREM-1998 is in ERROR status, can you help to check error?\n\nMeanwhile, we checked with SC+ server team and confirmed that SMC-HK-NPC-PREM-1998 is registered in SC+ server, please help to update SC+ status to UPDATED, thank you.\n\n!im"
-        },
-        {
-          "author": "Aryan Verma",
-          "date": "2026-12-03T23:58:08.815+0900",
-          "snippet": "Hi ~@email ,\n\nBoth orders have been updated to COMPLETED with order completion email sent.\n\n||Order||Status||Order Completion Email||\n|HK261103-91095774|COMPLETED|Sent|\n|HK261120-98176528|COMPLETED|Sent|\n\nRemediation executed under PC-52596.\n\nRegards\n\nAryan"
-        }
-      ],
-      "lastCommentBy": "Rayson Hung",
-      "lastCommentSnippet": "Hi ~@email \n\nFor order HK261120-98176528, we checked SC+ SMC-HK-NPC-PREM-1998 is in ERROR status, can you help to check error?\n\nMeanwhile, we checked with SC+ server team and confirmed that SMC-HK-NPC-PREM-1998 is registered in SC+ server, please help to update SC+ status to UPDATED, thank you.\n\n!im",
-      "lastCommentDate": "2026-12-04T11:08:11.949+0900",
-      "url": "https://jira.secext.samsung.net/browse/HKHME-6916",
-      "linkedTickets": [
-        {
-          "key": "HKHME-6730",
-          "summary": "Update incomplete orders to Completed status - 20261014",
-          "status": "Closed",
-          "statusCategory": "Done",
-          "relation": "clones",
-          "assignee": null
-        }
-      ],
-      "solution": {
-        "status": "found",
-        "excerpt": "**Generated:** 2026-12-05T20:00:00+0530\r\n\r\nIssue:\r\nTwo Hong Kong orders (HK261103-91095774 and HK261120-98176528) are stuck in SHIPPED status despite all consignments being marked COMPLETED in the database and physical fulfilment being complete (GERP SO/DO numbers populated, tracking IDs present). The order process (order-process-v25-69) is looping at the isProcessCompleted action because child and consignment processes are in ERROR state, preventing the order from transitioning to COMPLETED.\r\n\r\nRCA:\r\nFor HK261103-91095774, the consignment process HK261103-91095774_1 is in ERROR state. The last action isShippingPreparationDone returned NOK on 2026-11-09. The consignment is marked COMPLETED in the database but the process never reached SUCCEEDED. This blocks the order process from detecting all consignment processes as complete.\r\n\r\nFor HK261120-98176528, the order process child _1 (spawned by splitOrder for one consignment) is in ERROR state with endMessage \"All went wrong.\" The last action processExternalServices returned NOK on 2026-11-23. This similarly prevents the order process isProcessCompleted check from passing.\r\n\r\nIn both cases, the consignments have already been delivered — GERP SO and DO numbers are populated, tracking IDs are present for order 2. The physical fulfilment is complete. The issue is a process engine synchronisation gap where the consignment and child processes entered ERROR but the consignments were already marked COMPLETED in the database. The order process cannot detect all consignment processes as complete while these ERROR-state processes remain unresolved.\r\n\r\nPossible remediation:\r\nReuse existing approved PC ticket PC-52596 (SAME-3931) which has a reusable script for pushing SHIPPED orders to COMPLETED. The original script suppresses the order completion email, but the reporter has requested the email to be sent, so the script should be adapted to not suppress notifications.\r\n\r\nThe remediation script will:\r\n1. Restart the ERROR-state consignment process for HK261103-91095774 from isShippedComplete action\r\n2. Restart the ERROR-state child process _1 for HK261120-98176528 from the processExternalServices action\r\n3. Restart the main order process from the \"success\" action for both orders\r\n4. This will set the order to COMPLETED and trigger the order completion email\r\n\r\nScript filename: script-HKHME-6916-push-to-completed.groovy\r\n\r\nNote: PROD HAC authentication was unavailable during this re-investigation (password expired). The RCA is based on the original investigation from 2026-12-03 which included full DB verification via flexi-order-full.cjs for both orders. Fresh DB verification should be performed before executing the remediation script to confirm the orders have not progressed since the original investigation.",
-        "sections": {
-          "issue": "Two Hong Kong orders (HK261103-91095774 and HK261120-98176528) are stuck in SHIPPED status despite all consignments being marked COMPLETED in the database and physical fulfilment being complete (GERP SO/DO numbers populated, tracking IDs present). The order process (order-process-v25-69) is looping at the isProcessCompleted action because child and consignment processes are in ERROR state, preventing the order from transitioning to COMPLETED.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-12-05T04:03:17.982Z"
       }
     },
     {
@@ -543,7 +543,7 @@
       }
     ],
     "pid": 18116,
-    "uptime": 6672,
+    "uptime": 6717,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
@@ -7064,7 +7064,7 @@
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-12-07T01:51:32.379Z",
-      "ageMs": 6676327
+      "ageMs": 6725528
     },
     "watchdogLogTail": "[2026-12-07T07:21:27.641Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-07T07:21:27.649Z] Bridge not running. Starting fresh.\n[2026-12-07T07:21:27.651Z] Starting bridge.js...\n[2026-12-07T07:21:27.826Z] Bridge started with PID 18116 (restart #1, 1 in last hour)\n[2026-12-07T07:21:27.832Z] Dashboard not running. Starting fresh.\n[2026-12-07T07:21:27.838Z] Starting jira-dashboard-server.js...\n[2026-12-07T07:21:28.021Z] Dashboard started with PID 19332 (restart #1, 1 in last hour)\n[2026-12-07T07:21:31.103Z] Clock sync: Checking drift against Jira server...\n[2026-12-07T07:21:31.489Z] Clock sync: VDI hw=2026-12-07T12:51:31.489Z Jira=2026-12-07T07:21:31.000Z drift=-19800s\n[2026-12-07T01:51:32.378Z] Clock sync: ADJUSTED by -19800s. Clock set to 2026-12-07 07:21:31"
   },
@@ -7073,7 +7073,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-07T03:41:44.164Z",
+      "lastCheck": "2026-12-07T03:42:50.841Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7082,18 +7082,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-07T03:41:44.164Z",
+      "lastCheck": "2026-12-07T03:42:50.841Z",
       "downSince": "2026-12-07T07:21:29.235Z",
-      "downDuration": -13185071,
+      "downDuration": -13118394,
       "alert": false
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-07T03:41:44.164Z",
+      "lastCheck": "2026-12-07T03:42:50.841Z",
       "downSince": "2026-12-07T07:21:29.235Z",
-      "downDuration": -13185071,
+      "downDuration": -13118394,
       "alert": false
     }
   ],
@@ -7231,7 +7231,7 @@
         "reason": "Waiting for QA/review team",
         "whatToDo": "",
         "url": "https://jira.secext.samsung.net/browse/HKHME-6916",
-        "updated": "2026-12-07T11:04:16.000+0900",
+        "updated": "2026-12-07T18:13:21.000+0900",
         "statusChangedAt": "2026-12-07T11:04:16.632+0900"
       },
       {
@@ -7303,7 +7303,108 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "TWME-7564",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85897,
+        "targetDate": "2026-12-07T10:06:41.735000001Z"
+      },
+      {
+        "key": "TWME-7564",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 423604,
+        "targetDate": "2026-12-11T10:07:09.391000005Z"
+      },
+      {
+        "key": "HKHME-6916",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85694,
+        "targetDate": "2026-12-04T10:46:25.321000001Z"
+      },
+      {
+        "key": "HKHME-6916",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 1280817,
+        "targetDate": "2026-12-24T10:47:41.943000015Z"
+      },
+      {
+        "key": "GMT-24637",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86321,
+        "targetDate": "2026-12-04T09:35:08.716000001Z"
+      },
+      {
+        "key": "GMT-24637",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1124500,
+        "targetDate": "2026-12-24T09:35:08.716000015Z"
+      },
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Response (GMT+9)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86113,
+        "targetDate": "2026-12-04T12:11:35.072000001Z"
+      },
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Resolution (GMT+9)",
+        "slaStatus": "STILL",
+        "remainingDuration": 269886,
+        "targetDate": "2026-12-10T12:11:35.072000005Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T18:30:00.000000001Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 33391,
+        "targetDate": "2026-12-07T18:30:00.000000005Z"
+      },
+      {
+        "key": "PME-14369",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86082,
+        "targetDate": "2026-12-02T10:41:40.942000001Z"
+      },
+      {
+        "key": "PME-14369",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 91692,
+        "targetDate": "2026-12-08T10:41:40.942000005Z"
+      },
+      {
+        "key": "PME-14353",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:50:52.036000001Z"
+      },
+      {
+        "key": "PME-14353",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 2520001,
+        "targetDate": "2027-01-13T13:03:21.636000030Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: no worklogs\nToday: TWME-7564, PME-14369, JPME-2348, GMT-24637, GMT-24342\nBlockers: none"
