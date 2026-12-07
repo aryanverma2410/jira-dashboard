@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T14:24:53.111Z",
+  "generatedAt": "2026-12-07T14:25:42.875Z",
   "totalTickets": 12,
   "tickets": [
     {
@@ -69,9 +69,15 @@
         }
       ],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-12-07T13:59:56.111Z"
+        "status": "found",
+        "excerpt": "Healthcheck orders stuck 07/12/26\r\nGenerated: 2026-12-07T00:00:00Z\r\n\r\nIssue:\r\nTwo Vietnam-region orders are stuck on the Hybris platform. VN261207-03954895 is in REFUND_FAILED status with its order process in FAILED state. VN261207-04064157 is in PAYMENT_CAPTURED status with its order process in ERROR state at the splitOrder action, with the endMessage indicating a MandatoryAttributesValidator failure for missing warehouse on an unsaved ConsignmentModel.\r\n\r\nRCA:\r\nVN261207-04064157 (splitOrder ERROR):\r\nThe order process failed at the splitOrder action node. The endMessage shows de.hybris.platform.servicelayer.interceptor.impl.MandatoryAttributesValidator rejecting the creation of a new ConsignmentModel because the warehouse attribute is null. During the splitOrder action, the order process engine attempts to create consignments by assigning each order entry to a warehouse. If the warehouse resolution logic cannot find a valid warehouse for one or more order entries (due to out-of-stock conditions, missing warehouse configuration for the product/store combination, or missing stock level data), the consignment is created without a warehouse reference. The MandatoryAttributesValidator interceptor then fires before save, rejecting the model because warehouse is a mandatory attribute on ConsignmentModel. This is a recurring pattern for VN-region orders — the same splitOrder ERROR with missing warehouse was seen and remediated in VNME-30761 (VN261126-00667285, VN261125-99937956) and VNME-30821 (VN261130-02064327). In those cases, the VN team updated stock in the warehouse and the order was then pushed forward by restarting the order process from splitOrder. The root cause is stock/warehouse configuration — the products on this order do not have available stock assigned to a warehouse that serves the Vietnam basestore, so the consignment creation fails.\r\n\r\nVN261207-03954895 (REFUND_FAILED, process FAILED):\r\nThe order is in REFUND_FAILED status with the order process in FAILED state. The ticket description does not include the endMessage or errorStackTrace for this order, so the specific failure point cannot be determined from the ticket alone. Based on cross-referenced VNME tickets with REFUND_FAILED orders (VNME-24127, VNME-25698, VNME-23842), the most common root causes for REFUND_FAILED in the VN region are: (1) the return-refund process failed because NERP/GERP did not confirm the return receipt, causing the process to loop at isReturnComplete and eventually fail; (2) the refund financial posting failed due to an I/O error communicating with the payment gateway or GERP; or (3) the order was cancelled but the refund initiation failed because the payment transaction was in an inconsistent state. Without DB verification or Kibana logs (HAC authentication is currently failing), the exact root cause for this order cannot be confirmed. This is a limitation of this investigation.\r\n\r\nPossible remediation:\r\nVN261207-04064157 (splitOrder ERROR):\r\n1. The VN local team needs to update stock for the products on this order in the appropriate warehouse, same as was done for VNME-30761 and VNME-30821.\r\n2. Once stock is confirmed, restart the order process from the splitOrder action node. The reusable script from PC-29526 (Closed, REUSABLE, label sc=scripting) handles this — it finds orders with order-process in ERROR state and calls businessProcessService.restartProcess(orderProcess, \"splitOrder\"). The script needs to be adapted with the VN order code and run under a new PC ticket or the existing PC-29526 reference.\r\n3. Alternatively, the autoheal-smi cronjob (updated in PC-55812 by aryan.v1) now includes splitOrder I/O error retrigger as Case 5, but this specific error is a MandatoryAttributesValidator failure (missing warehouse), not an I/O error. The autoheal may not catch this pattern. Manual stock update + process restart is the confirmed remediation path.\r\n\r\nVN261207-03954895 (REFUND_FAILED):\r\n1. DB verification is required to determine the exact failure point. Once HAC access is restored, run order-error-check.cjs and flexi-order-full.cjs to check the order process endMessage, consignment statuses, return request status, and payment transaction entries.\r\n2. If the root cause is a return-refund process loop (NERP not confirming return), the reusable script from PC-52765 (Closed, REUSABLE) handles return-refund retrigger.\r\n3. If the root cause is a process engine failure, PC-52605 (process-restart, REUSABLE) can restart the failed business process.\r\n4. If the order needs to be cancelled with refund, a cancel-with-refund script would be needed.\r\n\r\nNote: HAC authentication was unavailable during this investigation. DB state could not be verified directly. The RCA for VN261207-04064157 is based on the ticket description endMessage and cross-referenced resolved tickets with the same error pattern. The RCA for VN261207-03954895 is partial — the specific failure point requires DB verification when HAC access is restored.\r\n\r\n## Remediation\r\nReusable PC tickets identified:\r\n- PC-29526 (REUSABLE, Closed) — Script to trigger order process from splitOrder. Restart order process from splitOrder node for orders stuck at ERROR. Adapt with VN261207-04064157 order code.\r\n- PC-52765 (REUSABLE, Closed) — Return refund retrigger for REFUND_FAILED orders.\r\n- PC-52605 (REUSABLE, Closed) — Retrigger business processes stuck at ERROR.\r\n- PC-55812 (REUSABLE, Closed) — Autoheal-smi cronjob update for splitOrder I/O error retrigger (may not cover this MandatoryAttributesValidator error type).",
+        "sections": {
+          "issue": "Two Vietnam-region orders are stuck on the Hybris platform. VN261207-03954895 is in REFUND_FAILED status with its order process in FAILED state. VN261207-04064157 is in PAYMENT_CAPTURED status with its order process in ERROR state at the splitOrder action, with the endMessage indicating a MandatoryAttributesValidator failure for missing warehouse on an unsaved ConsignmentModel.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-07T14:25:16.727Z"
       }
     },
     {
@@ -645,7 +651,7 @@
       }
     ],
     "pid": 18116,
-    "uptime": 25403,
+    "uptime": 25453,
     "failures": 0,
     "activeJobCount": 3,
     "jobs": [
@@ -654,21 +660,21 @@
         "issueTitle": "Investigate ticket HKHME-6924",
         "snippet": "Auto-triggered investigation for new ticket HKHME-6924.\n\nTicket: HKHME-6924\nSummary: Healthcheck Order Stuck 07/12/26\n\nU",
         "pid": 15772,
-        "elapsed": 1525
+        "elapsed": 1575
       },
       {
         "issueNum": 1580,
         "issueTitle": "Investigate ticket THAME-18634",
         "snippet": "Auto-triggered investigation for new ticket THAME-18634.\n\nTicket: THAME-18634\nSummary: Healthcheck | Order Stuck -07/12/",
         "pid": 33628,
-        "elapsed": 1486
+        "elapsed": 1537
       },
       {
         "issueNum": 1581,
         "issueTitle": "Investigate ticket VNME-30912",
         "snippet": "Auto-triggered investigation for new ticket VNME-30912.\n\nTicket: VNME-30912\nSummary: Healthcheck orders stuck 07/12/26\n\n",
         "pid": 27360,
-        "elapsed": 1488
+        "elapsed": 1538
       }
     ],
     "startTime": "2026-12-07T07:21:28.181Z",
@@ -679,7 +685,7 @@
       {
         "pid": 19684,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 42578,
+        "ageSeconds": 42627,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -689,7 +695,7 @@
       {
         "pid": 14892,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 42565,
+        "ageSeconds": 42614,
         "status": "running",
         "isChild": false,
         "taskSummary": "how to remediate and create a script eith old itgc",
@@ -699,7 +705,7 @@
       {
         "pid": 16708,
         "cwd": "c:\\windows",
-        "ageSeconds": 42562,
+        "ageSeconds": 42611,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -709,7 +715,7 @@
       {
         "pid": 17852,
         "cwd": "c:\\users\\aryan.v1\\.gemini\\tmp\\aryan-v1",
-        "ageSeconds": 42559,
+        "ageSeconds": 42608,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -7279,11 +7285,11 @@
         ]
       }
     },
-    "bridgeLogTail": "[2026-12-07T14:24:57.811Z] STDOUT data for #1579: 111 bytes\n[2026-12-07T14:24:57.813Z] LIVE events write for #1579: 99 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1579.txt\n[2026-12-07T14:24:57.820Z] STDOUT data for #1579: 115 bytes\n[2026-12-07T14:24:57.822Z] LIVE events write for #1579: 100 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1579.txt\n[2026-12-07T14:24:57.832Z] STDOUT data for #1579: 109 bytes\n[2026-12-07T14:24:57.834Z] LIVE events write for #1579: 101 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1579.txt\n[2026-12-07T14:24:57.841Z] STDOUT data for #1579: 116 bytes\n[2026-12-07T14:24:57.843Z] LIVE events write for #1579: 102 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1579.txt\n[2026-12-07T14:24:57.850Z] STDOUT data for #1579: 108 bytes\n[2026-12-07T14:24:57.854Z] LIVE events write for #1579: 103 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1579.txt\n[2026-12-07T14:24:57.864Z] STDOUT data for #1579: 110 bytes\n[2026-12-07T14:24:57.866Z] LIVE events write for #1579: 104 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1579.txt\n[2026-12-07T14:24:57.872Z] STDOUT data for #1579: 115 bytes\n[2026-12-07T14:24:57.874Z] LIVE events write for #1579: 105 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1579.txt\n[2026-12-07T14:24:57.879Z] STDOUT data for #1579: 104 bytes\n[2026-12-07T14:24:57.881Z] LIVE events write for #1579: 106 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1579.txt\n[2026-12-07T14:24:58.910Z] STDOUT data for #1579: 887 bytes\n[2026-12-07T14:24:58.912Z] LIVE events write for #1579: 107 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1579.txt\n[2026-12-07T14:24:58.914Z] STDOUT data for #1579: 790 bytes\n[2026-12-07T14:24:58.917Z] LIVE events write for #1579: 109 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1579.txt",
+    "bridgeLogTail": "    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-12-07T14:25:12.397Z] STDOUT data for #1581: 148 bytes\n[2026-12-07T14:25:12.399Z] LIVE events write for #1581: 242 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1581.txt\n[2026-12-07T14:25:12.407Z] STDOUT data for #1581: 121 bytes\n[2026-12-07T14:25:12.409Z] LIVE events write for #1581: 243 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1581.txt\n[2026-12-07T14:25:12.421Z] STDOUT data for #1581: 112 bytes\n[2026-12-07T14:25:12.423Z] LIVE events write for #1581: 244 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1581.txt\n[2026-12-07T14:25:16.671Z] STDOUT data for #1581: 5819 bytes\n[2026-12-07T14:25:16.675Z] LIVE events write for #1581: 245 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1581.txt\n[2026-12-07T14:25:16.773Z] STDOUT data for #1581: 124 bytes\n[2026-12-07T14:25:16.776Z] LIVE events write for #1581: 246 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1581.txt\n[2026-12-07T14:25:18.850Z] STDOUT data for #1581: 159 bytes\n[2026-12-07T14:25:18.852Z] LIVE events write for #1581: 247 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1581.txt\n[2026-12-07T14:25:18.854Z] STDOUT data for #1581: 110 bytes\n[2026-12-07T14:25:18.857Z] LIVE events write for #1581: 248 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1581.txt\n[2026-12-07T14:25:18.866Z] STDOUT data for #1581: 115 bytes\n[2026-12-07T14:25:18.869Z] LIVE events write for #1581: 249 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1581.txt\n[2026-12-07T14:25:24.213Z] STDOUT data for #1581: 6535 bytes\n[2026-12-07T14:25:24.215Z] LIVE events write for #1581: 250 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1581.txt",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-12-07T14:03:26.602Z",
-      "ageMs": 1297126
+      "ageMs": 1347182
     },
     "watchdogLogTail": "[2026-12-07T13:27:40.790Z] DUPLICATE watchdog detected: PID 736 — killing\n[2026-12-07T14:02:16.491Z] DASHBOARD RESTART NEEDED: Dashboard heartbeat is stale (31s old)\n[2026-12-07T14:02:22.474Z] Killed dashboard PID 12068\n[2026-12-07T14:02:39.153Z] DASHBOARD RESTART NEEDED: Dashboard heartbeat is stale (54s old)\n[2026-12-07T14:02:42.760Z] Could not kill dashboard PID 12068: Command failed: taskkill /PID 12068 /F /T\n[2026-12-07T14:02:42.768Z] Starting jira-dashboard-server.js...\n[2026-12-07T14:02:43.049Z] Dashboard started with PID 32272 (restart #6, 1 in last hour)\n[2026-12-07T14:03:08.630Z] Starting jira-dashboard-server.js...\n[2026-12-07T14:03:08.858Z] Dashboard started with PID 30172 (restart #7, 2 in last hour)\n[2026-12-07T14:03:26.598Z] DUPLICATE jira-dashboard-server detected: PID 32272 — killing",
     "jobOutputs": {}
@@ -7293,7 +7299,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-07T14:23:50.293Z",
+      "lastCheck": "2026-12-07T14:24:51.185Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7302,18 +7308,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-07T14:23:50.293Z",
+      "lastCheck": "2026-12-07T14:24:51.185Z",
       "downSince": "2026-12-07T14:03:10.238Z",
-      "downDuration": 1240055,
+      "downDuration": 1300947,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-07T14:23:50.293Z",
+      "lastCheck": "2026-12-07T14:24:51.185Z",
       "downSince": "2026-12-07T14:03:10.238Z",
-      "downDuration": 1240055,
+      "downDuration": 1300947,
       "alert": true
     }
   ],
@@ -7559,7 +7565,150 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "VNME-30912",
+        "slaName": "Maintenance Response (GMT+7)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 84782,
+        "targetDate": "2026-12-08T13:31:20.509000001Z"
+      },
+      {
+        "key": "VNME-30912",
+        "slaName": "Maintenance Resolution (GMT+7)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2588738,
+        "targetDate": "2027-01-20T13:31:20.509000030Z"
+      },
+      {
+        "key": "THAME-18634",
+        "slaName": "Maintenance Response (GMT+7)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 84389,
+        "targetDate": "2026-12-08T13:24:44.150000001Z"
+      },
+      {
+        "key": "THAME-18634",
+        "slaName": "Maintenance Resolution (GMT+7)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1292341,
+        "targetDate": "2026-12-29T13:24:44.150000015Z"
+      },
+      {
+        "key": "HKHME-6916",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85694,
+        "targetDate": "2026-12-04T10:46:25.321000001Z"
+      },
+      {
+        "key": "HKHME-6916",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 1280817,
+        "targetDate": "2026-12-24T10:47:41.943000015Z"
+      },
+      {
+        "key": "HKHME-6924",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 84925,
+        "targetDate": "2026-12-08T13:33:48.120000001Z"
+      },
+      {
+        "key": "HKHME-6924",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1292885,
+        "targetDate": "2026-12-29T13:33:48.120000015Z"
+      },
+      {
+        "key": "TWME-7566",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86275,
+        "targetDate": "2026-12-08T10:03:02.414000001Z"
+      },
+      {
+        "key": "TWME-7566",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 416240,
+        "targetDate": "2026-12-14T10:03:02.414000005Z"
+      },
+      {
+        "key": "PME-14353",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:50:52.036000001Z"
+      },
+      {
+        "key": "PME-14353",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 2520001,
+        "targetDate": "2027-01-13T13:03:21.636000030Z"
+      },
+      {
+        "key": "SPHME-14222",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:50:46.700000001Z"
+      },
+      {
+        "key": "SPHME-14222",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2569632,
+        "targetDate": "2027-01-20T08:12:54.689000035Z"
+      },
+      {
+        "key": "TWME-7564",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85897,
+        "targetDate": "2026-12-07T10:06:41.735000001Z"
+      },
+      {
+        "key": "TWME-7564",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 423604,
+        "targetDate": "2026-12-11T10:07:09.391000005Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T18:30:00.000000001Z"
+      },
+      {
+        "key": "GMT-24342",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 14657,
+        "targetDate": "2026-12-07T18:30:00.000000005Z"
+      },
+      {
+        "key": "PME-14369",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86082,
+        "targetDate": "2026-12-02T10:41:40.942000001Z"
+      },
+      {
+        "key": "PME-14369",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 72958,
+        "targetDate": "2026-12-08T10:41:40.942000005Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: no worklogs\nToday: THAME-18634, VNME-30912, HKHME-6924, TWME-7566, SPHME-14222\nBlockers: none"
