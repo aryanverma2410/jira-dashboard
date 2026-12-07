@@ -1,7 +1,51 @@
 {
-  "generatedAt": "2026-12-07T10:18:10.379Z",
-  "totalTickets": 9,
+  "generatedAt": "2026-12-07T10:18:51.657Z",
+  "totalTickets": 10,
   "tickets": [
+    {
+      "key": "SPHME-14222",
+      "summary": "Healthcheck Order Stuck - Philippines - 30/11/2026",
+      "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Singapore Maintenance & Enhancements",
+      "projectKey": "SPHME",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-12-07T19:18:12.000+0900",
+      "created": "2026-11-30T21:50:44.000+0900",
+      "statusChangedAt": "2026-11-30T21:50:46.700+0900",
+      "assignedToMeAt": "",
+      "description": "Hi Team,\n\nBelow orders are found stuck on the Hybris platform and need attention.\n\n|Order|Date|Status|Issue|\n|PH261129-01828071|2026/11/29|ORDER_SPLIT|CP ERROR: sendConsignmentToWarehouse|\n|PH261130-01934530|2026/11/30|ORDER_SPLIT|CP ERROR: sendConsignmentToWarehouse|\n|PH261128-01400268|2026/11/28|O",
+      "commentsCount": 2,
+      "recentComments": [
+        {
+          "author": "Shi Jia Ashley Loh",
+          "date": "2026-12-07T19:18:03.461+0900",
+          "snippet": "Hello \nI am from SESP \nYou have tagged the wrong person"
+        },
+        {
+          "author": "Aryan Verma",
+          "date": "2026-11-30T23:56:01.135+0900",
+          "snippet": "Hi Team,\n\nWe have retriggered the consignment processes for all 11 orders. 10 have moved from ORDER_SPLIT to SHIPPING_REQUESTED. 1 remains stuck.\n\nPH261129-01828071: SHIPPING_REQUESTED\nPH261128-01400268: SHIPPING_REQUESTED\nPH261115-95987952: SHIPPING_REQUESTED\nPH261128-01394203: SHIPPING_REQUESTED\nP"
+        }
+      ],
+      "lastCommentBy": "Shi Jia Ashley Loh",
+      "lastCommentSnippet": "Hello \nI am from SESP \nYou have tagged the wrong person",
+      "lastCommentDate": "2026-12-07T19:18:03.461+0900",
+      "url": "https://jira.secext.samsung.net/browse/SPHME-14222",
+      "linkedTickets": [],
+      "solution": {
+        "status": "found",
+        "excerpt": "Healthcheck Order Stuck - Philippines - 30/11/2026\r\nGenerated: 2026-11-30T21:55:00+09:00\r\n\r\nIssue:\r\n\r\n17 Philippines orders are stuck on the Hybris platform across two distinct error patterns.\r\n\r\nGroup 1 (11 orders) — Consignment Process ERROR at sendConsignmentToWarehouse:\r\nPH261129-01828071, PH261130-01934530, PH261128-01400268, PH261115-95987952, PH261128-01394203, PH261128-01381078, PH261128-01297420, PH261128-01366137, PH261128-01363081, PH261128-01346880, PH261128-01359080\r\n\r\nThese orders are at ORDER_SPLIT status. The consignment process failed at the sendConsignmentToWarehouse action, which is responsible for sending consignment data to the warehouse system (GERP/SAP). The consignments are stuck at WAITING_FOR_TRANSFER because the warehouse never received the consignment notification.\r\n\r\nGroup 2 (6 orders) — Order Process ERROR at sendFinancialUpdate:\r\nPH261128-01337679, PH261128-01266704, PH261127-00947380, PH261128-01252580, PH261128-01271393 (all WAITING_FOR_SEND_FINANCIAL), PH261022-86475149 (WAITING_FOR_SEND_FINANCIAL_CANCELLING)\r\n\r\nThese orders are at WAITING_FOR_SEND_FINANCIAL or WAITING_FOR_SEND_FINANCIAL_CANCELLING status. The order process failed at the sendFinancialUpdate action, which posts financial/invoice data to NERP/GERP for billing reconciliation.\r\n\r\nRCA:\r\n\r\nGroup 1 — sendConsignmentToWarehouse (11 orders):\r\n\r\nThe consignment process action sendConsignmentToWarehouse sends consignment details to the warehouse via GERP integration. When this action fails, the consignment process transitions to ERROR state and the consignment remains at WAITING_FOR_TRANSFER. The order stays at ORDER_SPLIT because the split consignment workflow cannot proceed until the warehouse acknowledges receipt.\r\n\r\nThis is a recurring integration failure pattern seen across 35+ resolved PH healthcheck tickets and 213+ globally. The failure is typically caused by one of the following:\r\n1. GERP/SAP I/O error during the warehouse notification call (connection reset, timeout, or HTTP 5xx response from the warehouse endpoint)\r\n2. GERP system temporarily unavailable during the consignment push window\r\n3. Data-level issues in the consignment payload (missing or invalid warehouse code, delivery mode mapping, or product data) that GERP rejects\r\n\r\nThe concentration of 10 orders failing on 2026/11/28 strongly suggests a transient GERP outage or connectivity issue on that date, not an order-specific data problem. The one order from 11/15 (PH261115-95987952) and one from 11/29 (PH261129-01828071) may be isolated incidents or residual effects of the same integration instability.\r\n\r\nThis matches the pattern documented in Learning-2 from TKME-2302: \"No non-fulfilment entry found\" and \"I/O error: Connection reset\" in Kibana logs confirm GERP integration failures at warehouse notification actions.\r\n\r\nGroup 2 — sendFinancialUpdate (6 orders):\r\n\r\nThe order process action sendFinancialUpdate posts financial invoice data to NERP/GERP for billing reconciliation. When this action fails, the order process transitions to ERROR state and the order remains at WAITING_FOR_SEND_FINANCIAL (or WAITING_FOR_SEND_FINANCIAL_CANCELLING for cancellation flows).\r\n\r\nThis is also a recurring integration failure pattern seen across 55+ resolved PH healthcheck tickets and 125+ globally, with dedicated tickets SAME-3705 and AEME-4522 specifically titled \"Order stuck at sendFinancialUpdate.\" The failure is typically caused by:\r\n1. NERP/GERP I/O error during the financial posting call (connection timeout, or NERP endpoint returning an error)\r\n2. SAP material master configuration issues (missing T184 entries, invalid item category mappings)\r\n3. Financial document posting errors (duplicate document numbers, missing cost center, or tax configuration)\r\n\r\nThe 5 orders from 11/27-11/28 again suggest a transient NERP/GERP connectivity window. The one order from 10/22 (PH261022-86475149, WAITING_FOR_SEND_FINANCIAL_CANCELLING) has been stuck for over a month, which may indicate a deeper data issue beyond a transient outage.\r\n\r\nLimitation: HAC direct scripts (order-error-check.cjs, flexi-order-full.cjs) failed authentication during this investigation, so DB-level verification of current order/consignment/process states could not be performed. The analysis is based on the ticket description, Jira cross-reference of 340+ similar resolved tickets, and known error patterns from prior investigations. Per Learning-1, healthcheck ticket status listings can be stale — some orders may have already progressed since the ticket was created. A DB re-check is recommended before remediation execution.\r\n\r\nPossible remediation:\r\n\r\nBoth error groups require retriggering the failed business processes from their last failed action. The reusable PC-52605 (script-TKME-2279-retrigger-business-process.groovy, labels: REUSABLE) handles exactly this — it clears current tasks, sets the process to ERROR state, and restarts from the last failed actionId.\r\n\r\nFor Group 1 (sendConsignmentToWarehouse, 11 orders):\r\n1. Verify GERP/warehouse integration is currently healthy (check with infra team or run a test consignment)\r\n2. Run the process-restart script targeting the 11 consignment processes, restarting from the sendConsignmentToWarehouse action\r\n3. Monitor consignment status transition from WAITING_FOR_TRANSFER to READY_FOR_PACKING (or equivalent next state)\r\n\r\nFor Group 2 (sendFinancialUpdate, 6 orders):\r\n1. Verify NERP/GERP financial posting endpoint is currently healthy\r\n2. Run the process-restart script targeting the 6 order processes, restarting from the sendFinancialUpdate action\r\n3. For PH261022-86475149 (stuck since 10/22, WAITING_FOR_SEND_FINANCIAL_CANCELLING), investigate deeper — the prolonged stuck duration suggests a data issue, not a transient outage. Check if the cancellation financial document has a specific NERP rejection reason before retriggering\r\n4. Monitor order status transition from WAITING_FOR_SEND_FINANCIAL to COMPLETED (or SHIPPED for non-cancellation)\r\n\r\nRecommended script: Adapt script-TKME-2279-retrigger-business-process.groovy (PC-52605, REUSABLE) with the 17 order codes, splitting into two batches if needed — one for consignment process retrigger (Group 1) and one for order process retrigger (Group 2). The script logic should handle both order-process-v* and consignment-process-v* process definitions, which the existing PC-52605 script already supports via the processDefinitionName.contains() check.\r\n\r\nImportant: Before executing the remediation script, verify current DB state via HAC to confirm orders are still at the listed statuses and have not already been remediated by other team members.\r\n\r\nRegards,\r\n\r\nAryan",
+        "sections": {
+          "issue": "17 Philippines orders are stuck on the Hybris platform across two distinct error patterns.\r\n\r\nGroup 1 (11 orders) — Consignment Process ERROR at sendConsignmentToWarehouse:\r\nPH261129-01828071, PH261130-01934530, PH261128-01400268, PH261115-95987952, PH261128-01394203, PH261128-01381078, PH261128-01297420, PH261128-01366137, PH261128-01363081, PH261128-01346880, PH261128-01359080\r\n\r\nThese orders are at ORDER_SPLIT status. The consignment process failed at the sendConsignmentToWarehouse action, which is responsible for sending consignment data to the warehouse system (GERP/SAP). The consignments are stuck at WAITING_FOR_TRANSFER because the warehouse never received the consignment notification.\r\n\r\nGroup 2 (6 orders) — Order Process ERROR at sendFinancialUpdate:\r\nPH261128-01337679, PH261128-01266704, PH261127-00947380, PH261128-01252580, PH261128-01271393 (all WAITING_FOR_SEND_FINANCIAL), PH261022-86475149 (WAITING_FOR_SEND_FINANCIAL_CANCELLING)\r\n\r\nThese orders are at WAITING_FOR_SEND_FINANCIAL or WAITING_FOR_SEND_FINANCIAL_CANCELLING status. The order process failed at the sendFinancialUpdate action, which posts financial/invoice data to NERP/GERP for billing reconciliation.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-11-30T13:33:01.059Z"
+      }
+    },
     {
       "key": "HKHME-6916",
       "summary": "Update incomplete orders to Completed status - 20261203",
@@ -195,7 +239,7 @@
       "created": "2026-12-03T21:11:31.000+0900",
       "statusChangedAt": "2026-12-03T21:16:21.321+0900",
       "assignedToMeAt": "",
-      "description": "Hi Team,\n\nRegarding the following two orders, the refund process has not been processed even though the Order Status has been updated to \"{}COMPLETED{}\" and more than {}14 days have passed{}.\n\n \n|➊JP261103-51479698|\n|➋JP261103-51483000|\n\n \n\n+➊JP261103-51479698+\n\n・T/I Status :「Accepted」\n\n・Clawback : ",
+      "description": "Hi Team,\n\nRegarding the following two orders, the refund process has not been processed even though the Order Status has been updated to \"{}COMPLETED{}\" and more than {}14 days have passed{}.\n\n \n|➊JP261103-51479698|\n|➋JP261103-51483000|\n\n \n\n+➊JP261103-51479698+\n\n・T/I Status :��Accepted」\n\n・Clawback :",
       "commentsCount": 0,
       "recentComments": [],
       "lastCommentBy": "",
@@ -543,7 +587,7 @@
       }
     ],
     "pid": 18116,
-    "uptime": 10599,
+    "uptime": 10643,
     "failures": 0,
     "activeJobCount": 1,
     "jobs": [
@@ -552,7 +596,7 @@
         "issueTitle": "Investigate ticket TWME-7566",
         "snippet": "Auto-triggered investigation for new ticket TWME-7566.\n\nTicket: TWME-7566\nSummary: Invoice not generated during SO creat",
         "pid": 21212,
-        "elapsed": 725
+        "elapsed": 769
       }
     ],
     "startTime": "2026-12-07T07:21:28.181Z",
@@ -563,7 +607,7 @@
       {
         "pid": 19684,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 27770,
+        "ageSeconds": 27811,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -573,7 +617,7 @@
       {
         "pid": 14892,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 27757,
+        "ageSeconds": 27798,
         "status": "running",
         "isChild": false,
         "taskSummary": "clawback returns to the customer or from the customer to us?",
@@ -583,7 +627,7 @@
       {
         "pid": 16708,
         "cwd": "c:\\windows",
-        "ageSeconds": 27754,
+        "ageSeconds": 27795,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -593,7 +637,7 @@
       {
         "pid": 17852,
         "cwd": "c:\\users\\aryan.v1\\.gemini\\tmp\\aryan-v1",
-        "ageSeconds": 27751,
+        "ageSeconds": 27792,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -7122,11 +7166,11 @@
         ]
       }
     },
-    "bridgeLogTail": "[2026-12-07T10:16:58.600Z] STDOUT data for #1576: 124 bytes\n[2026-12-07T10:16:58.604Z] LIVE events write for #1576: 304 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:16:58.924Z] aipro stderr for #1576: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-12-07T10:17:00.940Z] STDOUT data for #1576: 150 bytes\n[2026-12-07T10:17:00.945Z] LIVE events write for #1576: 305 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:17:01.371Z] STDOUT data for #1576: 518 bytes\n[2026-12-07T10:17:01.375Z] LIVE events write for #1576: 306 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt",
+    "bridgeLogTail": "[2026-12-07T10:18:51.127Z] STDOUT data for #1576: 111 bytes\n[2026-12-07T10:18:51.130Z] LIVE events write for #1576: 330 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:18:51.139Z] STDOUT data for #1576: 107 bytes\n[2026-12-07T10:18:51.142Z] LIVE events write for #1576: 331 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:18:51.151Z] STDOUT data for #1576: 112 bytes\n[2026-12-07T10:18:51.156Z] LIVE events write for #1576: 332 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:18:51.164Z] STDOUT data for #1576: 105 bytes\n[2026-12-07T10:18:51.168Z] LIVE events write for #1576: 333 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:18:51.178Z] STDOUT data for #1576: 124 bytes\n[2026-12-07T10:18:51.183Z] LIVE events write for #1576: 334 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:18:51.192Z] STDOUT data for #1576: 117 bytes\n[2026-12-07T10:18:51.195Z] LIVE events write for #1576: 335 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:18:51.204Z] STDOUT data for #1576: 109 bytes\n[2026-12-07T10:18:51.208Z] LIVE events write for #1576: 336 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:18:51.622Z] STDOUT data for #1576: 496 bytes\n[2026-12-07T10:18:51.626Z] LIVE events write for #1576: 337 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:18:51.648Z] STDOUT data for #1576: 124 bytes\n[2026-12-07T10:18:51.652Z] LIVE events write for #1576: 338 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt\n[2026-12-07T10:18:53.561Z] STDOUT data for #1576: 312 bytes\n[2026-12-07T10:18:53.566Z] LIVE events write for #1576: 339 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1576.txt",
     "watchdog": {
       "alive": true,
       "lastWrite": "2026-12-07T10:12:41.819Z",
-      "ageMs": 332270
+      "ageMs": 373550
     },
     "watchdogLogTail": "[2026-12-07T07:21:27.832Z] Dashboard not running. Starting fresh.\n[2026-12-07T07:21:27.838Z] Starting jira-dashboard-server.js...\n[2026-12-07T07:21:28.021Z] Dashboard started with PID 19332 (restart #1, 1 in last hour)\n[2026-12-07T07:21:31.103Z] Clock sync: Checking drift against Jira server...\n[2026-12-07T07:21:31.489Z] Clock sync: VDI hw=2026-12-07T12:51:31.489Z Jira=2026-12-07T07:21:31.000Z drift=-19800s\n[2026-12-07T01:51:32.378Z] Clock sync: ADJUSTED by -19800s. Clock set to 2026-12-07 07:21:31\n[2026-12-07T09:57:41.660Z] DUPLICATE watchdog detected: PID 29692 — killing\n[2026-12-07T10:02:41.324Z] DUPLICATE watchdog detected: PID 22144 — killing\n[2026-12-07T10:07:42.648Z] DUPLICATE watchdog detected: PID 27172 — killing\n[2026-12-07T10:12:41.819Z] DUPLICATE watchdog detected: PID 28976 — killing",
     "jobOutputs": {}
@@ -7136,7 +7180,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-07T10:17:47.879Z",
+      "lastCheck": "2026-12-07T10:18:47.761Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7145,18 +7189,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-07T10:17:47.879Z",
+      "lastCheck": "2026-12-07T10:18:47.761Z",
       "downSince": "2026-12-07T07:21:29.235Z",
-      "downDuration": 10578644,
+      "downDuration": 10638526,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-07T10:17:47.879Z",
+      "lastCheck": "2026-12-07T10:18:47.761Z",
       "downSince": "2026-12-07T07:21:29.235Z",
-      "downDuration": 10578644,
+      "downDuration": 10638526,
       "alert": true
     }
   ],
@@ -7197,6 +7241,18 @@
   "actionQueue": [],
   "actionItems": {
     "zero": [
+      {
+        "key": "SPHME-14222",
+        "summary": "Healthcheck Order Stuck - Philippines - 30/11/2026",
+        "priority": "None",
+        "status": "In Progress",
+        "category": "zero",
+        "reason": "",
+        "whatToDo": "Investigate or continue work",
+        "url": "https://jira.secext.samsung.net/browse/SPHME-14222",
+        "updated": "2026-12-07T19:18:12.000+0900",
+        "statusChangedAt": "2026-11-30T21:50:46.700+0900"
+      },
       {
         "key": "TWME-7564",
         "summary": "Order remediation",
@@ -7312,7 +7368,7 @@
     ],
     "queued": [],
     "totals": {
-      "zero": 6,
+      "zero": 7,
       "actionable": 1,
       "blocked": 2,
       "queued": 0
@@ -7369,7 +7425,7 @@
   "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: no worklogs\nToday: TWME-7564, PME-14369, JPME-2348, GMT-24637, GMT-24342\nBlockers: none"
+    "standupText": "Yesterday: no worklogs\nToday: SPHME-14222, TWME-7564, PME-14369, JPME-2348, GMT-24637\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
