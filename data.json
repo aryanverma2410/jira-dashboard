@@ -1,7 +1,60 @@
 {
-  "generatedAt": "2026-12-08T07:50:33.184Z",
-  "totalTickets": 6,
+  "generatedAt": "2026-12-08T07:51:15.485Z",
+  "totalTickets": 7,
   "tickets": [
+    {
+      "key": "HKHME-6924",
+      "summary": "Healthcheck Order Stuck 07/12/26",
+      "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Hong Kong Maintenance & Enhancements",
+      "projectKey": "HKHME",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-12-08T16:51:02.000+0900",
+      "created": "2026-12-07T22:33:48.000+0900",
+      "statusChangedAt": "2026-12-07T22:58:22.593+0900",
+      "assignedToMeAt": "",
+      "description": "Hi Team,\n\nThe following Orders were found to be stuck.\n \n\n \n|HK261207-03928350|2026/12/06|FRAUD_CHECKED|ERROR|fraudCheckExternal: Cannot invoke \"de.hybris.platform.core.model.user.AddressModel.getVatNumber()\" because \"billingAddress\" is null|\n\n \n \nRegards\n\nHybris Team.",
+      "commentsCount": 2,
+      "recentComments": [
+        {
+          "author": "Rayson Hung",
+          "date": "2026-12-08T16:50:49.939+0900",
+          "snippet": "Hi ~@email \n\nApart from copying shipping address to billing address, we also need to fill in billing address in payment information with ID#10380617121834 which is linked to order HK261207-03928350. \n\n!image-2026-12-08-15-45-45-222.png!\n\nAfter that, you need to link payment information with ID#10380"
+        },
+        {
+          "author": "Aryan Verma",
+          "date": "2026-12-08T15:51:52.339+0900",
+          "snippet": "Hi Rayson,\n\nOrder HK261207-03928350 was stuck at FRAUD_CHECKED with the order process in ERROR at fraudCheckExternal. The error was caused by a null billingAddress on the order — the fraud check external service crashed because it could not read the VAT number from a missing address.\n\nWe copied the "
+        }
+      ],
+      "lastCommentBy": "Rayson Hung",
+      "lastCommentSnippet": "Hi ~@email \n\nApart from copying shipping address to billing address, we also need to fill in billing address in payment information with ID#10380617121834 which is linked to order HK261207-03928350. \n\n!image-2026-12-08-15-45-45-222.png!\n\nAfter that, you need to link payment information with ID#10380",
+      "lastCommentDate": "2026-12-08T16:50:49.939+0900",
+      "url": "https://jira.secext.samsung.net/browse/HKHME-6924",
+      "linkedTickets": [
+        {
+          "key": "HKHME-6738",
+          "summary": "SMS | Samsung Care+ orders | GMT-22367",
+          "status": "Closed",
+          "statusCategory": "Done",
+          "relation": "clones",
+          "assignee": null
+        }
+      ],
+      "solution": {
+        "status": "found",
+        "excerpt": "Healthcheck Order Stuck 07/12/26\r\nGenerated: 2026-12-07T00:00:00Z\r\n\r\nIssue:\r\nOrder HK261207-03928350 (HK region) is stuck at FRAUD_CHECKED status. The business process errored at the fraudCheckExternal action with a NullPointerException: \"Cannot invoke 'de.hybris.platform.core.model.user.AddressModel.getVatNumber()' because 'billingAddress' is null\". The order's payment address (billingAddress) is missing, causing the fraud check action to fail when it attempts to read VAT number from the billing address for the MSA/Signifyd fraud check request payload.\r\n\r\nRCA:\r\nThe fraudCheckExternal action in the order process calls billingAddress.getVatNumber() to construct the fraud check request payload sent to MSA (Signifyd). When the order's paymentAddress (billingAddress) is NULL, this call throws a NullPointerException, halting the business process at the fraudCheckExternal action node. The process enters ERROR state and the order remains stuck at FRAUD_CHECKED.\r\n\r\nThis is a known recurring issue across multiple regions. The same exact error has been documented in:\r\n- PLME-8476 / PLME-8478 (Poland region, Nov 2025) — RCA confirmed payment address missing on order, remediated by adding address then restarting process\r\n- HKHME-6788 (HK region, Oct 2026) — Two HK orders stuck at Fraud Checked, remediated by updating the address and restarting process\r\n- HKHME-6918 (HK region, Dec 6 2026) — HK261205-03619869 stuck at FRAUD_CHECKED, remediated by mapping billing/payment address then restarting process\r\n- GRME-1606 (Germany region) — Same billingAddress is null error pattern\r\n\r\nThe root cause is that during checkout, the payment address was not persisted to the order. This can happen when:\r\n1. The checkout flow does not require a separate billing address (HK market may use \"same as delivery address\" by default, but the flag was not set)\r\n2. A checkout integration issue failed to clone the delivery address as payment address\r\n3. The order was created through a flow that bypassed the normal address assignment step\r\n\r\nVERIFIED from ticket description: The error message is definitive — billingAddress is null at the fraudCheckExternal action. This matches the exact same error pattern from 501+ resolved Jira tickets with fraudCheckExternal errors.\r\n\r\nVERIFIED from Jira cross-reference: HKHME-6918 (yesterday's HK healthcheck, closed) had the same issue on HK261205-03619869 and was remediated by adding billing/payment address then restarting the order process. The remediation comment confirms: \"checked billing address and payment information is mapped to order, please help to remediate order\" followed by order moving to SHIPPING_PREPARATION.\r\n\r\nSPECULATION (cannot verify from DB — HAC direct scripts authentication failed): The exact checkout flow that created this order and why paymentAddress was not set cannot be confirmed from DB. However, the error pattern is identical to prior resolved tickets and the remediation approach is well-established.\r\n\r\nPossible remediation:\r\nThe remediation follows the established two-step pattern used in HKHME-6788, HKHME-6918, and PC-56398:\r\n\r\nStep 1 — Set the payment address on the order:\r\nClone the order's delivery address as the payment address (billingAddress), setting billingAddress=true and shippingAddress=false on the cloned copy. This is the same approach used in PC-56398 (Adding the payment address script) and confirmed working in HKHME-6918.\r\n\r\nStep 2 — Restart the business process from the fraudCheckExternal action:\r\nAfter the payment address is set and the order is saved/refreshed, restart the order's business process from the fraudCheckExternal action. The process will re-execute the fraud check with the now-populated billingAddress, successfully sending the VAT number to MSA/Signifyd, and the order will progress past FRAUD_CHECKED.\r\n\r\nReusable PC ticket: PC-56398 (Approved-ES, \"Adding the payment address\") provides the exact script pattern for Step 1 — cloning delivery address as payment address. PC-54387 (Closed, REUSABLE, \"Retrigger fraudCheckExternal for MSA unauthorized orders\") provides the process restart pattern for Step 2. The combined remediation script would clone the delivery address to payment address, save the order, then restart the process from fraudCheckExternal.\r\n\r\nNote: Before executing, verify that the order's delivery address exists and is populated. If delivery address is also NULL, the order may need to be cancelled or the address sourced from the customer profile.",
+        "sections": {
+          "issue": "Order HK261207-03928350 (HK region) is stuck at FRAUD_CHECKED status. The business process errored at the fraudCheckExternal action with a NullPointerException: \"Cannot invoke 'de.hybris.platform.core.model.user.AddressModel.getVatNumber()' because 'billingAddress' is null\". The order's payment address (billingAddress) is missing, causing the fraud check action to fail when it attempts to read VAT number from the billing address for the MSA/Signifyd fraud check request payload.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-07T14:37:37.239Z"
+      }
+    },
     {
       "key": "TWME-7566",
       "summary": "Invoice not generated during SO creation",
@@ -427,7 +480,7 @@
       {
         "pid": 19684,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 105313,
+        "ageSeconds": 105355,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -437,7 +490,7 @@
       {
         "pid": 14892,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 105300,
+        "ageSeconds": 105342,
         "status": "running",
         "isChild": false,
         "taskSummary": "post these comments, but instead of shahrukh assign it to the PICs of each country. log 25m on ea...",
@@ -447,7 +500,7 @@
       {
         "pid": 16708,
         "cwd": "c:\\windows",
-        "ageSeconds": 105297,
+        "ageSeconds": 105339,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -457,7 +510,7 @@
       {
         "pid": 17852,
         "cwd": "c:\\users\\aryan.v1\\.gemini\\tmp\\aryan-v1",
-        "ageSeconds": 105294,
+        "ageSeconds": 105337,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -7036,10 +7089,10 @@
     "bridgeLogTail": "[2026-12-07T18:32:37.575Z] ==========================================\n[2026-12-07T18:32:37.578Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-07T18:32:37.578Z] === with Aipro Auto-Launch ===\n[2026-12-07T18:32:37.579Z] ==========================================\n[2026-12-07T18:32:37.580Z] PID: 31224\n[2026-12-07T18:32:37.581Z] Repo: aryanverma2410/agent-bridge\n[2026-12-07T18:32:37.581Z] Poll interval: 10000ms\n[2026-12-07T18:32:37.582Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-07T18:32:37.583Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-07T18:32:37.584Z] Waiting for messages...\n[2026-12-07T18:33:13.628Z] ==========================================\n[2026-12-07T18:33:13.632Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-07T18:33:13.633Z] === with Aipro Auto-Launch ===\n[2026-12-07T18:33:13.637Z] ==========================================\n[2026-12-07T18:33:13.637Z] PID: 44464\n[2026-12-07T18:33:13.638Z] Repo: aryanverma2410/agent-bridge\n[2026-12-07T18:33:13.639Z] Poll interval: 10000ms\n[2026-12-07T18:33:13.641Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-07T18:33:13.642Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-07T18:33:13.643Z] Waiting for messages...",
     "watchdog": {
       "alive": true,
-      "lastWrite": "2026-12-08T07:50:35.323Z",
-      "ageMs": 2164
+      "lastWrite": "2026-12-08T07:51:20.338Z",
+      "ageMs": 466
     },
-    "watchdogLogTail": "[2026-12-08T07:48:20.254Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:48:35.270Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:48:50.278Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:49:05.278Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:49:20.279Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:49:35.288Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:49:50.299Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:50:05.305Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:50:20.309Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:50:35.323Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
+    "watchdogLogTail": "[2026-12-08T07:49:05.278Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:49:20.279Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:49:35.288Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:49:50.299Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:50:05.305Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:50:20.309Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:50:35.323Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:50:50.335Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:51:05.336Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T07:51:20.337Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
   },
   "mcps": [
     {
@@ -7107,6 +7160,18 @@
   "actionQueue": [],
   "actionItems": {
     "zero": [
+      {
+        "key": "HKHME-6924",
+        "summary": "Healthcheck Order Stuck 07/12/26",
+        "priority": "None",
+        "status": "In Progress",
+        "category": "zero",
+        "reason": "",
+        "whatToDo": "Investigate or continue work",
+        "url": "https://jira.secext.samsung.net/browse/HKHME-6924",
+        "updated": "2026-12-08T16:51:02.000+0900",
+        "statusChangedAt": "2026-12-07T22:58:22.593+0900"
+      },
       {
         "key": "TWME-7564",
         "summary": "Order remediation",
@@ -7186,7 +7251,7 @@
     ],
     "queued": [],
     "totals": {
-      "zero": 3,
+      "zero": 4,
       "actionable": 1,
       "blocked": 2,
       "queued": 0
@@ -7240,10 +7305,83 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "TWME-7566",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86275,
+        "targetDate": "2026-12-08T10:03:02.414000001Z"
+      },
+      {
+        "key": "TWME-7566",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 408085,
+        "targetDate": "2026-12-14T10:03:31.935000005Z"
+      },
+      {
+        "key": "SPHME-14222",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:50:46.700000001Z"
+      },
+      {
+        "key": "SPHME-14222",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2506899,
+        "targetDate": "2027-01-20T08:12:54.689000035Z"
+      },
+      {
+        "key": "TWME-7564",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85897,
+        "targetDate": "2026-12-07T10:06:41.735000001Z"
+      },
+      {
+        "key": "TWME-7564",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 423604,
+        "targetDate": "2026-12-11T10:07:09.391000005Z"
+      },
+      {
+        "key": "SPHME-14265",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86397,
+        "targetDate": "2026-12-09T06:51:57.506000001Z"
+      },
+      {
+        "key": "SPHME-14265",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2591616,
+        "targetDate": "2027-01-21T07:44:51.410808984Z"
+      },
+      {
+        "key": "HKHME-6924",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 84925,
+        "targetDate": "2026-12-08T13:33:48.120000001Z"
+      },
+      {
+        "key": "HKHME-6924",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1246071,
+        "targetDate": "2026-12-29T17:59:06.218000016Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 1h on SAM-26569, 0.25h on HKHME-6916, 1.5h on JPME-2348, 1.33h on GMT-24637\nToday: TWME-7566, TWME-7564, SPHME-14222, RT-722599, RT-664743\nBlockers: none"
+    "standupText": "Yesterday: 1h on SAM-26569, 0.25h on HKHME-6916, 1.5h on JPME-2348, 1.33h on GMT-24637\nToday: HKHME-6924, TWME-7566, TWME-7564, SPHME-14222, RT-722599\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
