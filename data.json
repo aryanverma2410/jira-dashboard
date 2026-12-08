@@ -1,7 +1,130 @@
 {
-  "generatedAt": "2026-12-08T06:51:21.291Z",
-  "totalTickets": 7,
+  "generatedAt": "2026-12-08T06:52:19.758Z",
+  "totalTickets": 8,
   "tickets": [
+    {
+      "key": "SPHME-14265",
+      "summary": "Healthcheck Order Stuck - Singapore - 30/11/2026",
+      "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Singapore Maintenance & Enhancements",
+      "projectKey": "SPHME",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-12-08T15:52:01.000+0900",
+      "created": "2026-12-08T15:51:57.000+0900",
+      "statusChangedAt": "2026-12-08T15:52:00.058+0900",
+      "assignedToMeAt": "",
+      "description": "Hi Team,\n\nBelow order is found stuck on the Hybris platform and needs attention.\n\n|Order|Date|Status|Issue|\n|SG261130-02016649|2026/11/30|WAITING_FOR_EXTERNAL_SERVICE_PROCESS|OP ERROR: processExternalServicesAction|\n\nThanks,\nAryan",
+      "commentsCount": 0,
+      "recentComments": [],
+      "lastCommentBy": "",
+      "lastCommentSnippet": "",
+      "lastCommentDate": "",
+      "url": "https://jira.secext.samsung.net/browse/SPHME-14265",
+      "linkedTickets": [],
+      "solution": {
+        "status": "investigating",
+        "issueNumber": null,
+        "lockedAt": "2026-12-08T06:52:12.388Z"
+      }
+    },
+    {
+      "key": "THAME-18634",
+      "summary": "Healthcheck | Order Stuck -07/12/26 ",
+      "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Thailand Maintenance & Enhancements",
+      "projectKey": "THAME",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-12-08T15:51:52.000+0900",
+      "created": "2026-12-07T22:24:44.000+0900",
+      "statusChangedAt": "2026-12-07T22:58:14.662+0900",
+      "assignedToMeAt": "",
+      "description": "Hi Team,\n \n\nBelow order was found stuck.\n\n\n|Order|Creation_Date|Status|OrderProcess_state|\n|TH261205-03601201|2026/12/06|FRAUD_CHECKED|FAILED|",
+      "commentsCount": 1,
+      "recentComments": [
+        {
+          "author": "Aryan Verma",
+          "date": "2026-12-08T15:51:52.002+0900",
+          "snippet": "Hi Nattaya,\n\nOrder TH261205-03601201 was stuck at FRAUD_CHECKED with the order process in FAILED state at fraudCheckExternal. The fraud check had returned NOK and the process had failed.\n\nWe forced the process from FAILED to ERROR and retriggered it from fraudCheckExternal under PC-52678. The proces"
+        }
+      ],
+      "lastCommentBy": "Aryan Verma",
+      "lastCommentSnippet": "Hi Nattaya,\n\nOrder TH261205-03601201 was stuck at FRAUD_CHECKED with the order process in FAILED state at fraudCheckExternal. The fraud check had returned NOK and the process had failed.\n\nWe forced the process from FAILED to ERROR and retriggered it from fraudCheckExternal under PC-52678. The proces",
+      "lastCommentDate": "2026-12-08T15:51:52.002+0900",
+      "url": "https://jira.secext.samsung.net/browse/THAME-18634",
+      "linkedTickets": [
+        {
+          "key": "THAME-18358",
+          "summary": "SMS | SC+ Orders in Error Status ",
+          "status": "Closed",
+          "statusCategory": "Done",
+          "relation": "clones",
+          "assignee": null
+        }
+      ],
+      "solution": {
+        "status": "found",
+        "excerpt": "Healthcheck | Order Stuck - 07/12/26\r\nGenerated: 2026-12-07T18:45:00Z\r\n\r\nIssue:\r\nOrder TH261205-03601201 (Thailand, created 2026-12-06 10:48:50 UTC, total 60,697 THB) is stuck at FRAUD_CHECKED status. The order process (order-process-v25-71) is in FAILED state with endMessage \"Order failed.\" The order has no consignments, no fraud check case ID, and no fraud check result stored, indicating the external fraud check service call never completed successfully.\r\n\r\nRCA:\r\nThe process task logs (VERIFIED via HAC FlexibleSearch on PROD) show that the fraudCheckExternal action returned NOK. All other 11 actions in the order process completed successfully (fraudCheck=OK, checkOrder=OK, sendOrderAcknowledgementEmail=OK, etc.), and only fraudCheckExternal failed.\r\n\r\nThe fraudCheckExternal action is handled by FraudCheckOrderExternalAction.java (com.samsung.toko.fulfilmentprocess.actions.order). This action calls the external MSA fraud check service via tokoFraudService.fraudCheckExternal(countryIso3, order). When the MSA service returns a null, empty, or otherwise invalid response, the isInvalidResponse() method returns true, and the action returns Transition.NOK.\r\n\r\nIn the order-process-v25 process definition XML, the NOK transition from fraudCheckExternal goes directly to the \"failed\" state, which sets the process endMessage to \"Order failed.\" and terminates the process. The order remains at FRAUD_CHECKED status with no fraud case ID or result stored — confirming the fraud check service call failed before any response data was persisted.\r\n\r\nThe BusinessProcessParameter table has 0 entries for this process (VERIFIED via HAC), meaning no error stack traces were stored. This is consistent with the code path: the isInvalidResponse check returns NOK directly without throwing an exception, so no stack trace is captured.\r\n\r\nThis is a known recurring pattern across all Samsung Toko markets — 496 similar resolved tickets exist in Jira for orders errored at fraudCheckExternal. The MSA fraud service intermittently returns invalid responses (connection timeout, null response, or empty array), causing the order process to fail at this action.\r\n\r\nRoot cause pattern: fraudCheckExternal — MSA fraud service returned invalid/null response, causing NOK transition to failed state.\r\n\r\nPossible remediation:\r\nRetrigger the order process from the fraudCheckExternal action. This is a well-established remediation pattern with an approved reusable PC ticket:\r\n\r\n1. PC-57693 (Closed, REUSABLE) — \"Retriggering orders errored at fraudCheckExternal from same action state\" — approved by Abhik Sen and Vamseedhara Reddy Dhonadula, tested in staging. Labels: FraudCheckExternal, c=order_remediation, sc=remediate.\r\n\r\n2. The remediation involves restarting the order-process-v25-71 from the fraudCheckExternal action node, which will re-attempt the MSA fraud check call. If the MSA service is healthy, the call will succeed and the process will continue normally to waitForFraudCheckResult.\r\n\r\n3. Alternative reusable ticket: PC-54387 (Closed, mine) — \"Retrigger fraudCheckExternal for MSA unauthorized orders\" — specifically for MSA-related fraud check failures.\r\n\r\nSteps:\r\n- Reuse PC-57693's script, update the order list to include TH261205-03601201 and reference THAME-18634\r\n- Run the script on PROD HAC under the PC-57693 ITGC approval\r\n- Verify the order process moves from FAILED to RUNNING state and progresses past fraudCheckExternal\r\n- Monitor for the FraudCheckExternalResultVerified event to confirm the external fraud check completed\r\n\r\nNote: Kibana logs were not available in this session (Kibana MCP was not probed due to cookie bridge unavailability). The root cause is established from DB state (process task logs showing fraudCheckExternal=NOK) and code trace (FraudCheckOrderExternalAction.isInvalidResponse → NOK → failed state). If Kibana becomes available, search for \"TH261205-03601201\" AND \"fraudCheckExternal\" to confirm the exact MSA error (timeout vs null response).",
+        "sections": {
+          "issue": "Order TH261205-03601201 (Thailand, created 2026-12-06 10:48:50 UTC, total 60,697 THB) is stuck at FRAUD_CHECKED status. The order process (order-process-v25-71) is in FAILED state with endMessage \"Order failed.\" The order has no consignments, no fraud check case ID, and no fraud check result stored, indicating the external fraud check service call never completed successfully.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-07T14:51:13.930Z"
+      }
+    },
+    {
+      "key": "VNME-30912",
+      "summary": "Healthcheck orders stuck 07/12/26",
+      "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Vietnam Maintenance & Enhancements",
+      "projectKey": "VNME",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-12-08T15:51:51.000+0900",
+      "created": "2026-12-07T22:29:57.000+0900",
+      "statusChangedAt": "2026-12-07T22:58:18.427+0900",
+      "assignedToMeAt": "",
+      "description": "Hi,\nFollowing orders are cancelled and found to be stuck :\n\n \n|Order|Creation_Date|Status|OrderProcess_state|OrderProcess_Business_Process|\n|VN261207-03954895|2026/12/06|REFUND_FAILED|FAILED| |\n|VN261207-04064157|2026/12/07|PAYMENT_CAPTURED|ERROR|splitOrder: de.hybris.platform.servicelayer.intercept",
+      "commentsCount": 1,
+      "recentComments": [
+        {
+          "author": "Aryan Verma",
+          "date": "2026-12-08T15:51:51.729+0900",
+          "snippet": "Hi Truong,\n\nTwo orders were reported in this ticket.\n\nVN261207-03954895 is in REFUND_FAILED status with the process in FAILED state at refundCancelOrder. This order was cancelled and the refund failed during the cancellation flow. This is not safe for auto-retrigger as it requires manual refund hand"
+        }
+      ],
+      "lastCommentBy": "Aryan Verma",
+      "lastCommentSnippet": "Hi Truong,\n\nTwo orders were reported in this ticket.\n\nVN261207-03954895 is in REFUND_FAILED status with the process in FAILED state at refundCancelOrder. This order was cancelled and the refund failed during the cancellation flow. This is not safe for auto-retrigger as it requires manual refund hand",
+      "lastCommentDate": "2026-12-08T15:51:51.729+0900",
+      "url": "https://jira.secext.samsung.net/browse/VNME-30912",
+      "linkedTickets": [
+        {
+          "key": "VNME-30820",
+          "summary": "Healthcheck orders stuck 27/11/26",
+          "status": "In Progress",
+          "statusCategory": "In Progress",
+          "relation": "clones",
+          "assignee": null
+        }
+      ],
+      "solution": {
+        "status": "found",
+        "excerpt": "Healthcheck orders stuck 07/12/26\r\nGenerated: 2026-12-07T00:00:00Z\r\n\r\nIssue:\r\nTwo Vietnam-region orders are stuck on the Hybris platform. VN261207-03954895 is in REFUND_FAILED status with its order process in FAILED state. VN261207-04064157 is in PAYMENT_CAPTURED status with its order process in ERROR state at the splitOrder action, with the endMessage indicating a MandatoryAttributesValidator failure for missing warehouse on an unsaved ConsignmentModel.\r\n\r\nRCA:\r\nVN261207-04064157 (splitOrder ERROR):\r\nThe order process failed at the splitOrder action node. The endMessage shows de.hybris.platform.servicelayer.interceptor.impl.MandatoryAttributesValidator rejecting the creation of a new ConsignmentModel because the warehouse attribute is null. During the splitOrder action, the order process engine attempts to create consignments by assigning each order entry to a warehouse. If the warehouse resolution logic cannot find a valid warehouse for one or more order entries (due to out-of-stock conditions, missing warehouse configuration for the product/store combination, or missing stock level data), the consignment is created without a warehouse reference. The MandatoryAttributesValidator interceptor then fires before save, rejecting the model because warehouse is a mandatory attribute on ConsignmentModel. This is a recurring pattern for VN-region orders — the same splitOrder ERROR with missing warehouse was seen and remediated in VNME-30761 (VN261126-00667285, VN261125-99937956) and VNME-30821 (VN261130-02064327). In those cases, the VN team updated stock in the warehouse and the order was then pushed forward by restarting the order process from splitOrder. The root cause is stock/warehouse configuration — the products on this order do not have available stock assigned to a warehouse that serves the Vietnam basestore, so the consignment creation fails.\r\n\r\nVN261207-03954895 (REFUND_FAILED, process FAILED):\r\nThe order is in REFUND_FAILED status with the order process in FAILED state. The ticket description does not include the endMessage or errorStackTrace for this order, so the specific failure point cannot be determined from the ticket alone. Based on cross-referenced VNME tickets with REFUND_FAILED orders (VNME-24127, VNME-25698, VNME-23842), the most common root causes for REFUND_FAILED in the VN region are: (1) the return-refund process failed because NERP/GERP did not confirm the return receipt, causing the process to loop at isReturnComplete and eventually fail; (2) the refund financial posting failed due to an I/O error communicating with the payment gateway or GERP; or (3) the order was cancelled but the refund initiation failed because the payment transaction was in an inconsistent state. Without DB verification or Kibana logs (HAC authentication is currently failing), the exact root cause for this order cannot be confirmed. This is a limitation of this investigation.\r\n\r\nPossible remediation:\r\nVN261207-04064157 (splitOrder ERROR):\r\n1. The VN local team needs to update stock for the products on this order in the appropriate warehouse, same as was done for VNME-30761 and VNME-30821.\r\n2. Once stock is confirmed, restart the order process from the splitOrder action node. The reusable script from PC-29526 (Closed, REUSABLE, label sc=scripting) handles this — it finds orders with order-process in ERROR state and calls businessProcessService.restartProcess(orderProcess, \"splitOrder\"). The script needs to be adapted with the VN order code and run under a new PC ticket or the existing PC-29526 reference.\r\n3. Alternatively, the autoheal-smi cronjob (updated in PC-55812 by aryan.v1) now includes splitOrder I/O error retrigger as Case 5, but this specific error is a MandatoryAttributesValidator failure (missing warehouse), not an I/O error. The autoheal may not catch this pattern. Manual stock update + process restart is the confirmed remediation path.\r\n\r\nVN261207-03954895 (REFUND_FAILED):\r\n1. DB verification is required to determine the exact failure point. Once HAC access is restored, run order-error-check.cjs and flexi-order-full.cjs to check the order process endMessage, consignment statuses, return request status, and payment transaction entries.\r\n2. If the root cause is a return-refund process loop (NERP not confirming return), the reusable script from PC-52765 (Closed, REUSABLE) handles return-refund retrigger.\r\n3. If the root cause is a process engine failure, PC-52605 (process-restart, REUSABLE) can restart the failed business process.\r\n4. If the order needs to be cancelled with refund, a cancel-with-refund script would be needed.\r\n\r\nNote: HAC authentication was unavailable during this investigation. DB state could not be verified directly. The RCA for VN261207-04064157 is based on the ticket description endMessage and cross-referenced resolved tickets with the same error pattern. The RCA for VN261207-03954895 is partial — the specific failure point requires DB verification when HAC access is restored.\r\n\r\n## Remediation\r\nReusable PC tickets identified:\r\n- PC-29526 (REUSABLE, Closed) — Script to trigger order process from splitOrder. Restart order process from splitOrder node for orders stuck at ERROR. Adapt with VN261207-04064157 order code.\r\n- PC-52765 (REUSABLE, Closed) — Return refund retrigger for REFUND_FAILED orders.\r\n- PC-52605 (REUSABLE, Closed) — Retrigger business processes stuck at ERROR.\r\n- PC-55812 (REUSABLE, Closed) — Autoheal-smi cronjob update for splitOrder I/O error retrigger (may not cover this MandatoryAttributesValidator error type).",
+        "sections": {
+          "issue": "Two Vietnam-region orders are stuck on the Hybris platform. VN261207-03954895 is in REFUND_FAILED status with its order process in FAILED state. VN261207-04064157 is in PAYMENT_CAPTURED status with its order process in ERROR state at the splitOrder action, with the endMessage indicating a MandatoryAttributesValidator failure for missing warehouse on an unsaved ConsignmentModel.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-07T14:25:16.727Z"
+      }
+    },
     {
       "key": "TWME-7564",
       "summary": "Order remediation",
@@ -44,90 +167,6 @@
         },
         "source": "RCA MD",
         "foundAt": "2026-12-05T04:20:06.532Z"
-      }
-    },
-    {
-      "key": "THAME-18634",
-      "summary": "Healthcheck | Order Stuck -07/12/26 ",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Thailand Maintenance & Enhancements",
-      "projectKey": "THAME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-12-07T22:59:22.000+0900",
-      "created": "2026-12-07T22:24:44.000+0900",
-      "statusChangedAt": "2026-12-07T22:58:14.662+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\n \n\nBelow order was found stuck.\n\n\n|Order|Creation_Date|Status|OrderProcess_state|\n|TH261205-03601201|2026/12/06|FRAUD_CHECKED|FAILED|",
-      "commentsCount": 0,
-      "recentComments": [],
-      "lastCommentBy": "",
-      "lastCommentSnippet": "",
-      "lastCommentDate": "",
-      "url": "https://jira.secext.samsung.net/browse/THAME-18634",
-      "linkedTickets": [
-        {
-          "key": "THAME-18358",
-          "summary": "SMS | SC+ Orders in Error Status ",
-          "status": "Closed",
-          "statusCategory": "Done",
-          "relation": "clones",
-          "assignee": null
-        }
-      ],
-      "solution": {
-        "status": "found",
-        "excerpt": "Healthcheck | Order Stuck - 07/12/26\r\nGenerated: 2026-12-07T18:45:00Z\r\n\r\nIssue:\r\nOrder TH261205-03601201 (Thailand, created 2026-12-06 10:48:50 UTC, total 60,697 THB) is stuck at FRAUD_CHECKED status. The order process (order-process-v25-71) is in FAILED state with endMessage \"Order failed.\" The order has no consignments, no fraud check case ID, and no fraud check result stored, indicating the external fraud check service call never completed successfully.\r\n\r\nRCA:\r\nThe process task logs (VERIFIED via HAC FlexibleSearch on PROD) show that the fraudCheckExternal action returned NOK. All other 11 actions in the order process completed successfully (fraudCheck=OK, checkOrder=OK, sendOrderAcknowledgementEmail=OK, etc.), and only fraudCheckExternal failed.\r\n\r\nThe fraudCheckExternal action is handled by FraudCheckOrderExternalAction.java (com.samsung.toko.fulfilmentprocess.actions.order). This action calls the external MSA fraud check service via tokoFraudService.fraudCheckExternal(countryIso3, order). When the MSA service returns a null, empty, or otherwise invalid response, the isInvalidResponse() method returns true, and the action returns Transition.NOK.\r\n\r\nIn the order-process-v25 process definition XML, the NOK transition from fraudCheckExternal goes directly to the \"failed\" state, which sets the process endMessage to \"Order failed.\" and terminates the process. The order remains at FRAUD_CHECKED status with no fraud case ID or result stored — confirming the fraud check service call failed before any response data was persisted.\r\n\r\nThe BusinessProcessParameter table has 0 entries for this process (VERIFIED via HAC), meaning no error stack traces were stored. This is consistent with the code path: the isInvalidResponse check returns NOK directly without throwing an exception, so no stack trace is captured.\r\n\r\nThis is a known recurring pattern across all Samsung Toko markets — 496 similar resolved tickets exist in Jira for orders errored at fraudCheckExternal. The MSA fraud service intermittently returns invalid responses (connection timeout, null response, or empty array), causing the order process to fail at this action.\r\n\r\nRoot cause pattern: fraudCheckExternal — MSA fraud service returned invalid/null response, causing NOK transition to failed state.\r\n\r\nPossible remediation:\r\nRetrigger the order process from the fraudCheckExternal action. This is a well-established remediation pattern with an approved reusable PC ticket:\r\n\r\n1. PC-57693 (Closed, REUSABLE) — \"Retriggering orders errored at fraudCheckExternal from same action state\" — approved by Abhik Sen and Vamseedhara Reddy Dhonadula, tested in staging. Labels: FraudCheckExternal, c=order_remediation, sc=remediate.\r\n\r\n2. The remediation involves restarting the order-process-v25-71 from the fraudCheckExternal action node, which will re-attempt the MSA fraud check call. If the MSA service is healthy, the call will succeed and the process will continue normally to waitForFraudCheckResult.\r\n\r\n3. Alternative reusable ticket: PC-54387 (Closed, mine) — \"Retrigger fraudCheckExternal for MSA unauthorized orders\" — specifically for MSA-related fraud check failures.\r\n\r\nSteps:\r\n- Reuse PC-57693's script, update the order list to include TH261205-03601201 and reference THAME-18634\r\n- Run the script on PROD HAC under the PC-57693 ITGC approval\r\n- Verify the order process moves from FAILED to RUNNING state and progresses past fraudCheckExternal\r\n- Monitor for the FraudCheckExternalResultVerified event to confirm the external fraud check completed\r\n\r\nNote: Kibana logs were not available in this session (Kibana MCP was not probed due to cookie bridge unavailability). The root cause is established from DB state (process task logs showing fraudCheckExternal=NOK) and code trace (FraudCheckOrderExternalAction.isInvalidResponse → NOK → failed state). If Kibana becomes available, search for \"TH261205-03601201\" AND \"fraudCheckExternal\" to confirm the exact MSA error (timeout vs null response).",
-        "sections": {
-          "issue": "Order TH261205-03601201 (Thailand, created 2026-12-06 10:48:50 UTC, total 60,697 THB) is stuck at FRAUD_CHECKED status. The order process (order-process-v25-71) is in FAILED state with endMessage \"Order failed.\" The order has no consignments, no fraud check case ID, and no fraud check result stored, indicating the external fraud check service call never completed successfully.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-12-07T14:51:13.930Z"
-      }
-    },
-    {
-      "key": "VNME-30912",
-      "summary": "Healthcheck orders stuck 07/12/26",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Vietnam Maintenance & Enhancements",
-      "projectKey": "VNME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-12-07T22:59:13.000+0900",
-      "created": "2026-12-07T22:29:57.000+0900",
-      "statusChangedAt": "2026-12-07T22:58:18.427+0900",
-      "assignedToMeAt": "",
-      "description": "Hi,\nFollowing orders are cancelled and found to be stuck :\n\n \n|Order|Creation_Date|Status|OrderProcess_state|OrderProcess_Business_Process|\n|VN261207-03954895|2026/12/06|REFUND_FAILED|FAILED| |\n|VN261207-04064157|2026/12/07|PAYMENT_CAPTURED|ERROR|splitOrder: de.hybris.platform.servicelayer.intercept",
-      "commentsCount": 0,
-      "recentComments": [],
-      "lastCommentBy": "",
-      "lastCommentSnippet": "",
-      "lastCommentDate": "",
-      "url": "https://jira.secext.samsung.net/browse/VNME-30912",
-      "linkedTickets": [
-        {
-          "key": "VNME-30820",
-          "summary": "Healthcheck orders stuck 27/11/26",
-          "status": "In Progress",
-          "statusCategory": "In Progress",
-          "relation": "clones",
-          "assignee": null
-        }
-      ],
-      "solution": {
-        "status": "found",
-        "excerpt": "Healthcheck orders stuck 07/12/26\r\nGenerated: 2026-12-07T00:00:00Z\r\n\r\nIssue:\r\nTwo Vietnam-region orders are stuck on the Hybris platform. VN261207-03954895 is in REFUND_FAILED status with its order process in FAILED state. VN261207-04064157 is in PAYMENT_CAPTURED status with its order process in ERROR state at the splitOrder action, with the endMessage indicating a MandatoryAttributesValidator failure for missing warehouse on an unsaved ConsignmentModel.\r\n\r\nRCA:\r\nVN261207-04064157 (splitOrder ERROR):\r\nThe order process failed at the splitOrder action node. The endMessage shows de.hybris.platform.servicelayer.interceptor.impl.MandatoryAttributesValidator rejecting the creation of a new ConsignmentModel because the warehouse attribute is null. During the splitOrder action, the order process engine attempts to create consignments by assigning each order entry to a warehouse. If the warehouse resolution logic cannot find a valid warehouse for one or more order entries (due to out-of-stock conditions, missing warehouse configuration for the product/store combination, or missing stock level data), the consignment is created without a warehouse reference. The MandatoryAttributesValidator interceptor then fires before save, rejecting the model because warehouse is a mandatory attribute on ConsignmentModel. This is a recurring pattern for VN-region orders — the same splitOrder ERROR with missing warehouse was seen and remediated in VNME-30761 (VN261126-00667285, VN261125-99937956) and VNME-30821 (VN261130-02064327). In those cases, the VN team updated stock in the warehouse and the order was then pushed forward by restarting the order process from splitOrder. The root cause is stock/warehouse configuration — the products on this order do not have available stock assigned to a warehouse that serves the Vietnam basestore, so the consignment creation fails.\r\n\r\nVN261207-03954895 (REFUND_FAILED, process FAILED):\r\nThe order is in REFUND_FAILED status with the order process in FAILED state. The ticket description does not include the endMessage or errorStackTrace for this order, so the specific failure point cannot be determined from the ticket alone. Based on cross-referenced VNME tickets with REFUND_FAILED orders (VNME-24127, VNME-25698, VNME-23842), the most common root causes for REFUND_FAILED in the VN region are: (1) the return-refund process failed because NERP/GERP did not confirm the return receipt, causing the process to loop at isReturnComplete and eventually fail; (2) the refund financial posting failed due to an I/O error communicating with the payment gateway or GERP; or (3) the order was cancelled but the refund initiation failed because the payment transaction was in an inconsistent state. Without DB verification or Kibana logs (HAC authentication is currently failing), the exact root cause for this order cannot be confirmed. This is a limitation of this investigation.\r\n\r\nPossible remediation:\r\nVN261207-04064157 (splitOrder ERROR):\r\n1. The VN local team needs to update stock for the products on this order in the appropriate warehouse, same as was done for VNME-30761 and VNME-30821.\r\n2. Once stock is confirmed, restart the order process from the splitOrder action node. The reusable script from PC-29526 (Closed, REUSABLE, label sc=scripting) handles this — it finds orders with order-process in ERROR state and calls businessProcessService.restartProcess(orderProcess, \"splitOrder\"). The script needs to be adapted with the VN order code and run under a new PC ticket or the existing PC-29526 reference.\r\n3. Alternatively, the autoheal-smi cronjob (updated in PC-55812 by aryan.v1) now includes splitOrder I/O error retrigger as Case 5, but this specific error is a MandatoryAttributesValidator failure (missing warehouse), not an I/O error. The autoheal may not catch this pattern. Manual stock update + process restart is the confirmed remediation path.\r\n\r\nVN261207-03954895 (REFUND_FAILED):\r\n1. DB verification is required to determine the exact failure point. Once HAC access is restored, run order-error-check.cjs and flexi-order-full.cjs to check the order process endMessage, consignment statuses, return request status, and payment transaction entries.\r\n2. If the root cause is a return-refund process loop (NERP not confirming return), the reusable script from PC-52765 (Closed, REUSABLE) handles return-refund retrigger.\r\n3. If the root cause is a process engine failure, PC-52605 (process-restart, REUSABLE) can restart the failed business process.\r\n4. If the order needs to be cancelled with refund, a cancel-with-refund script would be needed.\r\n\r\nNote: HAC authentication was unavailable during this investigation. DB state could not be verified directly. The RCA for VN261207-04064157 is based on the ticket description endMessage and cross-referenced resolved tickets with the same error pattern. The RCA for VN261207-03954895 is partial — the specific failure point requires DB verification when HAC access is restored.\r\n\r\n## Remediation\r\nReusable PC tickets identified:\r\n- PC-29526 (REUSABLE, Closed) — Script to trigger order process from splitOrder. Restart order process from splitOrder node for orders stuck at ERROR. Adapt with VN261207-04064157 order code.\r\n- PC-52765 (REUSABLE, Closed) — Return refund retrigger for REFUND_FAILED orders.\r\n- PC-52605 (REUSABLE, Closed) — Retrigger business processes stuck at ERROR.\r\n- PC-55812 (REUSABLE, Closed) — Autoheal-smi cronjob update for splitOrder I/O error retrigger (may not cover this MandatoryAttributesValidator error type).",
-        "sections": {
-          "issue": "Two Vietnam-region orders are stuck on the Hybris platform. VN261207-03954895 is in REFUND_FAILED status with its order process in FAILED state. VN261207-04064157 is in PAYMENT_CAPTURED status with its order process in ERROR state at the splitOrder action, with the endMessage indicating a MandatoryAttributesValidator failure for missing warehouse on an unsaved ConsignmentModel.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-12-07T14:25:16.727Z"
       }
     },
     {
@@ -469,7 +508,7 @@
       {
         "pid": 19684,
         "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 101763,
+        "ageSeconds": 101820,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -479,7 +518,7 @@
       {
         "pid": 14892,
         "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 101749,
+        "ageSeconds": 101806,
         "status": "running",
         "isChild": false,
         "taskSummary": "post these comments, but instead of shahrukh assign it to the PICs of each country. log 25m on ea...",
@@ -489,7 +528,7 @@
       {
         "pid": 16708,
         "cwd": "c:\\windows",
-        "ageSeconds": 101746,
+        "ageSeconds": 101804,
         "status": "running",
         "isChild": false,
         "taskSummary": "windows",
@@ -499,7 +538,7 @@
       {
         "pid": 17852,
         "cwd": "c:\\users\\aryan.v1\\.gemini\\tmp\\aryan-v1",
-        "ageSeconds": 101744,
+        "ageSeconds": 101801,
         "status": "running",
         "isChild": false,
         "taskSummary": "schedule https://dashboards-sf-5ec4ab8b-b273-4174-bf63-c5982c1fc80f.001.ap10.cls.services.cloud.s...",
@@ -7078,17 +7117,17 @@
     "bridgeLogTail": "[2026-12-07T18:32:37.575Z] ==========================================\n[2026-12-07T18:32:37.578Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-07T18:32:37.578Z] === with Aipro Auto-Launch ===\n[2026-12-07T18:32:37.579Z] ==========================================\n[2026-12-07T18:32:37.580Z] PID: 31224\n[2026-12-07T18:32:37.581Z] Repo: aryanverma2410/agent-bridge\n[2026-12-07T18:32:37.581Z] Poll interval: 10000ms\n[2026-12-07T18:32:37.582Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-07T18:32:37.583Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-07T18:32:37.584Z] Waiting for messages...\n[2026-12-07T18:33:13.628Z] ==========================================\n[2026-12-07T18:33:13.632Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-07T18:33:13.633Z] === with Aipro Auto-Launch ===\n[2026-12-07T18:33:13.637Z] ==========================================\n[2026-12-07T18:33:13.637Z] PID: 44464\n[2026-12-07T18:33:13.638Z] Repo: aryanverma2410/agent-bridge\n[2026-12-07T18:33:13.639Z] Poll interval: 10000ms\n[2026-12-07T18:33:13.641Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-07T18:33:13.642Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-07T18:33:13.643Z] Waiting for messages...",
     "watchdog": {
       "alive": true,
-      "lastWrite": "2026-12-08T06:51:32.058Z",
-      "ageMs": 593
+      "lastWrite": "2026-12-08T06:52:32.080Z",
+      "ageMs": 1819
     },
-    "watchdogLogTail": "[2026-12-08T06:49:17.017Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:49:32.016Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:49:47.022Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:50:02.029Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:50:17.028Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:50:32.029Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:50:47.034Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:51:02.034Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:51:17.045Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:51:32.057Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
+    "watchdogLogTail": "[2026-12-08T06:50:17.028Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:50:32.029Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:50:47.034Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:51:02.034Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:51:17.045Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:51:32.057Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:51:47.069Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:52:02.074Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:52:17.077Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry.\n[2026-12-08T06:52:32.078Z] CRITICAL: Max restarts (50/hour) reached. Waiting before retry."
   },
   "mcps": [
     {
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-08T06:50:20.882Z",
+      "lastCheck": "2026-12-08T06:51:21.107Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7097,18 +7136,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-08T06:50:20.882Z",
+      "lastCheck": "2026-12-08T06:51:21.107Z",
       "downSince": "2026-12-07T21:22:23.715Z",
-      "downDuration": 34077167,
+      "downDuration": 34137392,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-08T06:50:20.882Z",
+      "lastCheck": "2026-12-08T06:51:21.107Z",
       "downSince": "2026-12-08T03:18:25.736Z",
-      "downDuration": 12715146,
+      "downDuration": 12775371,
       "alert": true
     }
   ],
@@ -7150,28 +7189,16 @@
   "actionItems": {
     "zero": [
       {
-        "key": "TWME-7564",
-        "summary": "Order remediation",
+        "key": "SPHME-14265",
+        "summary": "Healthcheck Order Stuck - Singapore - 30/11/2026",
         "priority": "None",
         "status": "In Progress",
         "category": "zero",
         "reason": "",
         "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/TWME-7564",
-        "updated": "2026-12-08T11:30:59.000+0900",
-        "statusChangedAt": "2026-12-07T11:49:56.112+0900"
-      },
-      {
-        "key": "THAME-18634",
-        "summary": "Healthcheck | Order Stuck -07/12/26 ",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/THAME-18634",
-        "updated": "2026-12-07T22:59:22.000+0900",
-        "statusChangedAt": "2026-12-07T22:58:14.662+0900"
+        "url": "https://jira.secext.samsung.net/browse/SPHME-14265",
+        "updated": "2026-12-08T15:52:01.000+0900",
+        "statusChangedAt": "2026-12-08T15:52:00.058+0900"
       },
       {
         "key": "VNME-30912",
@@ -7182,8 +7209,20 @@
         "reason": "",
         "whatToDo": "Investigate or continue work",
         "url": "https://jira.secext.samsung.net/browse/VNME-30912",
-        "updated": "2026-12-07T22:59:13.000+0900",
+        "updated": "2026-12-08T15:51:51.000+0900",
         "statusChangedAt": "2026-12-07T22:58:18.427+0900"
+      },
+      {
+        "key": "TWME-7564",
+        "summary": "Order remediation",
+        "priority": "None",
+        "status": "In Progress",
+        "category": "zero",
+        "reason": "",
+        "whatToDo": "Investigate or continue work",
+        "url": "https://jira.secext.samsung.net/browse/TWME-7564",
+        "updated": "2026-12-08T11:30:59.000+0900",
+        "statusChangedAt": "2026-12-07T11:49:56.112+0900"
       },
       {
         "key": "SPHME-14222",
@@ -7236,22 +7275,34 @@
         "url": "https://jira.secext.samsung.net/browse/PME-14353",
         "updated": "2026-12-07T11:05:33.000+0900",
         "statusChangedAt": "2026-12-07T11:05:33.960+0900"
+      },
+      {
+        "key": "THAME-18634",
+        "summary": "Healthcheck | Order Stuck -07/12/26 ",
+        "priority": "None",
+        "status": "In Progress",
+        "category": "blocked",
+        "reason": "Waiting for PC-52678 approval (not assigned to you)",
+        "whatToDo": "",
+        "url": "https://jira.secext.samsung.net/browse/THAME-18634",
+        "updated": "2026-12-08T15:51:52.000+0900",
+        "statusChangedAt": "2026-12-07T22:58:14.662+0900"
       }
     ],
     "queued": [],
     "totals": {
       "zero": 5,
       "actionable": 1,
-      "blocked": 1,
+      "blocked": 2,
       "queued": 0
     }
   },
   "worklogTotals": {
-    "todayHours": 2.42,
-    "weekHours": 6.5,
+    "todayHours": 2.75,
+    "weekHours": 6.83,
     "dailyHours": [
       4.08,
-      2.42,
+      2.75,
       0,
       0,
       0,
@@ -7272,9 +7323,9 @@
   },
   "tempoApproval": {
     "status": "open",
-    "workedHours": 20.17,
+    "workedHours": 20.5,
     "requiredHours": 168,
-    "deficitHours": 147.83,
+    "deficitHours": 147.5,
     "periodStart": "2026-12-01",
     "periodEnd": "2026-12-31"
   },
@@ -7294,10 +7345,97 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "THAME-18634",
+        "slaName": "Maintenance Response (GMT+7)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 84389,
+        "targetDate": "2026-12-08T13:24:44.150000001Z"
+      },
+      {
+        "key": "THAME-18634",
+        "slaName": "Maintenance Resolution (GMT+7)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1233148,
+        "targetDate": "2026-12-29T13:24:44.150000015Z"
+      },
+      {
+        "key": "VNME-30912",
+        "slaName": "Maintenance Response (GMT+7)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 84782,
+        "targetDate": "2026-12-08T13:31:20.509000001Z"
+      },
+      {
+        "key": "VNME-30912",
+        "slaName": "Maintenance Resolution (GMT+7)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2529544,
+        "targetDate": "2027-01-20T13:31:20.509000030Z"
+      },
+      {
+        "key": "TWME-7564",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85897,
+        "targetDate": "2026-12-07T10:06:41.735000001Z"
+      },
+      {
+        "key": "TWME-7564",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 423604,
+        "targetDate": "2026-12-11T10:07:09.391000005Z"
+      },
+      {
+        "key": "SPHME-14222",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:50:46.700000001Z"
+      },
+      {
+        "key": "SPHME-14222",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2510438,
+        "targetDate": "2027-01-20T08:12:54.689000035Z"
+      },
+      {
+        "key": "PME-14353",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86400,
+        "targetDate": "2026-12-01T12:50:52.036000001Z"
+      },
+      {
+        "key": "PME-14353",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 2520001,
+        "targetDate": "2027-01-13T13:03:21.636000030Z"
+      },
+      {
+        "key": "SPHME-14265",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86397,
+        "targetDate": "2026-12-09T06:51:57.506000001Z"
+      },
+      {
+        "key": "SPHME-14265",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2591981,
+        "targetDate": "2027-01-21T06:51:57.506000030Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 1h on SAM-26569, 0.25h on HKHME-6916, 1.5h on JPME-2348, 1.33h on GMT-24637\nToday: TWME-7564, THAME-18634, VNME-30912, SPHME-14222, RT-722599\nBlockers: none"
+    "standupText": "Yesterday: 1h on SAM-26569, 0.25h on HKHME-6916, 1.5h on JPME-2348, 1.33h on GMT-24637\nToday: SPHME-14265, THAME-18634, VNME-30912, TWME-7564, SPHME-14222\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
