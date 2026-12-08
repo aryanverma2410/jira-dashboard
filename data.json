@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T06:11:00.888Z",
+  "generatedAt": "2026-12-08T06:11:47.886Z",
   "totalTickets": 5,
   "tickets": [
     {
@@ -106,9 +106,15 @@
       "url": "https://jira.secext.samsung.net/browse/GMT-24659",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-12-08T05:24:11.550Z"
+        "status": "found",
+        "excerpt": "asia-cronjob-fail-critical sms p1 vnDotComCmsNavSyncJob FINISHED ERROR\r\nGenerated: 2026-12-08T10:30:00+05:30\r\n\r\nIssue:\r\n\r\nThe vnDotComCmsNavSyncJob cronjob on the Vietnam SMS (sms p1) environment is repeatedly finishing with ERROR status. Global Monitoring has raised this as a P1 critical alert. The alert has triggered at least 4 times since December 3, 2026 (timestamps: Dec 3 16:35 UTC, Dec 6 16:35 UTC, Dec 7 05:55 UTC, Dec 7 16:35 UTC), indicating a recurring failure at approximately 12-hour intervals matching the cronjob schedule. The cronjob is not aborting -- it runs to completion but returns ERROR as the result, meaning the job logic encounters a controlled error condition and exits gracefully rather than crashing.\r\n\r\nRCA:\r\n\r\nThe vnDotComCmsNavSyncJob is implemented by the class TokoDotComCmsNavSyncCronJob (com.samsung.toko.tokodotcomcms.job.TokoDotComCmsNavSyncCronJob) which extends AbstractJobPerformable<TokoDotComCmsSyncCronJobModel>. The job performs the following sequence: (1) resolves the BaseStore from the cronjob storeid or catalog, (2) optionally runs a content catalog sync, (3) fetches GNB (Global Navigation Bar) navigation data from AEM via REST API, (4) cleans up old generated GNB CMS components, (5) syncs non-shop navigation components, (6) optionally syncs user header menu components, (7) runs a final content catalog sync.\r\n\r\nThe job returns PerformResult(CronJobResult.ERROR, CronJobStatus.FINISHED) at three specific error paths in the code:\r\n\r\n1. Content catalog sync failure: If the config property \"disable.runDotComSyncWithContentSync\" is false (the default), the job performs a content catalog sync before and after processing. If performCatalogSyncjob(catalog) returns false (indicating the sync was aborted or did not succeed), the job returns ERROR with FINISHED status. This is the most common failure path based on historical evidence.\r\n\r\n2. Missing catalog configuration: If the cronjob's catalog field is null, the job logs \"Catalog Configuration is missing\" and returns ERROR with FINISHED.\r\n\r\n3. DotComCmsImportException during AEM fetch: If the GNB response from AEM fails mandatory field validation, a DotComCmsImportException is thrown and caught, returning ERROR with ABORTED status. This path produces ABORTED, not FINISHED, so it is less likely the current cause given the ticket reports FINISHED.\r\n\r\nBased on the Jira cross-reference of 31 similar tickets, this is a well-known recurring issue. The definitive root cause was documented in PC-43365 (linked to VNME-27152): duplicate UID collision between Staged and Online content catalog versions for the Vietnam store causes the content catalog sync to fail. When the NavSync job creates new CMS components in the Staged version with UIDs that already exist in the Online version (from a previous partially-failed run), the sync operation cannot propagate the changes, causing performCatalogSyncjob to return false.\r\n\r\nThe recurrence pattern (every ~12 hours at the same timestamps) strongly suggests that the underlying data corruption -- stale ItemSyncTimestamp entries or duplicate UIDs between catalog versions -- has not been cleaned, so each scheduled run hits the same sync failure.\r\n\r\nNote: Kibana logs could not be queried in this session (Kibana MCP was not available). The root cause is inferred from code trace and 31 historical Jira tickets with confirmed resolutions. The specific error path (catalog sync failure vs AEM API failure vs missing catalog) would be confirmed by checking the cronjob log in Hybris Backoffice or Kibana for the exact error message at the failure timestamp.\r\n\r\nPossible remediation:\r\n\r\n1. Immediate: Manually rerun the vnDotComCmsNavSyncJob from Hybris Backoffice (HAC > Cron Jobs > search vnDotComCmsNavSyncJob > Start). In most historical cases (GMT-15875, GMT-19418), the job succeeds on retry, suggesting transient failures.\r\n\r\n2. If the rerun fails again: Clean up stale ItemSyncTimestamp entries between Staged and Online catalog versions for the VN content catalog, following the PC-43365 approach. Run FlexibleSearch to identify CMSNavigationNode and CMSLinkEnhancedComponent items with duplicate UIDs across catalog versions, then remove the corresponding ItemSyncTimestamp records via ImpEx.\r\n\r\n3. If the failure is due to AEM API connectivity: Check the AEM endpoint health for the Vietnam site (site URL resolved by LanguageToSiteURLMappingUtil.resolveAEMSiteURLUsingLangISO for Vietnamese language). The GNB API URL is constructed from the config property \"aem.api.navigation.rest.url.{version}\" -- verify the AEM endpoint is reachable and returning valid GNB JSON.\r\n\r\n4. Preventive: Consider setting the config property \"disable.runDotComSyncWithContentSync\" to true for the VN store, which would skip the content catalog sync step (the most common failure point) and allow the navigation component updates to proceed independently. The final sync can be run as a separate scheduled job.\r\n\r\n5. Check whether a recent SMS deployment (SAM-17579, SAM-16780 patterns) coincided with the first failure on Dec 3, as deployment-related cronjob failures have been observed historically.\r\n\r\nReferences:\r\n- PC-43365: Fixed duplicate UID collision by removing ItemSyncTimestamp entries\r\n- VNME-27152: Original issue with vnDotComCmsNavSyncJob not completing\r\n- GMT-19418: Same ticket pattern, resolved by retry\r\n- GMT-15875: Same ticket pattern, resolved by retry\r\n- Code: custom/toko/tokodotcomcms/src/com/samsung/toko/tokodotcomcms/job/TokoDotComCmsNavSyncCronJob.java",
+        "sections": {
+          "issue": "The vnDotComCmsNavSyncJob cronjob on the Vietnam SMS (sms p1) environment is repeatedly finishing with ERROR status. Global Monitoring has raised this as a P1 critical alert. The alert has triggered at least 4 times since December 3, 2026 (timestamps: Dec 3 16:35 UTC, Dec 6 16:35 UTC, Dec 7 05:55 UTC, Dec 7 16:35 UTC), indicating a recurring failure at approximately 12-hour intervals matching the cronjob schedule. The cronjob is not aborting -- it runs to completion but returns ERROR as the result, meaning the job logic encounters a controlled error condition and exits gracefully rather than crashing.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-08T06:11:38.130Z"
       }
     },
     {
@@ -350,7 +356,7 @@
       }
     ],
     "pid": 35380,
-    "uptime": 3654,
+    "uptime": 3699,
     "failures": 0,
     "activeJobCount": 2,
     "jobs": [
@@ -359,14 +365,14 @@
         "issueTitle": "Investigate ticket SPHME-14265",
         "snippet": "Auto-triggered investigation for new ticket SPHME-14265.\n\nTicket: SPHME-14265\nSummary: Healthcheck Order Stuck - Singapo",
         "pid": 46324,
-        "elapsed": -16155
+        "elapsed": -16110
       },
       {
         "issueNum": 1608,
         "issueTitle": "Investigate ticket GMT-24659",
         "snippet": "Auto-triggered investigation for new ticket GMT-24659.\n\nTicket: GMT-24659\nSummary: asia-cronjob-fail-critical sms p1 vnD",
         "pid": 33532,
-        "elapsed": -16154
+        "elapsed": -16109
       }
     ],
     "startTime": "2026-12-08T10:40:09.268Z",
@@ -7040,11 +7046,11 @@
         "lastOutput": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 42"
       }
     },
-    "bridgeLogTail": "                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-12-08T06:09:21.159Z] STDOUT data for #1608: 327 bytes\n[2026-12-08T06:09:21.162Z] LIVE events write for #1608: 151 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1608.txt\n[2026-12-08T06:09:21.164Z] STDOUT data for #1608: 339 bytes\n[2026-12-08T06:09:21.166Z] LIVE events write for #1608: 152 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1608.txt\n[2026-12-08T06:11:10.057Z] STDOUT data for #1601: 1664 bytes\n[2026-12-08T06:11:10.060Z] LIVE events write for #1601: 222 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt\n[2026-12-08T06:11:10.062Z] STDOUT data for #1601: 124 bytes\n[2026-12-08T06:11:10.064Z] LIVE events write for #1601: 223 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt",
+    "bridgeLogTail": "[2026-12-08T06:11:29.555Z] STDOUT data for #1608: 116 bytes\n[2026-12-08T06:11:29.558Z] LIVE events write for #1608: 159 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1608.txt\n[2026-12-08T06:11:29.572Z] STDOUT data for #1608: 109 bytes\n[2026-12-08T06:11:29.575Z] LIVE events write for #1608: 160 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1608.txt\n[2026-12-08T06:11:29.588Z] STDOUT data for #1608: 110 bytes\n[2026-12-08T06:11:29.592Z] LIVE events write for #1608: 161 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1608.txt\n[2026-12-08T06:11:29.604Z] STDOUT data for #1608: 113 bytes\n[2026-12-08T06:11:29.607Z] LIVE events write for #1608: 162 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1608.txt\n[2026-12-08T06:11:38.108Z] STDOUT data for #1608: 5797 bytes\n[2026-12-08T06:11:38.112Z] LIVE events write for #1608: 163 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1608.txt\n[2026-12-08T06:11:38.144Z] STDOUT data for #1608: 124 bytes\n[2026-12-08T06:11:38.147Z] LIVE events write for #1608: 164 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1608.txt\n[2026-12-08T06:11:40.164Z] STDOUT data for #1608: 152 bytes\n[2026-12-08T06:11:40.167Z] LIVE events write for #1608: 165 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1608.txt\n[2026-12-08T06:11:40.178Z] STDOUT data for #1608: 104 bytes\n[2026-12-08T06:11:40.181Z] LIVE events write for #1608: 166 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1608.txt\n[2026-12-08T06:11:47.192Z] STDOUT data for #1608: 347 bytes\n[2026-12-08T06:11:47.195Z] LIVE events write for #1608: 167 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1608.txt\n[2026-12-08T06:11:47.196Z] STDOUT data for #1608: 5680 bytes\n[2026-12-08T06:11:47.200Z] LIVE events write for #1608: 168 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1608.txt",
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-12-08T05:55:35.566Z",
-      "ageMs": 935735
+      "ageMs": 982720
     },
     "watchdogLogTail": "[2026-12-08T05:55:04.503Z] Check interval: 15000ms\n[2026-12-08T05:55:04.504Z] Stale threshold: 30000ms\n[2026-12-08T05:55:04.505Z] Max restarts: 50/hour\n[2026-12-08T05:55:04.506Z] Bridge script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\bridge.js\n[2026-12-08T05:55:04.507Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-08T05:55:04.509Z] Bridge already running (PID 35380). Adopting.\n[2026-12-08T05:55:04.515Z] Dashboard already running (PID 44404). Adopting.\n[2026-12-08T05:55:35.163Z] Clock sync: Checking drift against Jira server...\n[2026-12-08T05:55:35.563Z] Clock sync: VDI hw=2026-12-08T11:25:35.563Z Jira=2026-12-08T11:25:38.000Z drift=2s\n[2026-12-08T05:55:35.564Z] Clock sync: Within 5s threshold, no adjustment needed.",
     "jobOutputs": {}
