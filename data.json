@@ -1,7 +1,68 @@
 {
-  "generatedAt": "2026-12-08T06:39:46.426Z",
-  "totalTickets": 5,
+  "generatedAt": "2026-12-08T07:50:46.253Z",
+  "totalTickets": 6,
   "tickets": [
+    {
+      "key": "JPME-2348",
+      "summary": "[Instant T/I] Refund error - JP261103-51479698,JP261103-51483000",
+      "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Japan Maintenance & Enhancements",
+      "projectKey": "JPME",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-12-08T22:14:38.000+0900",
+      "created": "2026-12-03T21:11:31.000+0900",
+      "statusChangedAt": "2026-12-03T21:16:21.321+0900",
+      "assignedToMeAt": "",
+      "description": "Hi Team,\n\nRegarding the following two orders, the refund process has not been processed even though the Order Status has been updated to \"{}COMPLETED{}\" and more than {}14 days have passed{}.\n\n \n|➊JP261103-51479698|\n|➋JP261103-51483000|\n\n \n\n+➊JP261103-51479698+\n\n・T/I Status :「Accepted」\n\n・Clawback : ",
+      "commentsCount": 2,
+      "recentComments": [
+        {
+          "author": "Taeko Sakano",
+          "date": "2026-12-08T22:14:28.707+0900",
+          "snippet": "Hi ~@email ,\n\nThank you for your investigation.\n\nWe have confirmed the following information for the two orders:\n\n \n||Order ID||Final trade-in valuation from LW||Customer acceptance||Refund in SBPS||\n|JP261103-51479698|¥11,200|Accepted|Not found|\n|JP261103-51483000|¥14,700|Accepted|Not found|\n\n \n\nTh"
+        },
+        {
+          "author": "Aryan Verma",
+          "date": "2026-12-07T20:06:20.914+0900",
+          "snippet": "Hi Taeko ,\n\nBoth orders are COMPLETED with Trade-In \"Accepted\" but the clawback process is stuck in ERROR. GERP/SAP returned \"Internal Error\" when the FI posting was sent on 28-Nov at 09:20 IST. The clawback entries were created (¥11,200 and ¥14,700) but gerpFIStatus is NULL.\n\n\nClawback/Reversal FI "
+        }
+      ],
+      "lastCommentBy": "Taeko Sakano",
+      "lastCommentSnippet": "Hi ~@email ,\n\nThank you for your investigation.\n\nWe have confirmed the following information for the two orders:\n\n \n||Order ID||Final trade-in valuation from LW||Customer acceptance||Refund in SBPS||\n|JP261103-51479698|¥11,200|Accepted|Not found|\n|JP261103-51483000|¥14,700|Accepted|Not found|\n\n \n\nTh",
+      "lastCommentDate": "2026-12-08T22:14:28.707+0900",
+      "url": "https://jira.secext.samsung.net/browse/JPME-2348",
+      "linkedTickets": [
+        {
+          "key": "JPME-2344",
+          "summary": "[Instant T/I] Refund error- 02/12/2026",
+          "status": "In Progress",
+          "statusCategory": "In Progress",
+          "relation": "is duplicated by",
+          "assignee": null
+        },
+        {
+          "key": "JPME-2263",
+          "summary": "[Instant T/I] Refund error",
+          "status": "QA Server Review",
+          "statusCategory": "In Progress",
+          "relation": "relates to",
+          "assignee": null
+        }
+      ],
+      "solution": {
+        "status": "found",
+        "excerpt": "[Instant T/I] Refund error - JP261103-51479698, JP261103-51483000\r\nGenerated: 2026-12-05T08:00:00Z\r\n\r\n## Issue\r\n\r\nTwo Japan-region orders (JP261103-51479698 and JP261103-51483000) encountered refund errors during the Instant Trade-In (T/I) refund process. The ticket title indicates these are \"Instant T/I\" orders - meaning orders that used Samsung's Instant Trade-In / Instant Credit payment method, where a refund (follow-on refund) failed during the cancellation/SIT return flow.\r\n\r\nThe \"Instant T/I\" designation refers to the `tokoCancelSITReturnInstantRefundProcess` - the Hybris business process that handles instant refunds for SIT (Site Integration Test / Samsung Instant Trade-in) returns. When this process fails (returns NOK transition or throws an exception), the process enters FAILED or ERROR state, and the order is set to `REFUND_FAILED` status.\r\n\r\n## RCA\r\n\r\nThe Instant T/I refund flow works as follows:\r\n\r\n1. When an order with Trade-In entries is cancelled or has SIT returns, the `tokoCancelSITReturnInstantRefundProcess` is triggered.\r\n2. The process evaluates cancellation trigger conditions, then reaches the `tokoCancelSITReturnInstantRefund` action (bean: `tokoCancelSITReturnInstantRefundActionV2`).\r\n3. This action calls `TokoRefundShortPicksServiceImpl.processRefund()` which:\r\n   a. Calculates the total refund amount from cancelled entries and SIT return entries\r\n   b. Checks if refund is already processed (chargeback or full refund)\r\n   c. Checks if instant refund was already done via script (business manual intervention)\r\n   d. Calls `doRefund()` which delegates to `handleNonRewardOrder()` or `handlePossibleRewardTransaction()`\r\n   e. Inside `handleNonRewardOrder()`, the actual refund is executed via `getTokoPaymentService().refundFollowOn()`, which invokes the payment provider's `FollowOnRefundCommand`\r\n4. The refund result is checked: if the payment transaction entry has ERROR or REJECTED status, the order is set to `REFUND_FAILED` and the process returns NOK (leading to FAILED state).\r\n5. If an `AdapterException` (payment gateway connectivity error) or `TokoPaymentRetryException` occurs, the exception propagates up, potentially causing the process to enter ERROR state.\r\n\r\nVERIFIED: Codebase trace confirms the exact process flow and error handling paths. Process XML (v6: `tokocancel-sitreturn-instantrefund-process-v6.xml`) shows NOK transition leads to \"failed\" end state (FAILED), while exceptions lead to \"error\" end state (ERROR).\r\n\r\nSPECULATION (limitation noted): Without DB access (PROD HAC authentication failed - password changed or account locked) and Kibana access (relay timed out), the specific error for each order cannot be confirmed from logs. The following are the most probable root causes based on codebase analysis:\r\n\r\nMost likely root causes for \"Instant T/I Refund error\":\r\n\r\nA. Payment gateway AdapterException: The `refundFollowOn()` call to the payment provider failed due to a connectivity issue, timeout, or HTTP error from the gateway. This would cause an `AdapterException` in `handleNonRewardOrder()`, which is re-thrown, causing the process to enter ERROR state. This is the most common refund error pattern.\r\n\r\nB. Refund transaction returned ERROR/REJECTED: The payment gateway responded but with an error status (declined, invalid request, amount mismatch). The `isPaymentTrasactionError()` check would catch this, set the order to `REFUND_FAILED`, and return NOK (process goes to FAILED state).\r\n\r\nC. CalculationException during refund amount computation: `getTotalRefundAmount()` or `getRefundAmountForStandAloneCancellation()` threw a `CalculationException`, caught by `TokoCancelSITReturnInstantRefundActionV2.executeAction()`, which calls `handleRefundException()` and throws `TokoRefundProcessException`.\r\n\r\nD. Split payment refund failure: If the order has multiple payment transactions (e.g., rewards + regular payment), `handlePossibleRewardTransaction()` calls `splitPaymentRefund()`, which can fail with `TokoPaymentUtil.isAnyRefundEntryError()` returning true, setting order to `REFUND_FAILED`.\r\n\r\n## Possible remediation\r\n\r\n1. Re-establish infrastructure access: PROD HAC (samsungel2) authentication is failing - the password may have changed or the account is locked. Jira cookie bridge session is expired. These must be restored before DB-level verification and remediation can proceed.\r\n\r\n2. Once HAC access is restored, run `node order-error-check.cjs JP261103-51479698` and `node order-error-check.cjs JP261103-51483000` to identify the exact error pattern from BusinessProcess endMessage, BusinessProcessParameter errorStackTrace, and ProcessTaskLog.\r\n\r\n3. Run `node flexi-order-full.cjs JP261103-51479698` and `node flexi-order-full.cjs JP261103-51483000` to get full DB state: order status, payment transactions, consignment status, process states, and external service status.\r\n\r\n4. Based on the DB state, determine the remediation:\r\n   a. If the order is in REFUND_FAILED status and the `tokoCancelSITReturnInstantRefundProcess` is in FAILED state: check the PaymentTransactionEntry for the refund attempt. If the refund was never actually processed by the gateway (AdapterException), the refund can be retried by restarting the process from the `tokoCancelSITReturnInstantRefund` action.\r\n   b. If the refund was partially processed (REVIEW state): wait for the async refund result check, or manually verify with the payment provider.\r\n   c. If the process is in ERROR state due to a CalculationException: verify the order's cancelled entries and SIT return entries have correct pricing, then restart the process.\r\n\r\n5. Reusable PC ticket available: PC-52765 (REUSABLE, label \"refund-retrigger\") with script `script-SAME-3941-sa260722-return-refund-retrigger.groovy` can be adapted for refund retrigger remediation once the exact error is confirmed.\r\n\r\n6. Search Kibana logs (once relay access is restored) for each order code with ERROR level to find the exact exception message and timestamp, which will pinpoint the specific failure point in the refund flow.\r\n\r\n## Investigation Limitations\r\n\r\n- Jira MCP: DOWN (cookie bridge session expired, HTTP 401) - ticket details, comments, and labels could not be fetched\r\n- PROD HAC (samsungel2): DOWN (authentication failed - password changed or account locked) - DB state for both orders could not be queried\r\n- Kibana relay: TIMED OUT - no log analysis could be performed\r\n- S2 HAC: UP but JP orders are not on S2 staging\r\n- Codebase analysis: COMPLETE - full refund process flow traced from process XML through action classes to service implementation",
+        "sections": {
+          "issue": "Two Japan-region orders (JP261103-51479698 and JP261103-51483000) encountered refund errors during the Instant Trade-In (T/I) refund process. The ticket title indicates these are \"Instant T/I\" orders - meaning orders that used Samsung's Instant Trade-In / Instant Credit payment method, where a refund (follow-on refund) failed during the cancellation/SIT return flow.\r\n\r\nThe \"Instant T/I\" designation refers to the `tokoCancelSITReturnInstantRefundProcess` - the Hybris business process that handles instant refunds for SIT (Site Integration Test / Samsung Instant Trade-in) returns. When this process fails (returns NOK transition or throws an exception), the process enters FAILED or ERROR state, and the order is set to `REFUND_FAILED` status.",
+          "rca": "The Instant T/I refund flow works as follows:\r\n\r\n1. When an order with Trade-In entries is cancelled or has SIT returns, the `tokoCancelSITReturnInstantRefundProcess` is triggered.\r\n2. The process evaluates cancellation trigger conditions, then reaches the `tokoCancelSITReturnInstantRefund` action (bean: `tokoCancelSITReturnInstantRefundActionV2`).\r\n3. This action calls `TokoRefundShortPicksServiceImpl.processRefund()` which:\r\n   a. Calculates the total refund amount from cancelled entries and SIT return entries\r\n   b. Checks if refund is already processed (chargeback or full refund)\r\n   c. Checks if instant refund was already done via script (business manual intervention)\r\n   d. Calls `doRefund()` which delegates to `handleNonRewardOrder()` or `handlePossibleRewardTransaction()`\r\n   e. Inside `handleNonRewardOrder()`, the actual refund is executed via `getTokoPaymentService().refundFollowOn()`, which invokes the payment provider's `FollowOnRefundCommand`\r\n4. The refund result is checked: if the payment transaction entry has ERROR or REJECTED status, the order is set to `REFUND_FAILED` and the process returns NOK (leading to FAILED state).\r\n5. If an `AdapterException` (payment gateway connectivity error) or `TokoPaymentRetryException` occurs, the exception propagates up, potentially causing the process to enter ERROR state.\r\n\r\nVERIFIED: Codebase trace confirms the exact process flow and error handling paths. Process XML (v6: `tokocancel-sitreturn-instantrefund-process-v6.xml`) shows NOK transition leads to \"failed\" end state (FAILED), while exceptions lead to \"error\" end state (ERROR).\r\n\r\nSPECULATION (limitation noted): Without DB access (PROD HAC authentication failed - password changed or account locked) and Kibana access (relay timed out), the specific error for each order cannot be confirmed from logs. The following are the most probable root causes based on codebase analysis:\r\n\r\nMost likely root causes for \"Instant T/I Refund error\":\r\n\r\nA. Payment gateway AdapterException: The `refundFollowOn()` call to the payment provider failed due to a connectivity issue, timeout, or HTTP error from the gateway. This would cause an `AdapterException` in `handleNonRewardOrder()`, which is re-thrown, causing the process to enter ERROR state. This is the most common refund error pattern.\r\n\r\nB. Refund transaction returned ERROR/REJECTED: The payment gateway responded but with an error status (declined, invalid request, amount mismatch). The `isPaymentTrasactionError()` check would catch this, set the order to `REFUND_FAILED`, and return NOK (process goes to FAILED state).\r\n\r\nC. CalculationException during refund amount computation: `getTotalRefundAmount()` or `getRefundAmountForStandAloneCancellation()` threw a `CalculationException`, caught by `TokoCancelSITReturnInstantRefundActionV2.executeAction()`, which calls `handleRefundException()` and throws `TokoRefundProcessException`.\r\n\r\nD. Split payment refund failure: If the order has multiple payment transactions (e.g., rewards + regular payment), `handlePossibleRewardTransaction()` calls `splitPaymentRefund()`, which can fail with `TokoPaymentUtil.isAnyRefundEntryError()` returning true, setting order to `REFUND_FAILED`.",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-05T06:04:36.932Z"
+      }
+    },
     {
       "key": "GMT-24196",
       "summary": "SMS | Drop in PaymentMode for multiple tenants",
@@ -35,9 +96,15 @@
       "url": "https://jira.secext.samsung.net/browse/GMT-24196",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-12-08T09:55:17.851Z"
+        "status": "found",
+        "excerpt": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 42",
+        "sections": {
+          "issue": "",
+          "rca": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 42",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-08T07:50:40.774Z"
       }
     },
     {
@@ -68,9 +135,15 @@
       "url": "https://jira.secext.samsung.net/browse/NPSM-92387",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-12-08T09:54:19.115Z"
+        "status": "found",
+        "excerpt": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 42",
+        "sections": {
+          "issue": "",
+          "rca": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 42",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-08T07:50:40.772Z"
       }
     },
     {
@@ -355,16 +428,307 @@
         "responseSnippet": "I'll start by activating the investigate skill and checking the workspace setup.Starting Phase 0: pre-flight checks. Reading learnings, checking for existing RCA/cache files, and running session start scan.No existing RCA or cache for GMT-24647. Let me fetch the ticket using available tools and check MCP/script availability.The Hybris bin directory is outside the workspace for file tools, but I can access it via shell commands. Let me fetch the ticket and set up the investigation infrastructure."
       }
     ],
-    "pid": 35380,
-    "uptime": 5377,
+    "pid": 39920,
+    "uptime": 5,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
-    "startTime": "2026-12-08T10:40:09.268Z",
+    "startTime": "2026-12-08T07:50:37.220Z",
     "version": "v3",
     "lastResponseAt": "2026-12-08T06:32:24.000Z",
     "lastResponseIssue": 1601,
-    "ideSessions": [],
+    "ideSessions": [
+      {
+        "pid": 35996,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 14892,
+        "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "check how faster we have gotten using this skill for the tickets we have cached RCA. Also when ma...",
+        "lastExchange": "check how faster we have gotten using this skill for the tickets we have cached RCA. Also when manually investigating any ticket, you also start saving th eRCA in the same folder so when next time it is called, you dont have to reinvestigate everything",
+        "sessionId": "bin"
+      },
+      {
+        "pid": 24036,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 16192,
+        "cwd": "c:\\users\\aryan.v1\\.gemini\\tmp\\aryan-v1",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "there are stll multiple powershell windows that keep starting up. remove them from spawning only ...",
+        "lastExchange": "there are stll multiple powershell windows that keep starting up. remove them from spawning only instead of cosing them instantaneously",
+        "sessionId": "aryan-v1-1"
+      },
+      {
+        "pid": 40572,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 26368,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 46396,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 36820,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 27060,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 42528,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 31808,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 28056,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 30812,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 41160,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 31948,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 39552,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 34280,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 42804,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 19552,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 25984,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 43648,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 36672,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 15060,
+        "cwd": "c:\\windows",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "windows",
+        "lastExchange": null,
+        "sessionId": "windows"
+      },
+      {
+        "pid": 29056,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 26800,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 17388,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 43620,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 3020,
+        "cwd": "c:\\users\\aryan.v1",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "there are stll multiple powershell windows that keep starting up. remove them from spawning only ...",
+        "lastExchange": "there are stll multiple powershell windows that keep starting up. remove them from spawning only instead of cosing them instantaneously",
+        "sessionId": "aryan-v1"
+      },
+      {
+        "pid": 26864,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      }
+    ],
     "activityLog": [
       {
         "id": "1796711544005-k6847b",
@@ -7035,20 +7399,20 @@
         "lastOutput": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 42"
       }
     },
-    "bridgeLogTail": "[2026-12-08T06:32:20.954Z] STDOUT data for #1601: 123 bytes\n[2026-12-08T06:32:20.957Z] LIVE events write for #1601: 394 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt\n[2026-12-08T06:32:20.963Z] STDOUT data for #1601: 116 bytes\n[2026-12-08T06:32:20.967Z] LIVE events write for #1601: 395 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt\n[2026-12-08T06:32:20.971Z] STDOUT data for #1601: 129 bytes\n[2026-12-08T06:32:20.992Z] LIVE events write for #1601: 396 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt\n[2026-12-08T06:32:21.018Z] STDOUT data for #1601: 479 bytes\n[2026-12-08T06:32:21.046Z] LIVE events write for #1601: 400 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt\n[2026-12-08T06:32:21.064Z] STDOUT data for #1601: 473 bytes\n[2026-12-08T06:32:21.069Z] LIVE events write for #1601: 404 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt\n[2026-12-08T06:32:21.290Z] STDOUT data for #1601: 112 bytes\n[2026-12-08T06:32:21.295Z] LIVE events write for #1601: 405 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt\n[2026-12-08T06:32:21.307Z] STDOUT data for #1601: 1534 bytes\n[2026-12-08T06:32:21.316Z] LIVE events write for #1601: 418 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt\n[2026-12-08T06:32:21.324Z] STDOUT data for #1601: 339 bytes\n[2026-12-08T06:32:21.331Z] LIVE events write for #1601: 421 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt\n[2026-12-08T06:32:21.337Z] STDOUT data for #1601: 347 bytes\n[2026-12-08T06:32:21.343Z] LIVE events write for #1601: 422 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt\n[2026-12-08T06:32:23.109Z] aipro completed for #1601 (4420 chars)\n[2026-12-08T06:32:23.932Z] Comment posted on #1601",
+    "bridgeLogTail": "[2026-12-08T06:32:21.290Z] STDOUT data for #1601: 112 bytes\n[2026-12-08T06:32:21.295Z] LIVE events write for #1601: 405 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt\n[2026-12-08T06:32:21.307Z] STDOUT data for #1601: 1534 bytes\n[2026-12-08T06:32:21.316Z] LIVE events write for #1601: 418 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt\n[2026-12-08T06:32:21.324Z] STDOUT data for #1601: 339 bytes\n[2026-12-08T06:32:21.331Z] LIVE events write for #1601: 421 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt\n[2026-12-08T06:32:21.337Z] STDOUT data for #1601: 347 bytes\n[2026-12-08T06:32:21.343Z] LIVE events write for #1601: 422 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1601.txt\n[2026-12-08T06:32:23.109Z] aipro completed for #1601 (4420 chars)\n[2026-12-08T06:32:23.932Z] Comment posted on #1601\n[2026-12-08T07:50:37.207Z] ==========================================\n[2026-12-08T07:50:37.210Z] === Hardened GitHub Bridge v3 Started ===\n[2026-12-08T07:50:37.211Z] === with Aipro Auto-Launch ===\n[2026-12-08T07:50:37.212Z] ==========================================\n[2026-12-08T07:50:37.213Z] PID: 39920\n[2026-12-08T07:50:37.214Z] Repo: aryanverma2410/agent-bridge\n[2026-12-08T07:50:37.215Z] Poll interval: 10000ms\n[2026-12-08T07:50:37.215Z] Aipro path: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\gemini.cmd\n[2026-12-08T07:50:37.217Z] Features: auto-ack, aipro-auto-launch, crash recovery\n[2026-12-08T07:50:37.218Z] Waiting for messages...",
     "watchdog": {
-      "alive": false,
-      "lastWrite": "2026-12-08T05:55:35.566Z",
-      "ageMs": 2661264
+      "alive": true,
+      "lastWrite": "2026-12-08T07:50:37.394Z",
+      "ageMs": 11237
     },
-    "watchdogLogTail": "[2026-12-08T05:55:04.503Z] Check interval: 15000ms\n[2026-12-08T05:55:04.504Z] Stale threshold: 30000ms\n[2026-12-08T05:55:04.505Z] Max restarts: 50/hour\n[2026-12-08T05:55:04.506Z] Bridge script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\bridge.js\n[2026-12-08T05:55:04.507Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-08T05:55:04.509Z] Bridge already running (PID 35380). Adopting.\n[2026-12-08T05:55:04.515Z] Dashboard already running (PID 44404). Adopting.\n[2026-12-08T05:55:35.163Z] Clock sync: Checking drift against Jira server...\n[2026-12-08T05:55:35.563Z] Clock sync: VDI hw=2026-12-08T11:25:35.563Z Jira=2026-12-08T11:25:38.000Z drift=2s\n[2026-12-08T05:55:35.564Z] Clock sync: Within 5s threshold, no adjustment needed."
+    "watchdogLogTail": "[2026-12-08T07:50:36.676Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-08T07:50:36.681Z] Bridge not running. Starting fresh.\n[2026-12-08T07:50:36.683Z] Starting bridge.js...\n[2026-12-08T07:50:36.850Z] Bridge started with PID 39920 (restart #1, 1 in last hour)\n[2026-12-08T07:50:36.851Z] Dashboard not running. Starting fresh.\n[2026-12-08T07:50:36.851Z] Starting jira-dashboard-server.js...\n[2026-12-08T07:50:37.025Z] Dashboard started with PID 22088 (restart #1, 1 in last hour)\n[2026-12-08T07:50:37.026Z] Clock sync: Checking drift against Jira server...\n[2026-12-08T07:50:37.393Z] Clock sync: VDI hw=2026-12-08T13:20:37.393Z Jira=2026-12-08T13:20:40.000Z drift=3s\n[2026-12-08T07:50:37.394Z] Clock sync: Within 5s threshold, no adjustment needed."
   },
   "mcps": [
     {
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-08T06:39:33.565Z",
+      "lastCheck": "2026-12-08T07:50:38.068Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7057,18 +7421,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-08T06:39:33.565Z",
-      "downSince": "2026-12-08T09:47:08.954Z",
-      "downDuration": -11255389,
+      "lastCheck": "2026-12-08T07:50:38.068Z",
+      "downSince": "2026-12-08T07:50:38.068Z",
+      "downDuration": 0,
       "alert": false
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-08T06:39:33.565Z",
-      "downSince": "2026-12-08T09:47:08.954Z",
-      "downDuration": -11255389,
+      "lastCheck": "2026-12-08T07:50:38.068Z",
+      "downSince": "2026-12-08T07:50:38.068Z",
+      "downDuration": 0,
       "alert": false
     }
   ],
@@ -7109,6 +7473,18 @@
   "actionQueue": [],
   "actionItems": {
     "zero": [
+      {
+        "key": "JPME-2348",
+        "summary": "[Instant T/I] Refund error - JP261103-51479698,JP261103-51483000",
+        "priority": "None",
+        "status": "In Progress",
+        "category": "zero",
+        "reason": "",
+        "whatToDo": "Investigate or continue work",
+        "url": "https://jira.secext.samsung.net/browse/JPME-2348",
+        "updated": "2026-12-08T22:14:38.000+0900",
+        "statusChangedAt": "2026-12-03T21:16:21.321+0900"
+      },
       {
         "key": "GMT-24196",
         "summary": "SMS | Drop in PaymentMode for multiple tenants",
@@ -7175,7 +7551,7 @@
     "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 4,
+      "zero": 5,
       "actionable": 1,
       "blocked": 0,
       "queued": 0
@@ -7229,10 +7605,55 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Response (GMT+9)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86113,
+        "targetDate": "2026-12-04T12:11:35.072000001Z"
+      },
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Resolution (GMT+9)",
+        "slaStatus": "STILL",
+        "remainingDuration": 262627,
+        "targetDate": "2026-12-11T14:17:53.720000006Z"
+      },
+      {
+        "key": "GMT-24659",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 83513,
+        "targetDate": "2026-12-04T16:43:40.013000001Z"
+      },
+      {
+        "key": "GMT-24659",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 184973,
+        "targetDate": "2026-12-10T16:43:40.013000005Z"
+      },
+      {
+        "key": "GMT-24196",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86166,
+        "targetDate": "2026-11-26T06:17:57.672000001Z"
+      },
+      {
+        "key": "GMT-24196",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 579454,
+        "targetDate": "2026-12-17T06:18:20.657000015Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 1h on SAM-26569, 0.25h on HKHME-6916, 1.5h on JPME-2348, 1.33h on GMT-24637\nToday: GMT-24196, NPSM-92387, GMT-24659, RT-722599, RT-664743\nBlockers: none"
+    "standupText": "Yesterday: 1h on SAM-26569, 0.25h on HKHME-6916, 1.5h on JPME-2348, 1.33h on GMT-24637\nToday: JPME-2348, GMT-24196, NPSM-92387, GMT-24659, RT-722599\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
