@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T11:57:50.389Z",
+  "generatedAt": "2026-12-09T11:58:30.236Z",
   "totalTickets": 8,
   "tickets": [
     {
@@ -33,9 +33,15 @@
         }
       ],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-12-09T11:35:08.881Z"
+        "status": "found",
+        "excerpt": "# RCA: THAME-18656\r\nSummary: [E-store] Repush SC+ 09.12.2026\r\nGenerated: 2026-12-09T00:00:00Z\r\n\r\nHi [~chanatda.j@partner.samsung.com] ,\r\n\r\n10 Thailand orders are requesting SC+ (Samsung Care+) repush. 8 orders need SC+ external service retrigger only, and 2 orders (TH261008-80942556, TH261109-93679183) also need consignment status changed to Completed before the SC+ repush. All orders are delivery completed with billing documents generated, but the SC+ insurance external service was not successfully activated during the normal order processing flow.\r\n\r\nThe SC+ external service activation is handled by ProcessExternalServicesOnConsignmentAction in the consignment process. This action triggers after the second goods issue (secondGI) is set on the consignment entry. The INSURANCE-type ExternalService entry on each order should have been processed by the SMC (Samsung Management Cloud) activation API, which sends device IMEI, registration datetime, and product data to the SC+ server. When this step fails or is skipped, the ExternalService status moves to ERROR or UPDATE_ERROR, and the consignment process remains stuck at the processExternalServices action node.\r\n\r\nThis is a recurring pattern for Thailand orders. The same reporter has filed 20+ identical SC+ repush tickets over the past 2 years (THAME-18396, THAME-17993, THAME-17848, THAME-17625, THAME-17589, and many more), all resolved successfully with the same remediation approach. The root cause is consistently the SC+ external service getting stuck in ERROR or UPDATE_ERROR status during the consignment process, preventing the insurance activation from completing.\r\n\r\nHAC PROD database access was unavailable during this investigation (samsungel2 HAC authentication failed), so the current ExternalService status and consignment process state for each order could not be verified directly. The remediation approach below is based on the ticket description, the established pattern from 20+ identical resolved tickets, and the team remediation patterns report (section 2.1).\r\n\r\nRemediation approach:\r\n\r\n1. For the 2 orders needing status change first (TH261008-80942556, TH261109-93679183): update consignment status to Completed, then proceed with SC+ repush\r\n2. For all 10 orders: reset the INSURANCE ExternalService entries from ERROR/UPDATE_ERROR to NEW, clear the statusMessage, then restart the consignment process at processExternalServices using the PC-52678 reusable script (script-AEME-6495-scplus-remediation.groovy)\r\n\r\nPC-52678 is the approved reusable PC ticket for SC+ remediation. The script resets ExternalService status to NEW and triggers bps.restartProcess() at the processExternalServices action node. This same script has been used successfully across AEME, GMT, SAHME, and THAME regions.\r\n\r\nKindly confirm so we can proceed with the remediation script under PC-52678.\r\n\r\nThanks,\r\n\r\nAryan\r\n\r\n## Remediation\r\n- PC Ticket: PC-52678 (REUSABLE, Closed)\r\n- Script: script-AEME-6495-scplus-remediation.groovy\r\n- Approach: Reset ExternalService status to NEW, restart processExternalServices\r\n- Orders: TH261008-80942556, TH261104-91552254, TH261107-92621486, TH261015-83604192, TH261109-93679183, TH261110-94112618, TH261111-94546984, TH261019-85039426, TH261125-99773358, TH261125-99829972\r\n- Note: 2 orders (TH261008-80942556, TH261109-93679183) need consignment status changed to Completed first",
+        "sections": {
+          "issue": "",
+          "rca": "# RCA: THAME-18656\r\nSummary: [E-store] Repush SC+ 09.12.2026\r\nGenerated: 2026-12-09T00:00:00Z\r\n\r\nHi [~chanatda.j@partner.samsung.com] ,\r\n\r\n10 Thailand orders are requesting SC+ (Samsung Care+) repush. 8 orders need SC+ external service retrigger only, and 2 orders (TH261008-80942556, TH261109-93679183) also need consignment status changed to Completed before the SC+ repush. All orders are delivery completed with billing documents generated, but the SC+ insurance external service was not successfully activated during the normal order processing flow.\r\n\r\nThe SC+ external service activation is handled by ProcessExternalServicesOnConsignmentAction in the consignment process. This action triggers after the second goods issue (secondGI) is set on the consignment entry. The INSURANCE-type ExternalService entry on each order should have been processed by the SMC (Samsung Management Cloud) activation API, which sends device IMEI, registration datetime, and product data to the SC+ server. When this step fails or is skipped, the ExternalService status moves to ERROR or UPDATE_ERROR, and the consignment process remains stuck at the processExternalServices action node.\r\n\r\nThis is a recurring pattern for Thailand orders. The same reporter has filed 20+ identical SC+ repush tickets over the past 2 years (THAME-18396, THAME-17993, THAME-17848, THAME-17625, THAME-17589, and many more), all resolved successfully with the same remediation approach. The root cause is consistently the SC+ external service getting stuck in ERROR or UPDATE_ERROR status during the consignment process, preventing the insurance activation from completing.\r\n\r\nHAC PROD database access was unavailable during this investigation (samsungel2 HAC authentication failed), so the current ExternalService status and consignment process state for each order could not be verified directly. The remediation approach below is based on the ticket description, the established pattern from 20+ identical resolved tickets, and the team remediation patterns report (section 2.1).\r\n\r\nRemediation approach:\r\n\r\n1. For the 2 orders needing status change first (TH261008-80942556, TH261109-93679183): update consignment status to Completed, then proceed with SC+ repush\r\n2. For all 10 orders: reset the INSURANCE ExternalService entries from ERROR/UPDATE_ERROR to NEW, clear the statusMessage, then restart the consignment process at processExternalServices using the PC-52678 reusable script (script-AEME-6495-scplus-remediation.groovy)\r\n\r\nPC-52678 is the approved reusable PC ticket for SC+ remediation. The script resets ExternalService status to NEW and triggers bps.restartProcess() at the processExternalServices action node. This same script has been used successfully across AEME, GMT, SAHME, and THAME regions.\r\n\r\nKindly confirm so we can proceed with the remediation script under PC-52678.\r\n\r\nThanks,\r\n\r\nAryan\r\n\r\n## Remediation\r\n- PC Ticket: PC-52678 (REUSABLE, Closed)\r\n- Script: script-AEME-6495-scplus-remediation.groovy\r\n- Approach: Reset ExternalService status to NEW, restart processExternalServices\r\n- Orders: TH261008-80942556, TH261104-91552254, TH261107-92621486, TH261015-83604192, TH261109-93679183, TH261110-94112618, TH261111-94546984, TH261019-85039426, TH261125-99773358, TH261125-99829972\r\n- Note: 2 orders (TH261008-80942556, TH261109-93679183) need consignment status changed to Completed first",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-09T11:57:58.476Z"
       }
     },
     {
@@ -512,7 +518,7 @@
       }
     ],
     "pid": 18132,
-    "uptime": 17383,
+    "uptime": 17423,
     "failures": 0,
     "activeJobCount": 1,
     "jobs": [
@@ -521,7 +527,7 @@
         "issueTitle": "Investigate ticket THAME-18656",
         "snippet": "Auto-triggered investigation for new ticket THAME-18656.\n\nTicket: THAME-18656\nSummary: [E-store] Repush SC+ 09.12.2026\n\n",
         "pid": 16964,
-        "elapsed": 1653
+        "elapsed": 1693
       }
     ],
     "startTime": "2026-12-09T07:08:08.363Z",
@@ -7666,11 +7672,11 @@
         ]
       }
     },
-    "bridgeLogTail": "[2026-12-09T11:56:37.737Z] STDOUT data for #1628: 118 bytes\n[2026-12-09T11:56:37.739Z] LIVE events write for #1628: 220 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1628.txt\n[2026-12-09T11:56:37.749Z] STDOUT data for #1628: 114 bytes\n[2026-12-09T11:56:37.751Z] LIVE events write for #1628: 221 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1628.txt\n[2026-12-09T11:56:37.761Z] STDOUT data for #1628: 119 bytes\n[2026-12-09T11:56:37.763Z] LIVE events write for #1628: 222 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1628.txt\n[2026-12-09T11:56:37.774Z] STDOUT data for #1628: 123 bytes\n[2026-12-09T11:56:37.776Z] LIVE events write for #1628: 223 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1628.txt\n[2026-12-09T11:56:37.784Z] STDOUT data for #1628: 108 bytes\n[2026-12-09T11:56:37.787Z] LIVE events write for #1628: 224 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1628.txt\n[2026-12-09T11:56:37.797Z] STDOUT data for #1628: 105 bytes\n[2026-12-09T11:56:37.800Z] LIVE events write for #1628: 225 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1628.txt\n[2026-12-09T11:56:37.810Z] STDOUT data for #1628: 110 bytes\n[2026-12-09T11:56:37.813Z] LIVE events write for #1628: 226 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1628.txt\n[2026-12-09T11:56:37.822Z] STDOUT data for #1628: 105 bytes\n[2026-12-09T11:56:37.825Z] LIVE events write for #1628: 227 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1628.txt\n[2026-12-09T11:56:37.836Z] STDOUT data for #1628: 120 bytes\n[2026-12-09T11:56:37.839Z] LIVE events write for #1628: 228 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1628.txt\n[2026-12-09T11:56:39.498Z] STDOUT data for #1628: 1387 bytes\n[2026-12-09T11:56:39.501Z] LIVE events write for #1628: 229 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1628.txt",
+    "bridgeLogTail": "[2026-12-09T11:58:00.669Z] STDOUT data for #1628: 124 bytes\n[2026-12-09T11:58:00.672Z] LIVE events write for #1628: 230 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1628.txt\n[2026-12-09T11:58:01.079Z] aipro stderr for #1628: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-12-09T11:58:08.054Z] STDOUT data for #1628: 5245 bytes\n[2026-12-09T11:58:08.057Z] LIVE events write for #1628: 231 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1628.txt\n[2026-12-09T11:58:08.058Z] STDOUT data for #1628: 374 bytes\n[2026-12-09T11:58:08.061Z] LIVE events write for #1628: 232 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1628.txt",
     "watchdog": {
       "alive": true,
       "lastWrite": "2026-12-09T11:56:27.306Z",
-      "ageMs": 84905
+      "ageMs": 124549
     },
     "watchdogLogTail": "[2026-12-09T11:56:27.289Z] ==========================================\n[2026-12-09T11:56:27.293Z] === Watchdog Started (v2 — no PowerShell) ===\n[2026-12-09T11:56:27.294Z] ==========================================\n[2026-12-09T11:56:27.296Z] PID: 26852\n[2026-12-09T11:56:27.298Z] Check interval: 15000ms\n[2026-12-09T11:56:27.299Z] Stale threshold: 30000ms\n[2026-12-09T11:56:27.300Z] Max restarts: 50/hour\n[2026-12-09T11:56:27.302Z] Bridge script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\bridge.js\n[2026-12-09T11:56:27.303Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-09T11:56:27.306Z] Another watchdog instance is running (lock file held). Exiting.",
     "jobOutputs": {}
@@ -7680,7 +7686,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-09T11:57:13.348Z",
+      "lastCheck": "2026-12-09T11:58:13.325Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7689,18 +7695,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-09T11:57:13.348Z",
+      "lastCheck": "2026-12-09T11:58:13.325Z",
       "downSince": "2026-12-09T09:08:59.569Z",
-      "downDuration": 10093779,
+      "downDuration": 10153756,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-09T11:57:13.348Z",
+      "lastCheck": "2026-12-09T11:58:13.325Z",
       "downSince": "2026-12-09T09:08:59.569Z",
-      "downDuration": 10093779,
+      "downDuration": 10153756,
       "alert": true
     }
   ],
