@@ -1,55 +1,7 @@
 {
-  "generatedAt": "2026-12-09T10:55:58.076Z",
-  "totalTickets": 7,
+  "generatedAt": "2026-12-09T10:56:37.359Z",
+  "totalTickets": 6,
   "tickets": [
-    {
-      "key": "IDME-11935",
-      "summary": "[SEIN] Order stuck error",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Indonesia Maintenance & Enhancements",
-      "projectKey": "IDME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-12-09T19:54:01.000+0900",
-      "created": "2026-12-09T16:08:55.000+0900",
-      "statusChangedAt": "2026-12-09T16:13:39.160+0900",
-      "assignedToMeAt": "",
-      "description": "HI team,\n\nCould you please check the orders below?\nThe SEIN team tried to trigger the cron job, but an error occurred.\n\n!image-2026-12-09-10-06-23-863.png|thumbnail!\n|261208BYBRTX9M|1|\n|261208CB9ARGTC|1|\n|261208CDQJ2843|1|\n|261208CP7N6939|1|\n|261208CPUDDYP3|1|\n|261208CQCC1X8V|1|\n|261208CQRG6VTF|1|\n|",
-      "commentsCount": 1,
-      "recentComments": [
-        {
-          "author": "Stephanie Angeline",
-          "date": "2026-12-09T19:06:05.434+0900",
-          "snippet": "Hi ~@email \n\n \n\nPlease check ASAP as we need to proceed the order"
-        }
-      ],
-      "lastCommentBy": "Stephanie Angeline",
-      "lastCommentSnippet": "Hi ~@email \n\n \n\nPlease check ASAP as we need to proceed the order",
-      "lastCommentDate": "2026-12-09T19:06:05.434+0900",
-      "url": "https://jira.secext.samsung.net/browse/IDME-11935",
-      "linkedTickets": [
-        {
-          "key": "COEC-40512",
-          "summary": "Order stuck on order split / waiting transfer",
-          "status": "SYSTEM SUPPORT",
-          "statusCategory": "In Progress",
-          "relation": "blocks",
-          "assignee": null
-        }
-      ],
-      "solution": {
-        "status": "found",
-        "excerpt": "# RCA: IDME-11935\n[SEIN] Order stuck error\nGenerated: 2026-12-09T22:55:00+05:30\n\nHi Chris Vu ,\n\nWe checked the orders and found that the consignment processes are stuck in ERROR state at the sendConsignmentToExternalERP and sendConsignmentToWarehouse actions due to I/O timeout when communicating with the external ERP (GERP/SAP) system.\n\nThe orders fall into two categories:\n\nDropship orders (261208BYBRTX9M, 587665167108114122, etc.): These use the dropship-order-process-v13 flow with warehouse WC26. The consignment subprocess (consignment-process-v11-36) is in ERROR state. ProcessTaskLog shows the sendConsignmentToExternalERP action took 28 seconds (08:13:04 to 08:13:32) with no return code, confirming a timeout exception. The SendConsignmentToExternalERPAction class calls tokoWarehouseAdapter.sendConsignmentToExternalWarehouse() which communicates with GERP. When this times out, the process enters ERROR state.\n\nRegular ID-prefixed orders (ID261208-04326100, ID261208-04463131, etc.): These use order-process-v25-71 with warehouse WC28. Same pattern — the consignment subprocess fails at sendConsignmentToWarehouse with no return code (exception thrown).\n\nAfter the process enters ERROR state, the TokoFulfilmentProcessService tries to wake it every 30 minutes (Kibana shows \"Waking process [...] - event [..._WaitForSendToWarehouse]\" at regular intervals), but since the process is in ERROR, it cannot proceed. Kibana also shows \"Cannot Fetch Update for Consignment. Consignment process [...] not in waiting state. The process maybe in error state.\" for all affected orders.\n\nThe sms-ReadTimout-Orders report in Kibana confirms these orders are flagged as read timeout cases.\n\nKibana logs show that user id.stephanie.a has already manually repaired some of these orders (4 instances logged at 02:50, 02:56, 07:00, and 07:01 on Dec 9) by restarting the consignment process at the sendConsignmentToExternalERP step. The remaining orders need the same repair.\n\nThis is a transient GERP integration timeout issue, not a platform bug. The remediation is to restart the consignment processes from the sendConsignmentToExternalERP (or sendConsignmentToWarehouse) action so they retry the ERP call. If GERP is still timing out, the processes may error again — this depends on whether the GERP side has recovered.\n\nKindly confirm if we should proceed with retriggering the consignment processes for all affected orders.\n\nRegards\n\nAryan\n\n## Technical Details\n\n**Cluster**: SMS (samsungel3) — Indonesia\n**Ticket**: IDME-11935\n**Reporter**: Chris Vu\n**Order Count**: 80+ orders (mixed dropship and regular)\n**Root Cause Class**: SendConsignmentToExternalERPAction.execute() → tokoWarehouseAdapter.sendConsignmentToExternalWarehouse()\n**Failing Actions**: sendConsignmentToExternalERP (dropship orders), sendConsignmentToWarehouse (regular ID-prefixed orders)\n**Error Type**: I/O timeout (empty returnCode in ProcessTaskLog, 28s execution time)\n**Process State**: ERROR (PK 8796100558939)\n**Process Definition**: consignment-process-v11-36\n\n### Sample Order Summary (DB Verified)\n\n| Order Code | Type | Order Status | Consignment Status | Warehouse | Failing Action |\n|-----------|------|-------------|-------------------|----------|---------------|\n| 261208BYBRTX9M | Dropship | ORDER_SPLIT | WAITING_FOR_TRANSFER | WC26 | sendConsignmentToExternalERP |\n| 587665167108114122 | Dropship | ORDER_SPLIT | WAITING_FOR_TRANSFER | WC26 | sendConsignmentToExternalERP |\n| ID261208-04326100 | Regular | SHIPPING_PREPARATION | SHIPPING_PREPARATION | WC28 | sendConsignmentToWarehouse |\n| ID261208-04463131 | Regular | ORDER_SPLIT | WAITING_FOR_TRANSFER | WC28 | sendConsignmentToWarehouse |\n\n### Remediation Approach\n\nRestart consignment processes from the failing action (sendConsignmentToExternalERP or sendConsignmentToWarehouse). This matches the team pattern documented in Remediation.java (PC-3444, VNME-16669) which handles I/O errors by restarting the process from the last failed action.",
-        "sections": {
-          "issue": "",
-          "rca": "# RCA: IDME-11935\n[SEIN] Order stuck error\nGenerated: 2026-12-09T22:55:00+05:30\n\nHi Chris Vu ,\n\nWe checked the orders and found that the consignment processes are stuck in ERROR state at the sendConsignmentToExternalERP and sendConsignmentToWarehouse actions due to I/O timeout when communicating with the external ERP (GERP/SAP) system.\n\nThe orders fall into two categories:\n\nDropship orders (261208BYBRTX9M, 587665167108114122, etc.): These use the dropship-order-process-v13 flow with warehouse WC26. The consignment subprocess (consignment-process-v11-36) is in ERROR state. ProcessTaskLog shows the sendConsignmentToExternalERP action took 28 seconds (08:13:04 to 08:13:32) with no return code, confirming a timeout exception. The SendConsignmentToExternalERPAction class calls tokoWarehouseAdapter.sendConsignmentToExternalWarehouse() which communicates with GERP. When this times out, the process enters ERROR state.\n\nRegular ID-prefixed orders (ID261208-04326100, ID261208-04463131, etc.): These use order-process-v25-71 with warehouse WC28. Same pattern — the consignment subprocess fails at sendConsignmentToWarehouse with no return code (exception thrown).\n\nAfter the process enters ERROR state, the TokoFulfilmentProcessService tries to wake it every 30 minutes (Kibana shows \"Waking process [...] - event [..._WaitForSendToWarehouse]\" at regular intervals), but since the process is in ERROR, it cannot proceed. Kibana also shows \"Cannot Fetch Update for Consignment. Consignment process [...] not in waiting state. The process maybe in error state.\" for all affected orders.\n\nThe sms-ReadTimout-Orders report in Kibana confirms these orders are flagged as read timeout cases.\n\nKibana logs show that user id.stephanie.a has already manually repaired some of these orders (4 instances logged at 02:50, 02:56, 07:00, and 07:01 on Dec 9) by restarting the consignment process at the sendConsignmentToExternalERP step. The remaining orders need the same repair.\n\nThis is a transient GERP integration timeout issue, not a platform bug. The remediation is to restart the consignment processes from the sendConsignmentToExternalERP (or sendConsignmentToWarehouse) action so they retry the ERP call. If GERP is still timing out, the processes may error again — this depends on whether the GERP side has recovered.\n\nKindly confirm if we should proceed with retriggering the consignment processes for all affected orders.\n\nRegards\n\nAryan\n\n## Technical Details\n\n**Cluster**: SMS (samsungel3) — Indonesia\n**Ticket**: IDME-11935\n**Reporter**: Chris Vu\n**Order Count**: 80+ orders (mixed dropship and regular)\n**Root Cause Class**: SendConsignmentToExternalERPAction.execute() → tokoWarehouseAdapter.sendConsignmentToExternalWarehouse()\n**Failing Actions**: sendConsignmentToExternalERP (dropship orders), sendConsignmentToWarehouse (regular ID-prefixed orders)\n**Error Type**: I/O timeout (empty returnCode in ProcessTaskLog, 28s execution time)\n**Process State**: ERROR (PK 8796100558939)\n**Process Definition**: consignment-process-v11-36\n\n### Sample Order Summary (DB Verified)\n\n| Order Code | Type | Order Status | Consignment Status | Warehouse | Failing Action |\n|-----------|------|-------------|-------------------|----------|---------------|\n| 261208BYBRTX9M | Dropship | ORDER_SPLIT | WAITING_FOR_TRANSFER | WC26 | sendConsignmentToExternalERP |\n| 587665167108114122 | Dropship | ORDER_SPLIT | WAITING_FOR_TRANSFER | WC26 | sendConsignmentToExternalERP |\n| ID261208-04326100 | Regular | SHIPPING_PREPARATION | SHIPPING_PREPARATION | WC28 | sendConsignmentToWarehouse |\n| ID261208-04463131 | Regular | ORDER_SPLIT | WAITING_FOR_TRANSFER | WC28 | sendConsignmentToWarehouse |\n\n### Remediation Approach\n\nRestart consignment processes from the failing action (sendConsignmentToExternalERP or sendConsignmentToWarehouse). This matches the team pattern documented in Remediation.java (PC-3444, VNME-16669) which handles I/O errors by restarting the process from the last failed action.",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-12-09T10:17:32.615Z"
-      }
-    },
     {
       "key": "PME-14426",
       "summary": "[SEPCO] Pending Orders Need to Push Cancelled Status Dec 9 Part 2",
@@ -471,7 +423,7 @@
       }
     ],
     "pid": 18132,
-    "uptime": 13672,
+    "uptime": 13712,
     "failures": 0,
     "activeJobCount": 1,
     "jobs": [
@@ -480,7 +432,7 @@
         "issueTitle": "Investigate ticket IDME-11935",
         "snippet": "Auto-triggered investigation for new ticket IDME-11935.\n\nTicket: IDME-11935\nSummary: [SEIN] Order stuck error\n\nUse the i",
         "pid": 1076,
-        "elapsed": 5454
+        "elapsed": 5494
       }
     ],
     "startTime": "2026-12-09T07:08:08.363Z",
@@ -7550,13 +7502,13 @@
         "lastOutput": "Now let me fetch the Jira ticket and check MCP availability in parallel. I also need to find the Aryantone style file.Good. Ticket fetched. One order: 2612042EQ3FE94 (Philippines region). Request is to cancel without refund. Now launching the parallel fan-out investigation.Sub-agents had issues. I'll run the key investigation steps directly. The most critical is the DB state query per the PROCESS-FIRST RULE.Excellent. Found multiple \"cancel without refund\" scripts. The flexi-order-full.cjs scrip"
       }
     },
-    "bridgeLogTail": "[2026-12-09T10:55:01.534Z] STDOUT data for #1626: 249 bytes\n[2026-12-09T10:55:01.538Z] LIVE events write for #1626: 549 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1626.txt\n[2026-12-09T10:55:01.540Z] STDOUT data for #1626: 434 bytes\n[2026-12-09T10:55:01.544Z] LIVE events write for #1626: 550 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1626.txt\n[2026-12-09T10:55:54.080Z] STDOUT data for #1626: 319 bytes\n[2026-12-09T10:55:54.084Z] LIVE events write for #1626: 552 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1626.txt\n[2026-12-09T10:55:54.407Z] aipro stderr for #1626: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0",
+    "bridgeLogTail": "[2026-12-09T10:56:10.758Z] STDOUT data for #1626: 104 bytes\n[2026-12-09T10:56:10.762Z] LIVE events write for #1626: 569 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1626.txt\n[2026-12-09T10:56:16.590Z] STDOUT data for #1626: 4710 bytes\n[2026-12-09T10:56:16.594Z] LIVE events write for #1626: 570 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1626.txt\n[2026-12-09T10:56:16.628Z] STDOUT data for #1626: 124 bytes\n[2026-12-09T10:56:16.632Z] LIVE events write for #1626: 571 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1626.txt\n[2026-12-09T10:56:18.811Z] STDOUT data for #1626: 112 bytes\n[2026-12-09T10:56:18.814Z] LIVE events write for #1626: 572 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1626.txt\n[2026-12-09T10:56:18.816Z] STDOUT data for #1626: 122 bytes\n[2026-12-09T10:56:18.820Z] LIVE events write for #1626: 573 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1626.txt\n[2026-12-09T10:56:18.832Z] STDOUT data for #1626: 124 bytes\n[2026-12-09T10:56:18.836Z] LIVE events write for #1626: 574 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1626.txt\n[2026-12-09T10:56:18.862Z] STDOUT data for #1626: 104 bytes\n[2026-12-09T10:56:18.866Z] LIVE events write for #1626: 575 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1626.txt\n[2026-12-09T10:56:25.806Z] STDOUT data for #1626: 5514 bytes\n[2026-12-09T10:56:25.809Z] LIVE events write for #1626: 576 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1626.txt\n[2026-12-09T10:56:25.830Z] STDOUT data for #1626: 124 bytes\n[2026-12-09T10:56:25.833Z] LIVE events write for #1626: 577 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1626.txt\n[2026-12-09T10:56:27.371Z] STDOUT data for #1626: 387 bytes\n[2026-12-09T10:56:27.375Z] LIVE events write for #1626: 578 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1626.txt",
     "watchdog": {
       "alive": true,
-      "lastWrite": "2026-12-09T10:51:28.064Z",
-      "ageMs": 271772
+      "lastWrite": "2026-12-09T10:56:28.165Z",
+      "ageMs": 11116
     },
-    "watchdogLogTail": "[2026-12-09T10:51:28.051Z] ==========================================\n[2026-12-09T10:51:28.055Z] === Watchdog Started (v2 — no PowerShell) ===\n[2026-12-09T10:51:28.056Z] ==========================================\n[2026-12-09T10:51:28.057Z] PID: 33680\n[2026-12-09T10:51:28.058Z] Check interval: 15000ms\n[2026-12-09T10:51:28.059Z] Stale threshold: 30000ms\n[2026-12-09T10:51:28.060Z] Max restarts: 50/hour\n[2026-12-09T10:51:28.060Z] Bridge script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\bridge.js\n[2026-12-09T10:51:28.061Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-09T10:51:28.063Z] Another watchdog instance is running (lock file held). Exiting.",
+    "watchdogLogTail": "[2026-12-09T10:56:28.093Z] ==========================================\n[2026-12-09T10:56:28.110Z] === Watchdog Started (v2 — no PowerShell) ===\n[2026-12-09T10:56:28.111Z] ==========================================\n[2026-12-09T10:56:28.112Z] PID: 33032\n[2026-12-09T10:56:28.113Z] Check interval: 15000ms\n[2026-12-09T10:56:28.113Z] Stale threshold: 30000ms\n[2026-12-09T10:56:28.114Z] Max restarts: 50/hour\n[2026-12-09T10:56:28.115Z] Bridge script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\bridge.js\n[2026-12-09T10:56:28.133Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-09T10:56:28.158Z] Another watchdog instance is running (lock file held). Exiting.",
     "jobOutputs": {}
   },
   "mcps": [
@@ -7564,7 +7516,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-09T10:55:35.355Z",
+      "lastCheck": "2026-12-09T10:56:34.810Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7573,18 +7525,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-09T10:55:35.355Z",
+      "lastCheck": "2026-12-09T10:56:34.810Z",
       "downSince": "2026-12-09T09:08:59.569Z",
-      "downDuration": 6395786,
+      "downDuration": 6455241,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-09T10:55:35.355Z",
+      "lastCheck": "2026-12-09T10:56:34.810Z",
       "downSince": "2026-12-09T09:08:59.569Z",
-      "downDuration": 6395786,
+      "downDuration": 6455241,
       "alert": true
     }
   ],
@@ -7625,18 +7577,6 @@
   "actionQueue": [],
   "actionItems": {
     "zero": [
-      {
-        "key": "IDME-11935",
-        "summary": "[SEIN] Order stuck error",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/IDME-11935",
-        "updated": "2026-12-09T19:54:01.000+0900",
-        "statusChangedAt": "2026-12-09T16:13:39.160+0900"
-      },
       {
         "key": "PME-14426",
         "summary": "[SEPCO] Pending Orders Need to Push Cancelled Status Dec 9 Part 2",
@@ -7715,19 +7655,19 @@
     "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 6,
+      "zero": 5,
       "actionable": 1,
       "blocked": 0,
       "queued": 0
     }
   },
   "worklogTotals": {
-    "todayHours": 3.75,
-    "weekHours": 15.83,
+    "todayHours": 4.5,
+    "weekHours": 16.58,
     "dailyHours": [
       4.08,
       8,
-      3.75,
+      4.5,
       0,
       0,
       0,
@@ -7747,9 +7687,9 @@
   },
   "tempoApproval": {
     "status": "open",
-    "workedHours": 29.5,
+    "workedHours": 30.25,
     "requiredHours": 168,
-    "deficitHours": 138.5,
+    "deficitHours": 137.75,
     "periodStart": "2026-12-01",
     "periodEnd": "2026-12-31"
   },
@@ -7772,7 +7712,7 @@
   "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 1.33h on GMT-24342, 1.5h on TWME-7566, 0.33h on HKHME-6916, 0.33h on SPHME-14265, 0.42h on VNME-30912, 0.42h on THAME-18634, 1.17h on HKHME-6924, 0.75h on TWME-7564, 0.75h on NPSM-93960, 1h on SAM-26569\nToday: IDME-11935, PME-14426, GMT-24659, JPME-2348, GMT-24196\nBlockers: none"
+    "standupText": "Yesterday: 1.33h on GMT-24342, 1.5h on TWME-7566, 0.33h on HKHME-6916, 0.33h on SPHME-14265, 0.42h on VNME-30912, 0.42h on THAME-18634, 1.17h on HKHME-6924, 0.75h on TWME-7564, 0.75h on NPSM-93960, 1h on SAM-26569\nToday: PME-14426, GMT-24659, JPME-2348, GMT-24196, RT-722599\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
