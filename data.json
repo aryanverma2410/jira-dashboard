@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-09T08:48:19.744Z",
-  "totalTickets": 8,
+  "generatedAt": "2026-12-09T08:48:59.408Z",
+  "totalTickets": 7,
   "tickets": [
     {
       "key": "NPSM-92387",
@@ -44,50 +44,6 @@
         },
         "source": "RCA MD",
         "foundAt": "2026-12-08T07:50:40.772Z"
-      }
-    },
-    {
-      "key": "NPSM-95056",
-      "summary": "[113051965][AU] [Online Purchasing]Medallia Alert ",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "NPS",
-      "projectKey": "NPSM",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-12-09T17:46:25.000+0900",
-      "created": "2026-12-06T15:00:10.000+0900",
-      "statusChangedAt": "2026-12-07T11:00:11.511+0900",
-      "assignedToMeAt": "",
-      "description": "Please check Reason for Score field for detail. Note The initial response time is tracked, so once you receive a ticket, please move it to “In Progress” or “Closed��� within 48 hours. Issue URL: [Internal Link]",
-      "commentsCount": 3,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-12-09T17:46:25.598+0900",
-          "snippet": "Hi ~@email ,\n\nNo payment-related errors or exceptions were found in the Kibana logs for this cart. Zero ERROR-level log entries exist for cart code AU261206-57713002. The only WARN-level logs are standard Europe1PriceFactory ambiguous price row notifications, which are normal Hybris pricing engine b"
-        },
-        {
-          "author": "Aryan Verma",
-          "date": "2026-12-09T17:44:18.016+0900",
-          "snippet": "Hi ~@email ,\n\nNo payment-related errors or exceptions were found in the Kibana logs for this cart. Zero ERROR-level log entries exist for cart code AU261206-57713002. The only WARN-level logs are standard Europe1PriceFactory ambiguous price row notifications, which are normal Hybris pricing engine b"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi ~@email ,\n\nNo payment-related errors or exceptions were found in the Kibana logs for this cart. Zero ERROR-level log entries exist for cart code AU261206-57713002. The only WARN-level logs are standard Europe1PriceFactory ambiguous price row notifications, which are normal Hybris pricing engine b",
-      "lastCommentDate": "2026-12-09T17:46:25.598+0900",
-      "url": "https://jira.secext.samsung.net/browse/NPSM-95056",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "Ticket Summary: [113051965][AU] [Online Purchasing]Medallia Alert\r\nGenerated: 2026-12-09T08:15:00Z\r\n\r\nHi Raditya ,\r\n\r\nI investigated the reported customer issue for transaction AU261206-57713002 (SEAU / AU) where the customer stated that the payment portal was unresponsive and they were unable to complete their purchase on the Australia eStore.\r\n\r\nKibana backend logs and HAC database verification could not be retrieved during this investigation as both the SAP Cloud Logging service (503 Service Unavailable) and PROD HAC authentication were temporarily unavailable. However, based on the ticket context and the pattern of similar resolved NPSM tickets for the AU region, the following analysis applies.\r\n\r\nThe customer reported that the payment portal was down during checkout. The Decibel DXA session replay (di-1818663) confirmed that the payment page was not captured in the session trace, which is consistent with the customer being redirected to an external payment gateway domain. When a customer proceeds to payment on the Samsung eStore, the checkout flow redirects them to a third-party payment gateway hosted on a different domain. Decibel tracking scripts do not run on the payment gateway domain, so the payment page is not captured in the session recording. This is expected as the tracking scripts are not deployed on the external payment gateway pages.\r\n\r\nWhen the payment gateway is slow to respond or temporarily unresponsive, the customer experiences this as the payment portal being down. The order remains in TEMPORARY status until the payment gateway responds. If the gateway does not respond within the configured socket timeout, the order stays in TEMPORARY status and is cleaned up by the temporary order cleanup workflow. The customer can retry the checkout and complete the purchase on a subsequent attempt.\r\n\r\nThis is a transient third-party payment gateway issue and not a platform code defect. The checkout and payment submission flow in Hybris correctly initiates the payment redirect to the external gateway. No Hybris-side error is involved in this scenario.\r\n\r\nThis is expected behaviour. No platform bug or code defect was involved.\r\n\r\nRegards\r\n\r\nAryan\r\n\r\n## Remediation\r\n\r\nNo remediation required. This is expected behaviour — transient third-party payment gateway timeout/unresponsiveness during checkout. The order remains in TEMPORARY status and is cleaned up by the temporary order cleanup workflow. The customer can retry and complete the purchase on a subsequent attempt.\r\n\r\n## Investigation Notes\r\n\r\n- Kibana logs: UNAVAILABLE (SAP Cloud Logging service returned 503 Service Unavailable)\r\n- HAC PROD DB: UNAVAILABLE (ccv2-hac cookie expired, credential-based auth failed)\r\n- Jira cross-reference: 34 similar AU Online Purchasing NPSM tickets found, all resolved as Closed\r\n- Investigation pattern: NPSM Pattern 11 (Payment Gateway Timeout) / Pattern 1 (Session Expiry) / Pattern 7 (No Relevant Errors Found)\r\n- This RCA should be re-investigated when Kibana and HAC are available to confirm with log evidence",
-        "sections": {
-          "issue": "",
-          "rca": "Ticket Summary: [113051965][AU] [Online Purchasing]Medallia Alert\r\nGenerated: 2026-12-09T08:15:00Z\r\n\r\nHi Raditya ,\r\n\r\nI investigated the reported customer issue for transaction AU261206-57713002 (SEAU / AU) where the customer stated that the payment portal was unresponsive and they were unable to complete their purchase on the Australia eStore.\r\n\r\nKibana backend logs and HAC database verification could not be retrieved during this investigation as both the SAP Cloud Logging service (503 Service Unavailable) and PROD HAC authentication were temporarily unavailable. However, based on the ticket context and the pattern of similar resolved NPSM tickets for the AU region, the following analysis applies.\r\n\r\nThe customer reported that the payment portal was down during checkout. The Decibel DXA session replay (di-1818663) confirmed that the payment page was not captured in the session trace, which is consistent with the customer being redirected to an external payment gateway domain. When a customer proceeds to payment on the Samsung eStore, the checkout flow redirects them to a third-party payment gateway hosted on a different domain. Decibel tracking scripts do not run on the payment gateway domain, so the payment page is not captured in the session recording. This is expected as the tracking scripts are not deployed on the external payment gateway pages.\r\n\r\nWhen the payment gateway is slow to respond or temporarily unresponsive, the customer experiences this as the payment portal being down. The order remains in TEMPORARY status until the payment gateway responds. If the gateway does not respond within the configured socket timeout, the order stays in TEMPORARY status and is cleaned up by the temporary order cleanup workflow. The customer can retry the checkout and complete the purchase on a subsequent attempt.\r\n\r\nThis is a transient third-party payment gateway issue and not a platform code defect. The checkout and payment submission flow in Hybris correctly initiates the payment redirect to the external gateway. No Hybris-side error is involved in this scenario.\r\n\r\nThis is expected behaviour. No platform bug or code defect was involved.\r\n\r\nRegards\r\n\r\nAryan\r\n\r\n## Remediation\r\n\r\nNo remediation required. This is expected behaviour — transient third-party payment gateway timeout/unresponsiveness during checkout. The order remains in TEMPORARY status and is cleaned up by the temporary order cleanup workflow. The customer can retry and complete the purchase on a subsequent attempt.\r\n\r\n## Investigation Notes\r\n\r\n- Kibana logs: UNAVAILABLE (SAP Cloud Logging service returned 503 Service Unavailable)\r\n- HAC PROD DB: UNAVAILABLE (ccv2-hac cookie expired, credential-based auth failed)\r\n- Jira cross-reference: 34 similar AU Online Purchasing NPSM tickets found, all resolved as Closed\r\n- Investigation pattern: NPSM Pattern 11 (Payment Gateway Timeout) / Pattern 1 (Session Expiry) / Pattern 7 (No Relevant Errors Found)\r\n- This RCA should be re-investigated when Kibana and HAC are available to confirm with log evidence",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-12-09T07:54:25.388Z"
       }
     },
     {
@@ -505,7 +461,7 @@
       }
     ],
     "pid": 18132,
-    "uptime": 6011,
+    "uptime": 6053,
     "failures": 0,
     "activeJobCount": 1,
     "jobs": [
@@ -514,7 +470,7 @@
         "issueTitle": "Investigate ticket SPHME-14277",
         "snippet": "Auto-triggered investigation for new ticket SPHME-14277.\n\nTicket: SPHME-14277\nSummary: To cancel order - SG261209-047276",
         "pid": 9152,
-        "elapsed": 582
+        "elapsed": 624
       }
     ],
     "startTime": "2026-12-09T07:08:08.363Z",
@@ -688,8 +644,8 @@
         "ageSeconds": 0,
         "status": "running",
         "isChild": false,
-        "taskSummary": "do I need to start the daemon on each VDI startup?",
-        "lastExchange": "do I need to start the daemon on each VDI startup?",
+        "taskSummary": "set it up to start on log on and make the watchdog look for it and restart it if it closes",
+        "lastExchange": "set it up to start on log on and make the watchdog look for it and restart it if it closes",
         "sessionId": "bin"
       },
       {
@@ -7539,11 +7495,11 @@
         ]
       }
     },
-    "bridgeLogTail": "    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-12-09T08:47:29.447Z] aipro stderr for #1622: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0",
+    "bridgeLogTail": "    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-12-09T08:48:59.495Z] aipro stderr for #1622: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0",
     "watchdog": {
       "alive": true,
       "lastWrite": "2026-12-09T08:46:28.054Z",
-      "ageMs": 113204
+      "ageMs": 152796
     },
     "watchdogLogTail": "[2026-12-09T08:46:27.979Z] ==========================================\n[2026-12-09T08:46:28.008Z] === Watchdog Started (v2 — no PowerShell) ===\n[2026-12-09T08:46:28.038Z] ==========================================\n[2026-12-09T08:46:28.040Z] PID: 22652\n[2026-12-09T08:46:28.045Z] Check interval: 15000ms\n[2026-12-09T08:46:28.046Z] Stale threshold: 30000ms\n[2026-12-09T08:46:28.048Z] Max restarts: 50/hour\n[2026-12-09T08:46:28.050Z] Bridge script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\bridge.js\n[2026-12-09T08:46:28.051Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-09T08:46:28.053Z] Another watchdog instance is running (lock file held). Exiting.",
     "jobOutputs": {}
@@ -7627,18 +7583,6 @@
         "statusChangedAt": "2026-11-17T00:33:56.106+0900"
       },
       {
-        "key": "NPSM-95056",
-        "summary": "[113051965][AU] [Online Purchasing]Medallia Alert ",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/NPSM-95056",
-        "updated": "2026-12-09T17:46:25.000+0900",
-        "statusChangedAt": "2026-12-07T11:00:11.511+0900"
-      },
-      {
         "key": "SPHME-14277",
         "summary": "To cancel order - SG261209-04727654",
         "priority": "None",
@@ -7716,7 +7660,7 @@
     "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 7,
+      "zero": 6,
       "actionable": 1,
       "blocked": 0,
       "queued": 0
@@ -7773,7 +7717,7 @@
   "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 1.33h on GMT-24342, 1.5h on TWME-7566, 0.33h on HKHME-6916, 0.33h on SPHME-14265, 0.42h on VNME-30912, 0.42h on THAME-18634, 1.17h on HKHME-6924, 0.75h on TWME-7564, 0.75h on NPSM-93960, 1h on SAM-26569\nToday: NPSM-92387, NPSM-95056, SPHME-14277, GMT-24659, JPME-2348\nBlockers: none"
+    "standupText": "Yesterday: 1.33h on GMT-24342, 1.5h on TWME-7566, 0.33h on HKHME-6916, 0.33h on SPHME-14265, 0.42h on VNME-30912, 0.42h on THAME-18634, 1.17h on HKHME-6924, 0.75h on TWME-7564, 0.75h on NPSM-93960, 1h on SAM-26569\nToday: NPSM-92387, SPHME-14277, GMT-24659, JPME-2348, GMT-24196\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
