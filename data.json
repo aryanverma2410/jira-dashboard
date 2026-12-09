@@ -1,7 +1,51 @@
 {
-  "generatedAt": "2026-12-08T10:21:49.779Z",
+  "generatedAt": "2026-12-09T07:19:56.699Z",
   "totalTickets": 8,
   "tickets": [
+    {
+      "key": "GMT-24659",
+      "summary": "asia-cronjob-fail-critical sms p1 vnDotComCmsNavSyncJob FINISHED ERROR",
+      "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Global Monitoring",
+      "projectKey": "GMT",
+      "issuetype": "Issue - Global Hybris",
+      "updated": "2026-12-09T01:51:42.000+0900",
+      "created": "2026-12-04T01:43:40.000+0900",
+      "statusChangedAt": "2026-12-04T02:31:46.914+0900",
+      "assignedToMeAt": "",
+      "description": "Alert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-03T16:35:42.795Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCESS",
+      "commentsCount": 7,
+      "recentComments": [
+        {
+          "author": "Global Monitoring",
+          "date": "2026-12-09T01:51:42.124+0900",
+          "snippet": "This alert was triggered again at 2026-12-08 16:38 UTC\nAlert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-08T16:38:47.755Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCES"
+        },
+        {
+          "author": "Global Monitoring",
+          "date": "2026-12-08T01:47:54.817+0900",
+          "snippet": "This alert was triggered again at 2026-12-07 16:35 UTC\nAlert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-07T16:35:44.437Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCES"
+        }
+      ],
+      "lastCommentBy": "Global Monitoring",
+      "lastCommentSnippet": "This alert was triggered again at 2026-12-08 16:38 UTC\nAlert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-08T16:38:47.755Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCES",
+      "lastCommentDate": "2026-12-09T01:51:42.124+0900",
+      "url": "https://jira.secext.samsung.net/browse/GMT-24659",
+      "linkedTickets": [],
+      "solution": {
+        "status": "found",
+        "excerpt": "asia-cronjob-fail-critical sms p1 vnDotComCmsNavSyncJob FINISHED ERROR\r\nGenerated: 2026-12-08T10:30:00+05:30\r\n\r\nIssue:\r\n\r\nThe vnDotComCmsNavSyncJob cronjob on the Vietnam SMS (sms p1) environment is repeatedly finishing with ERROR status. Global Monitoring has raised this as a P1 critical alert. The alert has triggered at least 4 times since December 3, 2026 (timestamps: Dec 3 16:35 UTC, Dec 6 16:35 UTC, Dec 7 05:55 UTC, Dec 7 16:35 UTC), indicating a recurring failure at approximately 12-hour intervals matching the cronjob schedule. The cronjob is not aborting -- it runs to completion but returns ERROR as the result, meaning the job logic encounters a controlled error condition and exits gracefully rather than crashing.\r\n\r\nRCA:\r\n\r\nThe vnDotComCmsNavSyncJob is implemented by the class TokoDotComCmsNavSyncCronJob (com.samsung.toko.tokodotcomcms.job.TokoDotComCmsNavSyncCronJob) which extends AbstractJobPerformable<TokoDotComCmsSyncCronJobModel>. The job performs the following sequence: (1) resolves the BaseStore from the cronjob storeid or catalog, (2) optionally runs a content catalog sync, (3) fetches GNB (Global Navigation Bar) navigation data from AEM via REST API, (4) cleans up old generated GNB CMS components, (5) syncs non-shop navigation components, (6) optionally syncs user header menu components, (7) runs a final content catalog sync.\r\n\r\nThe job returns PerformResult(CronJobResult.ERROR, CronJobStatus.FINISHED) at three specific error paths in the code:\r\n\r\n1. Content catalog sync failure: If the config property \"disable.runDotComSyncWithContentSync\" is false (the default), the job performs a content catalog sync before and after processing. If performCatalogSyncjob(catalog) returns false (indicating the sync was aborted or did not succeed), the job returns ERROR with FINISHED status. This is the most common failure path based on historical evidence.\r\n\r\n2. Missing catalog configuration: If the cronjob's catalog field is null, the job logs \"Catalog Configuration is missing\" and returns ERROR with FINISHED.\r\n\r\n3. DotComCmsImportException during AEM fetch: If the GNB response from AEM fails mandatory field validation, a DotComCmsImportException is thrown and caught, returning ERROR with ABORTED status. This path produces ABORTED, not FINISHED, so it is less likely the current cause given the ticket reports FINISHED.\r\n\r\nBased on the Jira cross-reference of 31 similar tickets, this is a well-known recurring issue. The definitive root cause was documented in PC-43365 (linked to VNME-27152): duplicate UID collision between Staged and Online content catalog versions for the Vietnam store causes the content catalog sync to fail. When the NavSync job creates new CMS components in the Staged version with UIDs that already exist in the Online version (from a previous partially-failed run), the sync operation cannot propagate the changes, causing performCatalogSyncjob to return false.\r\n\r\nThe recurrence pattern (every ~12 hours at the same timestamps) strongly suggests that the underlying data corruption -- stale ItemSyncTimestamp entries or duplicate UIDs between catalog versions -- has not been cleaned, so each scheduled run hits the same sync failure.\r\n\r\nNote: Kibana logs could not be queried in this session (Kibana MCP was not available). The root cause is inferred from code trace and 31 historical Jira tickets with confirmed resolutions. The specific error path (catalog sync failure vs AEM API failure vs missing catalog) would be confirmed by checking the cronjob log in Hybris Backoffice or Kibana for the exact error message at the failure timestamp.\r\n\r\nPossible remediation:\r\n\r\n1. Immediate: Manually rerun the vnDotComCmsNavSyncJob from Hybris Backoffice (HAC > Cron Jobs > search vnDotComCmsNavSyncJob > Start). In most historical cases (GMT-15875, GMT-19418), the job succeeds on retry, suggesting transient failures.\r\n\r\n2. If the rerun fails again: Clean up stale ItemSyncTimestamp entries between Staged and Online catalog versions for the VN content catalog, following the PC-43365 approach. Run FlexibleSearch to identify CMSNavigationNode and CMSLinkEnhancedComponent items with duplicate UIDs across catalog versions, then remove the corresponding ItemSyncTimestamp records via ImpEx.\r\n\r\n3. If the failure is due to AEM API connectivity: Check the AEM endpoint health for the Vietnam site (site URL resolved by LanguageToSiteURLMappingUtil.resolveAEMSiteURLUsingLangISO for Vietnamese language). The GNB API URL is constructed from the config property \"aem.api.navigation.rest.url.{version}\" -- verify the AEM endpoint is reachable and returning valid GNB JSON.\r\n\r\n4. Preventive: Consider setting the config property \"disable.runDotComSyncWithContentSync\" to true for the VN store, which would skip the content catalog sync step (the most common failure point) and allow the navigation component updates to proceed independently. The final sync can be run as a separate scheduled job.\r\n\r\n5. Check whether a recent SMS deployment (SAM-17579, SAM-16780 patterns) coincided with the first failure on Dec 3, as deployment-related cronjob failures have been observed historically.\r\n\r\nReferences:\r\n- PC-43365: Fixed duplicate UID collision by removing ItemSyncTimestamp entries\r\n- VNME-27152: Original issue with vnDotComCmsNavSyncJob not completing\r\n- GMT-19418: Same ticket pattern, resolved by retry\r\n- GMT-15875: Same ticket pattern, resolved by retry\r\n- Code: custom/toko/tokodotcomcms/src/com/samsung/toko/tokodotcomcms/job/TokoDotComCmsNavSyncCronJob.java",
+        "sections": {
+          "issue": "The vnDotComCmsNavSyncJob cronjob on the Vietnam SMS (sms p1) environment is repeatedly finishing with ERROR status. Global Monitoring has raised this as a P1 critical alert. The alert has triggered at least 4 times since December 3, 2026 (timestamps: Dec 3 16:35 UTC, Dec 6 16:35 UTC, Dec 7 05:55 UTC, Dec 7 16:35 UTC), indicating a recurring failure at approximately 12-hour intervals matching the cronjob schedule. The cronjob is not aborting -- it runs to completion but returns ERROR as the result, meaning the job logic encounters a controlled error condition and exits gracefully rather than crashing.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-08T06:11:38.130Z"
+      }
+    },
     {
       "key": "NPSM-95057",
       "summary": "[113055245][AU] [Online Purchasing]Medallia Alert ",
@@ -15,7 +59,7 @@
       "created": "2026-12-06T15:10:12.000+0900",
       "statusChangedAt": "2026-12-07T18:54:34.766+0900",
       "assignedToMeAt": "",
-      "description": "Please check Reason for Score field for detail. Note The initial response time is tracked, so once you receive a ticket, please move it to “In Progress” or “Closed” within 48 hours. Issue URL: [Internal Link]",
+      "description": "Please check Reason for Score field for detail. Note The initial response time is tracked, so once you receive a ticket, please move it to “In Progress” or “Closed�� within 48 hours. Issue URL: [Internal Link]",
       "commentsCount": 2,
       "recentComments": [
         {
@@ -76,7 +120,7 @@
       "solution": {
         "status": "investigating",
         "issueNumber": null,
-        "lockedAt": "2026-12-08T08:50:36.364Z"
+        "lockedAt": "2026-12-09T07:18:48.168Z"
       }
     },
     {
@@ -224,50 +268,6 @@
       }
     },
     {
-      "key": "GMT-24659",
-      "summary": "asia-cronjob-fail-critical sms p1 vnDotComCmsNavSyncJob FINISHED ERROR",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Global Monitoring",
-      "projectKey": "GMT",
-      "issuetype": "Issue - Global Hybris",
-      "updated": "2026-12-08T18:53:15.000+0900",
-      "created": "2026-12-04T01:43:40.000+0900",
-      "statusChangedAt": "2026-12-04T02:31:46.914+0900",
-      "assignedToMeAt": "",
-      "description": "Alert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-03T16:35:42.795Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCESS",
-      "commentsCount": 6,
-      "recentComments": [
-        {
-          "author": "Global Monitoring",
-          "date": "2026-12-08T01:47:54.817+0900",
-          "snippet": "This alert was triggered again at 2026-12-07 16:35 UTC\nAlert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-07T16:35:44.437Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCES"
-        },
-        {
-          "author": "Global Monitoring",
-          "date": "2026-12-07T15:04:54.979+0900",
-          "snippet": "This alert was triggered again at 2026-12-07 05:55 UTC\nAlert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-07T05:55:14.646Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCES"
-        }
-      ],
-      "lastCommentBy": "Global Monitoring",
-      "lastCommentSnippet": "This alert was triggered again at 2026-12-07 16:35 UTC\nAlert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-07T16:35:44.437Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCES",
-      "lastCommentDate": "2026-12-08T01:47:54.817+0900",
-      "url": "https://jira.secext.samsung.net/browse/GMT-24659",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "asia-cronjob-fail-critical sms p1 vnDotComCmsNavSyncJob FINISHED ERROR\r\nGenerated: 2026-12-08T10:30:00+05:30\r\n\r\nIssue:\r\n\r\nThe vnDotComCmsNavSyncJob cronjob on the Vietnam SMS (sms p1) environment is repeatedly finishing with ERROR status. Global Monitoring has raised this as a P1 critical alert. The alert has triggered at least 4 times since December 3, 2026 (timestamps: Dec 3 16:35 UTC, Dec 6 16:35 UTC, Dec 7 05:55 UTC, Dec 7 16:35 UTC), indicating a recurring failure at approximately 12-hour intervals matching the cronjob schedule. The cronjob is not aborting -- it runs to completion but returns ERROR as the result, meaning the job logic encounters a controlled error condition and exits gracefully rather than crashing.\r\n\r\nRCA:\r\n\r\nThe vnDotComCmsNavSyncJob is implemented by the class TokoDotComCmsNavSyncCronJob (com.samsung.toko.tokodotcomcms.job.TokoDotComCmsNavSyncCronJob) which extends AbstractJobPerformable<TokoDotComCmsSyncCronJobModel>. The job performs the following sequence: (1) resolves the BaseStore from the cronjob storeid or catalog, (2) optionally runs a content catalog sync, (3) fetches GNB (Global Navigation Bar) navigation data from AEM via REST API, (4) cleans up old generated GNB CMS components, (5) syncs non-shop navigation components, (6) optionally syncs user header menu components, (7) runs a final content catalog sync.\r\n\r\nThe job returns PerformResult(CronJobResult.ERROR, CronJobStatus.FINISHED) at three specific error paths in the code:\r\n\r\n1. Content catalog sync failure: If the config property \"disable.runDotComSyncWithContentSync\" is false (the default), the job performs a content catalog sync before and after processing. If performCatalogSyncjob(catalog) returns false (indicating the sync was aborted or did not succeed), the job returns ERROR with FINISHED status. This is the most common failure path based on historical evidence.\r\n\r\n2. Missing catalog configuration: If the cronjob's catalog field is null, the job logs \"Catalog Configuration is missing\" and returns ERROR with FINISHED.\r\n\r\n3. DotComCmsImportException during AEM fetch: If the GNB response from AEM fails mandatory field validation, a DotComCmsImportException is thrown and caught, returning ERROR with ABORTED status. This path produces ABORTED, not FINISHED, so it is less likely the current cause given the ticket reports FINISHED.\r\n\r\nBased on the Jira cross-reference of 31 similar tickets, this is a well-known recurring issue. The definitive root cause was documented in PC-43365 (linked to VNME-27152): duplicate UID collision between Staged and Online content catalog versions for the Vietnam store causes the content catalog sync to fail. When the NavSync job creates new CMS components in the Staged version with UIDs that already exist in the Online version (from a previous partially-failed run), the sync operation cannot propagate the changes, causing performCatalogSyncjob to return false.\r\n\r\nThe recurrence pattern (every ~12 hours at the same timestamps) strongly suggests that the underlying data corruption -- stale ItemSyncTimestamp entries or duplicate UIDs between catalog versions -- has not been cleaned, so each scheduled run hits the same sync failure.\r\n\r\nNote: Kibana logs could not be queried in this session (Kibana MCP was not available). The root cause is inferred from code trace and 31 historical Jira tickets with confirmed resolutions. The specific error path (catalog sync failure vs AEM API failure vs missing catalog) would be confirmed by checking the cronjob log in Hybris Backoffice or Kibana for the exact error message at the failure timestamp.\r\n\r\nPossible remediation:\r\n\r\n1. Immediate: Manually rerun the vnDotComCmsNavSyncJob from Hybris Backoffice (HAC > Cron Jobs > search vnDotComCmsNavSyncJob > Start). In most historical cases (GMT-15875, GMT-19418), the job succeeds on retry, suggesting transient failures.\r\n\r\n2. If the rerun fails again: Clean up stale ItemSyncTimestamp entries between Staged and Online catalog versions for the VN content catalog, following the PC-43365 approach. Run FlexibleSearch to identify CMSNavigationNode and CMSLinkEnhancedComponent items with duplicate UIDs across catalog versions, then remove the corresponding ItemSyncTimestamp records via ImpEx.\r\n\r\n3. If the failure is due to AEM API connectivity: Check the AEM endpoint health for the Vietnam site (site URL resolved by LanguageToSiteURLMappingUtil.resolveAEMSiteURLUsingLangISO for Vietnamese language). The GNB API URL is constructed from the config property \"aem.api.navigation.rest.url.{version}\" -- verify the AEM endpoint is reachable and returning valid GNB JSON.\r\n\r\n4. Preventive: Consider setting the config property \"disable.runDotComSyncWithContentSync\" to true for the VN store, which would skip the content catalog sync step (the most common failure point) and allow the navigation component updates to proceed independently. The final sync can be run as a separate scheduled job.\r\n\r\n5. Check whether a recent SMS deployment (SAM-17579, SAM-16780 patterns) coincided with the first failure on Dec 3, as deployment-related cronjob failures have been observed historically.\r\n\r\nReferences:\r\n- PC-43365: Fixed duplicate UID collision by removing ItemSyncTimestamp entries\r\n- VNME-27152: Original issue with vnDotComCmsNavSyncJob not completing\r\n- GMT-19418: Same ticket pattern, resolved by retry\r\n- GMT-15875: Same ticket pattern, resolved by retry\r\n- Code: custom/toko/tokodotcomcms/src/com/samsung/toko/tokodotcomcms/job/TokoDotComCmsNavSyncCronJob.java",
-        "sections": {
-          "issue": "The vnDotComCmsNavSyncJob cronjob on the Vietnam SMS (sms p1) environment is repeatedly finishing with ERROR status. Global Monitoring has raised this as a P1 critical alert. The alert has triggered at least 4 times since December 3, 2026 (timestamps: Dec 3 16:35 UTC, Dec 6 16:35 UTC, Dec 7 05:55 UTC, Dec 7 16:35 UTC), indicating a recurring failure at approximately 12-hour intervals matching the cronjob schedule. The cronjob is not aborting -- it runs to completion but returns ERROR as the result, meaning the job logic encounters a controlled error condition and exits gracefully rather than crashing.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-12-08T06:11:38.130Z"
-      }
-    },
-    {
       "key": "RT-722599",
       "summary": "[STG2] Multiple Samsung Care+ services per order | Subscription Values Token",
       "status": "In Progress",
@@ -361,9 +361,16 @@
     "online": true,
     "activeSessions": [],
     "stats": {
-      "totalProcessed": 434
+      "totalProcessed": 435
     },
     "recentActivity": [
+      {
+        "issueNum": 1619,
+        "title": "Investigate ticket NPSM-95056",
+        "received": "2026-12-09T07:19:04.562Z",
+        "responded": "",
+        "responseSnippet": ""
+      },
       {
         "issueNum": 1614,
         "title": "Investigate ticket NPSM-95057",
@@ -496,35 +503,28 @@
         "received": "2026-12-05T01:11:33.409Z",
         "responded": "2026-12-05T05:28:30.787Z",
         "responseSnippet": "I'll begin investigating ticket GMT-24647. Let me start the session protocol, read learnings, and check for existing files in parallel.No existing RCA, cache, or lock for GMT-24647. Let me start the investigation — fetching the ticket, creating the lock file, running the task observer scan with correct bash path, and checking for existing RCA txt files in the bin directory.Good — I have the pc-script-library.json with reusable PC tickets and can see there are existing RCA files but none for GMT-"
-      },
-      {
-        "issueNum": 1496,
-        "title": "Investigate ticket GMT-24647",
-        "received": "2026-12-05T01:11:58.522Z",
-        "responded": "2026-12-05T05:21:01.313Z",
-        "responseSnippet": "Starting the investigation workflow for GMT-24647. Let me begin with Phase 0 pre-flight checks.No existing RCA or cache file for GMT-24647 — fresh investigation. Now proceeding to Phase 0b (MCP health checks) and Phase 0c (ticket fetch) in parallel.PowerShell syntax fix — need to use `;` instead of `&&`.401 — need auth token. Let me check if there's a token file or environment variable needed.That's a GitHub token, not Jira. Let me look for the Jira token/config used by jira-ops.cjs.It uses a co"
       }
     ],
-    "pid": 39920,
-    "uptime": 9071,
+    "pid": 18132,
+    "uptime": 710,
     "failures": 0,
     "activeJobCount": 1,
     "jobs": [
       {
-        "issueNum": 1615,
+        "issueNum": 1619,
         "issueTitle": "Investigate ticket NPSM-95056",
-        "snippet": "Auto-triggered investigation for new ticket NPSM-95056.\n\nTicket: NPSM-95056\nSummary: [113051965][AU] [Online Purchasing]",
-        "pid": 22700,
-        "elapsed": 5457
+        "snippet": "Backfill-triggered investigation for existing ticket NPSM-95056.\n\nTicket: NPSM-95056\nSummary: [113051965][AU] [Online Pu",
+        "pid": 21764,
+        "elapsed": 49
       }
     ],
-    "startTime": "2026-12-08T07:50:37.220Z",
+    "startTime": "2026-12-09T07:08:08.363Z",
     "version": "v3",
     "lastResponseAt": "2026-12-08T09:27:01.093Z",
     "lastResponseIssue": 1614,
     "ideSessions": [
       {
-        "pid": 35996,
+        "pid": 15892,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -534,17 +534,7 @@
         "sessionId": null
       },
       {
-        "pid": 14892,
-        "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "session is running",
-        "lastExchange": "session is running",
-        "sessionId": "bin"
-      },
-      {
-        "pid": 24036,
+        "pid": 16540,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -554,17 +544,7 @@
         "sessionId": null
       },
       {
-        "pid": 16192,
-        "cwd": "c:\\users\\aryan.v1\\.gemini\\tmp\\aryan-v1",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "make a readme file that expalins what each function and each thingin dashboard does so we dont ne...",
-        "lastExchange": "make a readme file that expalins what each function and each thingin dashboard does so we dont need to iterate over all the code for all debugging isssues",
-        "sessionId": "aryan-v1-1"
-      },
-      {
-        "pid": 40572,
+        "pid": 17980,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -574,7 +554,7 @@
         "sessionId": null
       },
       {
-        "pid": 26368,
+        "pid": 24920,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -584,7 +564,7 @@
         "sessionId": null
       },
       {
-        "pid": 46396,
+        "pid": 18932,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -594,7 +574,7 @@
         "sessionId": null
       },
       {
-        "pid": 36820,
+        "pid": 21080,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -604,7 +584,7 @@
         "sessionId": null
       },
       {
-        "pid": 27060,
+        "pid": 21336,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -614,7 +594,7 @@
         "sessionId": null
       },
       {
-        "pid": 42528,
+        "pid": 21688,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -624,7 +604,7 @@
         "sessionId": null
       },
       {
-        "pid": 31808,
+        "pid": 23596,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -634,7 +614,7 @@
         "sessionId": null
       },
       {
-        "pid": 28056,
+        "pid": 25528,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -644,7 +624,7 @@
         "sessionId": null
       },
       {
-        "pid": 30812,
+        "pid": 21352,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -654,7 +634,7 @@
         "sessionId": null
       },
       {
-        "pid": 41160,
+        "pid": 24440,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -664,7 +644,7 @@
         "sessionId": null
       },
       {
-        "pid": 31948,
+        "pid": 15056,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -674,127 +654,7 @@
         "sessionId": null
       },
       {
-        "pid": 39552,
-        "cwd": "unknown",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "aipro session",
-        "lastExchange": null,
-        "sessionId": null
-      },
-      {
-        "pid": 34280,
-        "cwd": "unknown",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "aipro session",
-        "lastExchange": null,
-        "sessionId": null
-      },
-      {
-        "pid": 42804,
-        "cwd": "unknown",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "aipro session",
-        "lastExchange": null,
-        "sessionId": null
-      },
-      {
-        "pid": 19552,
-        "cwd": "unknown",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "aipro session",
-        "lastExchange": null,
-        "sessionId": null
-      },
-      {
-        "pid": 25984,
-        "cwd": "unknown",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "aipro session",
-        "lastExchange": null,
-        "sessionId": null
-      },
-      {
-        "pid": 43648,
-        "cwd": "unknown",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "aipro session",
-        "lastExchange": null,
-        "sessionId": null
-      },
-      {
-        "pid": 36672,
-        "cwd": "unknown",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "aipro session",
-        "lastExchange": null,
-        "sessionId": null
-      },
-      {
-        "pid": 15060,
-        "cwd": "c:\\windows",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "windows",
-        "lastExchange": null,
-        "sessionId": "windows"
-      },
-      {
-        "pid": 29056,
-        "cwd": "unknown",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "aipro session",
-        "lastExchange": null,
-        "sessionId": null
-      },
-      {
-        "pid": 26800,
-        "cwd": "unknown",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "aipro session",
-        "lastExchange": null,
-        "sessionId": null
-      },
-      {
-        "pid": 17388,
-        "cwd": "unknown",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "aipro session",
-        "lastExchange": null,
-        "sessionId": null
-      },
-      {
-        "pid": 43620,
-        "cwd": "unknown",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "aipro session",
-        "lastExchange": null,
-        "sessionId": null
-      },
-      {
-        "pid": 3020,
+        "pid": 3472,
         "cwd": "c:\\users\\aryan.v1",
         "ageSeconds": 0,
         "status": "running",
@@ -804,7 +664,7 @@
         "sessionId": "aryan-v1"
       },
       {
-        "pid": 26864,
+        "pid": 20452,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -814,7 +674,127 @@
         "sessionId": null
       },
       {
-        "pid": 22700,
+        "pid": 20312,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 4428,
+        "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "session is running",
+        "lastExchange": "session is running",
+        "sessionId": "bin"
+      },
+      {
+        "pid": 24100,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 16632,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 14616,
+        "cwd": "c:\\users\\aryan.v1\\.gemini\\tmp\\aryan-v1",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "make a readme file that expalins what each function and each thingin dashboard does so we dont ne...",
+        "lastExchange": "make a readme file that expalins what each function and each thingin dashboard does so we dont need to iterate over all the code for all debugging isssues",
+        "sessionId": "aryan-v1-1"
+      },
+      {
+        "pid": 18056,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 18864,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 21112,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 18868,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 22644,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 6136,
+        "cwd": "c:\\windows",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "windows",
+        "lastExchange": null,
+        "sessionId": "windows"
+      },
+      {
+        "pid": 21764,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 23308,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -825,6 +805,15 @@
       }
     ],
     "activityLog": [
+      {
+        "id": "1796800745428-dyqdcf",
+        "timestamp": "2026-12-09T07:19:05.428Z",
+        "type": "command",
+        "source": "aryanverma2410",
+        "title": "Investigate ticket NPSM-95056",
+        "detail": "#1619",
+        "status": "pending"
+      },
       {
         "id": "1796722021096-t80wtj",
         "timestamp": "2026-12-08T09:27:01.096Z",
@@ -1084,15 +1073,6 @@
         "source": "bridge",
         "title": "Investigate ticket GMT-24647",
         "detail": "Starting the investigation for GMT-24647. Let me begin with Phase 0 pre-flight checks — reading learnings, checking for existing RCA files, and setting up the lock file.Good - no existing RCA or cache",
-        "status": "success"
-      },
-      {
-        "id": "1796450993438-hoj0qg",
-        "timestamp": "2026-12-05T06:09:53.438Z",
-        "type": "agent-response",
-        "source": "bridge",
-        "title": "Investigate ticket JPME-2348",
-        "detail": "Let me start the investigation. First, I'll create the lock file and try to fetch the ticket details.The Jira API returned 401 (login required). Let me try with the MCP Jira tool instead, and also loo",
         "status": "success"
       }
     ],
@@ -7520,15 +7500,28 @@
             "time": "2026-12-08T08:50:51.364Z"
           }
         ]
+      },
+      "1619": {
+        "sessionId": "aae1a62b-c908-4016-a8b6-33a548023fb7",
+        "issueNum": 1619,
+        "title": "Investigate ticket NPSM-95056",
+        "startTime": "2026-12-09T07:19:05.873Z",
+        "status": "thinking",
+        "commandHistory": [
+          {
+            "title": "Investigate ticket NPSM-95056",
+            "time": "2026-12-09T07:19:05.873Z"
+          }
+        ]
       }
     },
-    "bridgeLogTail": "[2026-12-08T10:14:17.339Z] STDOUT data for #1615: 619 bytes\n[2026-12-08T10:14:17.341Z] LIVE events write for #1615: 156 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1615.txt\n[2026-12-08T10:20:29.533Z] STDOUT data for #1615: 124 bytes\n[2026-12-08T10:20:29.536Z] LIVE events write for #1615: 157 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1615.txt\n[2026-12-08T10:20:30.420Z] aipro stderr for #1615: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0\n[2026-12-08T10:20:38.258Z] STDOUT data for #1615: 482 bytes\n[2026-12-08T10:20:38.261Z] LIVE events write for #1615: 158 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1615.txt",
+    "bridgeLogTail": "[2026-12-09T07:19:47.761Z] STDOUT data for #1619: 707 bytes\n[2026-12-09T07:19:47.763Z] LIVE events write for #1619: 6 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:20:04.008Z] STDOUT data for #1619: 733 bytes\n[2026-12-09T07:20:04.014Z] LIVE events write for #1619: 8 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:20:04.018Z] STDOUT data for #1619: 814 bytes\n[2026-12-09T07:20:04.020Z] LIVE events write for #1619: 10 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:20:04.452Z] aipro stderr for #1619: C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11\r\nvar consoleProcessList = getConsoleProcessList(shellPid);\r\n                         ^\r\nError: AttachConsole failed\r\n    at Object.<anonymous> (C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\node_modules\\@lydell\\node-pty\\conpty_console_list_agent.js:11:26)\r\n    at Module._compile (node:internal/modules/cjs/loader:1706:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1839:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\r\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49\r\nNode.js v22.22.0",
     "watchdog": {
       "alive": true,
-      "lastWrite": "2026-12-08T10:21:27.503Z",
-      "ageMs": 24134
+      "lastWrite": "2026-12-09T07:19:42.852Z",
+      "ageMs": 22508
     },
-    "watchdogLogTail": "[2026-12-08T10:21:27.488Z] ==========================================\n[2026-12-08T10:21:27.490Z] === Watchdog Started (v2 — no PowerShell) ===\n[2026-12-08T10:21:27.491Z] ==========================================\n[2026-12-08T10:21:27.492Z] PID: 32528\n[2026-12-08T10:21:27.493Z] Check interval: 15000ms\n[2026-12-08T10:21:27.495Z] Stale threshold: 30000ms\n[2026-12-08T10:21:27.496Z] Max restarts: 50/hour\n[2026-12-08T10:21:27.497Z] Bridge script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\bridge.js\n[2026-12-08T10:21:27.499Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-08T10:21:27.501Z] Another watchdog instance is running (lock file held). Exiting.",
+    "watchdogLogTail": "[2026-12-09T07:16:28.943Z] Max restarts: 50/hour\n[2026-12-09T07:16:28.944Z] Bridge script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\bridge.js\n[2026-12-09T07:16:28.946Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-09T07:16:28.948Z] Another watchdog instance is running (lock file held). Exiting.\n[2026-12-09T07:16:49.194Z] Dashboard is degraded (failures: 10). Will not restart yet.\n[2026-12-09T07:17:49.237Z] Dashboard is degraded (failures: 11). Will not restart yet.\n[2026-12-09T07:19:34.321Z] DASHBOARD RESTART NEEDED: Dashboard heartbeat is stale (40s old)\n[2026-12-09T07:19:36.282Z] Killed PID 17420\n[2026-12-09T07:19:41.295Z] Starting jira-dashboard-server.js...\n[2026-12-09T07:19:42.851Z] Dashboard started with PID 21208 (restart #2, 2 in last hour)",
     "jobOutputs": {}
   },
   "mcps": [
@@ -7536,7 +7529,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-08T10:21:11.367Z",
+      "lastCheck": "2026-12-09T07:19:44.197Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7545,24 +7538,24 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-08T10:21:11.367Z",
-      "downSince": "2026-12-08T07:50:38.068Z",
-      "downDuration": 9033299,
-      "alert": true
+      "lastCheck": "2026-12-09T07:19:44.197Z",
+      "downSince": "2026-12-09T07:19:44.197Z",
+      "downDuration": 0,
+      "alert": false
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-08T10:21:11.367Z",
-      "downSince": "2026-12-08T07:50:38.068Z",
-      "downDuration": 9033299,
-      "alert": true
+      "lastCheck": "2026-12-09T07:19:44.197Z",
+      "downSince": "2026-12-09T07:19:44.197Z",
+      "downDuration": 0,
+      "alert": false
     }
   ],
   "hacReport": {
-    "generatedAt": "2026-12-08T03:30:03.526Z",
-    "generatedAtLocal": "12/8/2026, 9:00:03 AM",
+    "generatedAt": "2026-12-09T07:08:26.353Z",
+    "generatedAtLocal": "12/9/2026, 12:38:26 PM",
     "error": "HAC authentication failed",
     "textReport": "Error: HAC authentication failed"
   },
@@ -7597,6 +7590,18 @@
   "actionQueue": [],
   "actionItems": {
     "zero": [
+      {
+        "key": "GMT-24659",
+        "summary": "asia-cronjob-fail-critical sms p1 vnDotComCmsNavSyncJob FINISHED ERROR",
+        "priority": "None",
+        "status": "In Progress",
+        "category": "zero",
+        "reason": "",
+        "whatToDo": "Investigate or continue work",
+        "url": "https://jira.secext.samsung.net/browse/GMT-24659",
+        "updated": "2026-12-09T01:51:42.000+0900",
+        "statusChangedAt": "2026-12-04T02:31:46.914+0900"
+      },
       {
         "key": "NPSM-95057",
         "summary": "[113055245][AU] [Online Purchasing]Medallia Alert ",
@@ -7658,18 +7663,6 @@
         "statusChangedAt": "2026-11-17T00:33:56.106+0900"
       },
       {
-        "key": "GMT-24659",
-        "summary": "asia-cronjob-fail-critical sms p1 vnDotComCmsNavSyncJob FINISHED ERROR",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/GMT-24659",
-        "updated": "2026-12-08T18:53:15.000+0900",
-        "statusChangedAt": "2026-12-04T02:31:46.914+0900"
-      },
-      {
         "key": "RT-664743",
         "summary": "Mena - Israel | STG1| Order Status is stuck at order split status",
         "priority": "Critical",
@@ -7706,7 +7699,7 @@
     }
   },
   "worklogTotals": {
-    "todayHours": 8,
+    "todayHours": 0,
     "weekHours": 12.08,
     "dailyHours": [
       4.08,
@@ -7727,7 +7720,7 @@
       "Sun"
     ],
     "weekStart": "2026-12-07",
-    "todayIndex": 1
+    "todayIndex": 2
   },
   "tempoApproval": {
     "status": "open",
@@ -7753,10 +7746,55 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "GMT-24659",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 83513,
+        "targetDate": "2026-12-04T16:43:40.013000001Z"
+      },
+      {
+        "key": "GMT-24659",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 120231,
+        "targetDate": "2026-12-10T16:43:40.013000005Z"
+      },
+      {
+        "key": "GMT-24196",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86166,
+        "targetDate": "2026-11-26T06:17:57.672000001Z"
+      },
+      {
+        "key": "GMT-24196",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 514712,
+        "targetDate": "2026-12-17T06:18:20.657000015Z"
+      },
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Response (GMT+9)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86113,
+        "targetDate": "2026-12-04T12:11:35.072000001Z"
+      },
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Resolution (GMT+9)",
+        "slaStatus": "STILL",
+        "remainingDuration": 197884,
+        "targetDate": "2026-12-11T14:17:53.720000006Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 1h on SAM-26569, 0.25h on HKHME-6916, 1.5h on JPME-2348, 1.33h on GMT-24637\nToday: NPSM-95057, NPSM-95056, JPME-2348, GMT-24196, NPSM-92387\nBlockers: none"
+    "standupText": "Yesterday: 1.33h on GMT-24342, 1.5h on TWME-7566, 0.33h on HKHME-6916, 0.33h on SPHME-14265, 0.42h on VNME-30912, 0.42h on THAME-18634, 1.17h on HKHME-6924, 0.75h on TWME-7564, 0.75h on NPSM-93960, 1h on SAM-26569\nToday: GMT-24659, NPSM-95057, NPSM-95056, JPME-2348, GMT-24196\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
