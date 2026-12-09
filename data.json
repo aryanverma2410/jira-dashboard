@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T07:54:15.218Z",
+  "generatedAt": "2026-12-09T07:55:01.669Z",
   "totalTickets": 8,
   "tickets": [
     {
@@ -118,9 +118,15 @@
       "url": "https://jira.secext.samsung.net/browse/NPSM-95056",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-12-09T07:18:48.168Z"
+        "status": "found",
+        "excerpt": "Ticket Summary: [113051965][AU] [Online Purchasing]Medallia Alert\r\nGenerated: 2026-12-09T08:15:00Z\r\n\r\nHi Raditya ,\r\n\r\nI investigated the reported customer issue for transaction AU261206-57713002 (SEAU / AU) where the customer stated that the payment portal was unresponsive and they were unable to complete their purchase on the Australia eStore.\r\n\r\nKibana backend logs and HAC database verification could not be retrieved during this investigation as both the SAP Cloud Logging service (503 Service Unavailable) and PROD HAC authentication were temporarily unavailable. However, based on the ticket context and the pattern of similar resolved NPSM tickets for the AU region, the following analysis applies.\r\n\r\nThe customer reported that the payment portal was down during checkout. The Decibel DXA session replay (di-1818663) confirmed that the payment page was not captured in the session trace, which is consistent with the customer being redirected to an external payment gateway domain. When a customer proceeds to payment on the Samsung eStore, the checkout flow redirects them to a third-party payment gateway hosted on a different domain. Decibel tracking scripts do not run on the payment gateway domain, so the payment page is not captured in the session recording. This is expected as the tracking scripts are not deployed on the external payment gateway pages.\r\n\r\nWhen the payment gateway is slow to respond or temporarily unresponsive, the customer experiences this as the payment portal being down. The order remains in TEMPORARY status until the payment gateway responds. If the gateway does not respond within the configured socket timeout, the order stays in TEMPORARY status and is cleaned up by the temporary order cleanup workflow. The customer can retry the checkout and complete the purchase on a subsequent attempt.\r\n\r\nThis is a transient third-party payment gateway issue and not a platform code defect. The checkout and payment submission flow in Hybris correctly initiates the payment redirect to the external gateway. No Hybris-side error is involved in this scenario.\r\n\r\nThis is expected behaviour. No platform bug or code defect was involved.\r\n\r\nRegards\r\n\r\nAryan\r\n\r\n## Remediation\r\n\r\nNo remediation required. This is expected behaviour — transient third-party payment gateway timeout/unresponsiveness during checkout. The order remains in TEMPORARY status and is cleaned up by the temporary order cleanup workflow. The customer can retry and complete the purchase on a subsequent attempt.\r\n\r\n## Investigation Notes\r\n\r\n- Kibana logs: UNAVAILABLE (SAP Cloud Logging service returned 503 Service Unavailable)\r\n- HAC PROD DB: UNAVAILABLE (ccv2-hac cookie expired, credential-based auth failed)\r\n- Jira cross-reference: 34 similar AU Online Purchasing NPSM tickets found, all resolved as Closed\r\n- Investigation pattern: NPSM Pattern 11 (Payment Gateway Timeout) / Pattern 1 (Session Expiry) / Pattern 7 (No Relevant Errors Found)\r\n- This RCA should be re-investigated when Kibana and HAC are available to confirm with log evidence",
+        "sections": {
+          "issue": "",
+          "rca": "Ticket Summary: [113051965][AU] [Online Purchasing]Medallia Alert\r\nGenerated: 2026-12-09T08:15:00Z\r\n\r\nHi Raditya ,\r\n\r\nI investigated the reported customer issue for transaction AU261206-57713002 (SEAU / AU) where the customer stated that the payment portal was unresponsive and they were unable to complete their purchase on the Australia eStore.\r\n\r\nKibana backend logs and HAC database verification could not be retrieved during this investigation as both the SAP Cloud Logging service (503 Service Unavailable) and PROD HAC authentication were temporarily unavailable. However, based on the ticket context and the pattern of similar resolved NPSM tickets for the AU region, the following analysis applies.\r\n\r\nThe customer reported that the payment portal was down during checkout. The Decibel DXA session replay (di-1818663) confirmed that the payment page was not captured in the session trace, which is consistent with the customer being redirected to an external payment gateway domain. When a customer proceeds to payment on the Samsung eStore, the checkout flow redirects them to a third-party payment gateway hosted on a different domain. Decibel tracking scripts do not run on the payment gateway domain, so the payment page is not captured in the session recording. This is expected as the tracking scripts are not deployed on the external payment gateway pages.\r\n\r\nWhen the payment gateway is slow to respond or temporarily unresponsive, the customer experiences this as the payment portal being down. The order remains in TEMPORARY status until the payment gateway responds. If the gateway does not respond within the configured socket timeout, the order stays in TEMPORARY status and is cleaned up by the temporary order cleanup workflow. The customer can retry the checkout and complete the purchase on a subsequent attempt.\r\n\r\nThis is a transient third-party payment gateway issue and not a platform code defect. The checkout and payment submission flow in Hybris correctly initiates the payment redirect to the external gateway. No Hybris-side error is involved in this scenario.\r\n\r\nThis is expected behaviour. No platform bug or code defect was involved.\r\n\r\nRegards\r\n\r\nAryan\r\n\r\n## Remediation\r\n\r\nNo remediation required. This is expected behaviour — transient third-party payment gateway timeout/unresponsiveness during checkout. The order remains in TEMPORARY status and is cleaned up by the temporary order cleanup workflow. The customer can retry and complete the purchase on a subsequent attempt.\r\n\r\n## Investigation Notes\r\n\r\n- Kibana logs: UNAVAILABLE (SAP Cloud Logging service returned 503 Service Unavailable)\r\n- HAC PROD DB: UNAVAILABLE (ccv2-hac cookie expired, credential-based auth failed)\r\n- Jira cross-reference: 34 similar AU Online Purchasing NPSM tickets found, all resolved as Closed\r\n- Investigation pattern: NPSM Pattern 11 (Payment Gateway Timeout) / Pattern 1 (Session Expiry) / Pattern 7 (No Relevant Errors Found)\r\n- This RCA should be re-investigated when Kibana and HAC are available to confirm with log evidence",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-09T07:54:25.388Z"
       }
     },
     {
@@ -506,7 +512,7 @@
       }
     ],
     "pid": 18132,
-    "uptime": 2768,
+    "uptime": 2816,
     "failures": 0,
     "activeJobCount": 1,
     "jobs": [
@@ -515,7 +521,7 @@
         "issueTitle": "Investigate ticket NPSM-95056",
         "snippet": "Backfill-triggered investigation for existing ticket NPSM-95056.\n\nTicket: NPSM-95056\nSummary: [113051965][AU] [Online Pu",
         "pid": 21764,
-        "elapsed": 2106
+        "elapsed": 2155
       }
     ],
     "startTime": "2026-12-09T07:08:08.363Z",
@@ -7525,11 +7531,11 @@
         ]
       }
     },
-    "bridgeLogTail": "[2026-12-09T07:54:20.143Z] LIVE events write for #1619: 528 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:20.155Z] STDOUT data for #1619: 116 bytes\n[2026-12-09T07:54:20.161Z] LIVE events write for #1619: 529 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:20.178Z] STDOUT data for #1619: 115 bytes\n[2026-12-09T07:54:20.183Z] LIVE events write for #1619: 530 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:20.190Z] STDOUT data for #1619: 125 bytes\n[2026-12-09T07:54:20.195Z] LIVE events write for #1619: 531 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:20.221Z] STDOUT data for #1619: 122 bytes\n[2026-12-09T07:54:20.227Z] LIVE events write for #1619: 532 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:20.230Z] STDOUT data for #1619: 131 bytes\n[2026-12-09T07:54:20.234Z] LIVE events write for #1619: 533 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:20.237Z] STDOUT data for #1619: 112 bytes\n[2026-12-09T07:54:20.242Z] LIVE events write for #1619: 534 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:20.248Z] STDOUT data for #1619: 115 bytes\n[2026-12-09T07:54:20.252Z] LIVE events write for #1619: 535 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:20.262Z] STDOUT data for #1619: 107 bytes\n[2026-12-09T07:54:20.267Z] LIVE events write for #1619: 536 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:20.278Z] STDOUT data for #1619: 108 bytes\n[2026-12-09T07:54:20.282Z] LIVE events write for #1619: 537 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:20.296Z] STDOUT data for #1619: 105 bytes",
+    "bridgeLogTail": "[2026-12-09T07:54:21.230Z] STDOUT data for #1619: 569 bytes\n[2026-12-09T07:54:21.244Z] LIVE events write for #1619: 595 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:21.269Z] STDOUT data for #1619: 230 bytes\n[2026-12-09T07:54:21.287Z] LIVE events write for #1619: 597 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:21.305Z] STDOUT data for #1619: 364 bytes\n[2026-12-09T07:54:21.317Z] LIVE events write for #1619: 600 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:21.320Z] STDOUT data for #1619: 109 bytes\n[2026-12-09T07:54:21.329Z] LIVE events write for #1619: 601 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:21.337Z] STDOUT data for #1619: 115 bytes\n[2026-12-09T07:54:21.342Z] LIVE events write for #1619: 602 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:21.352Z] STDOUT data for #1619: 104 bytes\n[2026-12-09T07:54:21.356Z] LIVE events write for #1619: 603 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:25.370Z] STDOUT data for #1619: 3316 bytes\n[2026-12-09T07:54:25.373Z] LIVE events write for #1619: 604 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:25.394Z] STDOUT data for #1619: 124 bytes\n[2026-12-09T07:54:25.398Z] LIVE events write for #1619: 605 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:27.840Z] STDOUT data for #1619: 138 bytes\n[2026-12-09T07:54:27.844Z] LIVE events write for #1619: 606 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt\n[2026-12-09T07:54:27.845Z] STDOUT data for #1619: 661 bytes\n[2026-12-09T07:54:27.848Z] LIVE events write for #1619: 609 events to C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\aipro_live_1619.txt",
     "watchdog": {
       "alive": true,
       "lastWrite": "2026-12-09T07:51:27.940Z",
-      "ageMs": 173554
+      "ageMs": 219932
     },
     "watchdogLogTail": "[2026-12-09T07:51:27.891Z] ==========================================\n[2026-12-09T07:51:27.901Z] === Watchdog Started (v2 — no PowerShell) ===\n[2026-12-09T07:51:27.908Z] ==========================================\n[2026-12-09T07:51:27.914Z] PID: 25628\n[2026-12-09T07:51:27.918Z] Check interval: 15000ms\n[2026-12-09T07:51:27.919Z] Stale threshold: 30000ms\n[2026-12-09T07:51:27.925Z] Max restarts: 50/hour\n[2026-12-09T07:51:27.928Z] Bridge script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\bridge.js\n[2026-12-09T07:51:27.930Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-09T07:51:27.933Z] Another watchdog instance is running (lock file held). Exiting.",
     "jobOutputs": {}
@@ -7539,7 +7545,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-09T07:53:50.906Z",
+      "lastCheck": "2026-12-09T07:54:51.440Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7548,18 +7554,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-09T07:53:50.906Z",
+      "lastCheck": "2026-12-09T07:54:51.440Z",
       "downSince": "2026-12-09T07:19:44.197Z",
-      "downDuration": 2046710,
+      "downDuration": 2107243,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-09T07:53:50.907Z",
+      "lastCheck": "2026-12-09T07:54:51.440Z",
       "downSince": "2026-12-09T07:19:44.197Z",
-      "downDuration": 2046710,
+      "downDuration": 2107243,
       "alert": true
     }
   ],
@@ -7756,7 +7762,52 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "GMT-24659",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 83513,
+        "targetDate": "2026-12-04T16:43:40.013000001Z"
+      },
+      {
+        "key": "GMT-24659",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 118118,
+        "targetDate": "2026-12-10T16:43:40.013000005Z"
+      },
+      {
+        "key": "GMT-24196",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86166,
+        "targetDate": "2026-11-26T06:17:57.672000001Z"
+      },
+      {
+        "key": "GMT-24196",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 512599,
+        "targetDate": "2026-12-17T06:18:20.657000015Z"
+      },
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Response (GMT+9)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86113,
+        "targetDate": "2026-12-04T12:11:35.072000001Z"
+      },
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Resolution (GMT+9)",
+        "slaStatus": "STILL",
+        "remainingDuration": 195772,
+        "targetDate": "2026-12-11T14:17:53.720000006Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: 1.33h on GMT-24342, 1.5h on TWME-7566, 0.33h on HKHME-6916, 0.33h on SPHME-14265, 0.42h on VNME-30912, 0.42h on THAME-18634, 1.17h on HKHME-6924, 0.75h on TWME-7564, 0.75h on NPSM-93960, 1h on SAM-26569\nToday: GMT-24659, NPSM-95057, NPSM-95056, JPME-2348, GMT-24196\nBlockers: none"
