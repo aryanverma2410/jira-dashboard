@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-09T12:40:13.896Z",
-  "totalTickets": 7,
+  "generatedAt": "2026-12-09T12:40:53.512Z",
+  "totalTickets": 6,
   "tickets": [
     {
       "key": "THAME-18656",
@@ -42,59 +42,6 @@
         },
         "source": "RCA MD",
         "foundAt": "2026-12-09T11:57:58.476Z"
-      }
-    },
-    {
-      "key": "IDME-11935",
-      "summary": "[SEIN] Order stuck error",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Indonesia Maintenance & Enhancements",
-      "projectKey": "IDME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-12-09T20:13:49.000+0900",
-      "created": "2026-12-09T16:08:55.000+0900",
-      "statusChangedAt": "2026-12-09T20:13:44.032+0900",
-      "assignedToMeAt": "",
-      "description": "HI team,\n\nCould you please check the orders below?\nThe SEIN team tried to trigger the cron job, but an error occurred.\n\n!image-2026-12-09-10-06-23-863.png|thumbnail!\n|261208BYBRTX9M|1|\n|261208CB9ARGTC|1|\n|261208CDQJ2843|1|\n|261208CP7N6939|1|\n|261208CPUDDYP3|1|\n|261208CQCC1X8V|1|\n|261208CQRG6VTF|1|\n|",
-      "commentsCount": 3,
-      "recentComments": [
-        {
-          "author": "Stephanie Angeline",
-          "date": "2026-12-09T20:13:39.221+0900",
-          "snippet": "Hi ~@email \n\n \n\nIf yes because of the timeout, why the cronjob schedule cannot retrigger the process?\n\n \n\nPlease check this order ID : ID261208-04533920\n\nOrder was created at Dec 8, 2026, 11:27:37 PM (GMT+07:00)\n\n \n\nAfter so many tokotransfer cronjob were running, the order is still stuck.\n\n \n\nPleas"
-        },
-        {
-          "author": "Aryan Verma",
-          "date": "2026-12-09T19:56:13.188+0900",
-          "snippet": "Hi ~@email ,\n\nWe checked the orders. All 80 orders have consignment processes stuck in ERROR state due to GERP/SAP I/O timeout during the sendConsignmentToExternalERP and sendConsignmentToWarehouse actions. The ProcessTaskLog shows 28-second execution with empty returnCode, confirming a connection t"
-        }
-      ],
-      "lastCommentBy": "Stephanie Angeline",
-      "lastCommentSnippet": "Hi ~@email \n\n \n\nIf yes because of the timeout, why the cronjob schedule cannot retrigger the process?\n\n \n\nPlease check this order ID : ID261208-04533920\n\nOrder was created at Dec 8, 2026, 11:27:37 PM (GMT+07:00)\n\n \n\nAfter so many tokotransfer cronjob were running, the order is still stuck.\n\n \n\nPleas",
-      "lastCommentDate": "2026-12-09T20:13:39.221+0900",
-      "url": "https://jira.secext.samsung.net/browse/IDME-11935",
-      "linkedTickets": [
-        {
-          "key": "COEC-40512",
-          "summary": "Order stuck on order split / waiting transfer",
-          "status": "SYSTEM SUPPORT",
-          "statusCategory": "In Progress",
-          "relation": "blocks",
-          "assignee": null
-        }
-      ],
-      "solution": {
-        "status": "found",
-        "excerpt": "[SEIN] Order stuck error\r\nGenerated: 2026-12-09T15:30:00Z\r\n\r\nHi Chris ,\r\n\r\nThe SEIN team attempted to trigger a cron job for 82 orders, but the trigger failed with an error (captured in the attached screenshot). The orders span three formats: 55 standard Hybris order codes (261208/261209 prefix), 8 numeric identifiers (587... prefix, likely consignment PKs or alternative order references), and 19 Indonesian-format orders (ID26... prefix). One order (ID261123-99129984) is flagged with status 0 instead of 1, indicating it may be in a different state (e.g., already cancelled or processed).\r\n\r\nThis is a recurring pattern in the SEIN region — 346+ similar \"[SEIN] Order stuck\" tickets have been resolved in Jira across IDME and COEC projects. Previous tickets (IDME-8465, IDME-7058, IDME-6800, IDME-6773, IDME-7959, COEC-38263, COEC-29134) show SEIN orders getting stuck at various processing states including CHECKED_VALID, WAIT_FOR_CHECK_EXTERNAL, EXTERNAL_FRAUD_RESULT_PROCESSED, and COMPLETED-but-not-progressed. The root cause varies per batch — some are fraud check stalls, some are process engine errors, and some are consignment process failures.\r\n\r\nThe cron job trigger likely attempted to retrigger or progress stuck order business processes. When the trigger failed (the error is in the screenshot which could not be downloaded for analysis), the 82 orders remained in their stuck states. The |0| flag on ID261123-99129984 suggests this order may already be in a terminal state (CANCELLED or COMPLETED) and should be excluded from remediation.\r\n\r\nThe HAC PROD authentication is currently expired, preventing direct database verification of the current order statuses, process states, and error messages. Kibana logs were also unavailable during this investigation. Without these data sources, the exact error from the cron job trigger and the precise stuck state of each order cannot be verified. This RCA is based on ticket description analysis and Jira cross-referencing of 593+ resolved order stuck tickets in the IDME project.\r\n\r\nThe 587... prefix orders are likely not standard Hybris order codes — they may be consignment PKs, payment transaction references, or an alternative identifier used by the SEIN team. These need to be resolved to actual order codes before remediation can proceed.\r\n\r\nPossible remediation:\r\n\r\n1. Database verification (PREREQUISITE): Once HAC PROD access is restored, run the order-error-check script for sample orders from each format group to identify the exact BusinessProcess state, endMessage, and error pattern for each order. The process-first rule applies: check order process and consignment process states before any remediation.\r\n\r\n2. Exclude terminal-state orders: ID261123-99129984 (flagged with |0|) and any other orders already in COMPLETED or CANCELLED state should be excluded from remediation.\r\n\r\n3. Resolve 587... prefix identifiers: Determine whether these are order codes, consignment PKs, or payment references. Query by PK if needed.\r\n\r\n4. Process restart: For orders with business processes in ERROR state, use the reusable PC ticket PC-52605 (script-TKME-2279-retrigger-business-process.groovy) to retrigger the stuck business processes. This script is designed to restart processes stuck at ERROR by resetting the process state and retriggering from the failed action.\r\n\r\n5. Status push: For orders stuck at SHIPPED but not COMPLETED, use PC-52596 (script-SAME-3931-push-from-shipped.groovy) to push the order to COMPLETED status.\r\n\r\n6. Case-by-case evaluation: Given the 82 orders span multiple possible stuck states (fraud check, consignment, financial, etc.), each order batch should be classified by error pattern before applying the appropriate remediation script. The team remediation patterns report documents 15 error types with identification criteria, manual Backoffice steps, and script-based remediation approaches for each.\r\n\r\n7. Request the screenshot content: The error message in the attached screenshot (image-2026-12-09-10-06-23-863.png) would pinpoint the exact cron job and error. Please describe the error text from the screenshot or re-attach in a readable format.\r\n\r\nInvestigation limitations: HAC PROD auth expired, Kibana MCP unavailable, screenshot unreadable. RCA based on ticket analysis and Jira cross-reference only. Recommend re-investigation once HAC access is restored to verify DB state and identify exact error patterns.\r\n\r\nThanks,\r\n\r\nAryan",
-        "sections": {
-          "issue": "",
-          "rca": "[SEIN] Order stuck error\r\nGenerated: 2026-12-09T15:30:00Z\r\n\r\nHi Chris ,\r\n\r\nThe SEIN team attempted to trigger a cron job for 82 orders, but the trigger failed with an error (captured in the attached screenshot). The orders span three formats: 55 standard Hybris order codes (261208/261209 prefix), 8 numeric identifiers (587... prefix, likely consignment PKs or alternative order references), and 19 Indonesian-format orders (ID26... prefix). One order (ID261123-99129984) is flagged with status 0 instead of 1, indicating it may be in a different state (e.g., already cancelled or processed).\r\n\r\nThis is a recurring pattern in the SEIN region — 346+ similar \"[SEIN] Order stuck\" tickets have been resolved in Jira across IDME and COEC projects. Previous tickets (IDME-8465, IDME-7058, IDME-6800, IDME-6773, IDME-7959, COEC-38263, COEC-29134) show SEIN orders getting stuck at various processing states including CHECKED_VALID, WAIT_FOR_CHECK_EXTERNAL, EXTERNAL_FRAUD_RESULT_PROCESSED, and COMPLETED-but-not-progressed. The root cause varies per batch — some are fraud check stalls, some are process engine errors, and some are consignment process failures.\r\n\r\nThe cron job trigger likely attempted to retrigger or progress stuck order business processes. When the trigger failed (the error is in the screenshot which could not be downloaded for analysis), the 82 orders remained in their stuck states. The |0| flag on ID261123-99129984 suggests this order may already be in a terminal state (CANCELLED or COMPLETED) and should be excluded from remediation.\r\n\r\nThe HAC PROD authentication is currently expired, preventing direct database verification of the current order statuses, process states, and error messages. Kibana logs were also unavailable during this investigation. Without these data sources, the exact error from the cron job trigger and the precise stuck state of each order cannot be verified. This RCA is based on ticket description analysis and Jira cross-referencing of 593+ resolved order stuck tickets in the IDME project.\r\n\r\nThe 587... prefix orders are likely not standard Hybris order codes — they may be consignment PKs, payment transaction references, or an alternative identifier used by the SEIN team. These need to be resolved to actual order codes before remediation can proceed.\r\n\r\nPossible remediation:\r\n\r\n1. Database verification (PREREQUISITE): Once HAC PROD access is restored, run the order-error-check script for sample orders from each format group to identify the exact BusinessProcess state, endMessage, and error pattern for each order. The process-first rule applies: check order process and consignment process states before any remediation.\r\n\r\n2. Exclude terminal-state orders: ID261123-99129984 (flagged with |0|) and any other orders already in COMPLETED or CANCELLED state should be excluded from remediation.\r\n\r\n3. Resolve 587... prefix identifiers: Determine whether these are order codes, consignment PKs, or payment references. Query by PK if needed.\r\n\r\n4. Process restart: For orders with business processes in ERROR state, use the reusable PC ticket PC-52605 (script-TKME-2279-retrigger-business-process.groovy) to retrigger the stuck business processes. This script is designed to restart processes stuck at ERROR by resetting the process state and retriggering from the failed action.\r\n\r\n5. Status push: For orders stuck at SHIPPED but not COMPLETED, use PC-52596 (script-SAME-3931-push-from-shipped.groovy) to push the order to COMPLETED status.\r\n\r\n6. Case-by-case evaluation: Given the 82 orders span multiple possible stuck states (fraud check, consignment, financial, etc.), each order batch should be classified by error pattern before applying the appropriate remediation script. The team remediation patterns report documents 15 error types with identification criteria, manual Backoffice steps, and script-based remediation approaches for each.\r\n\r\n7. Request the screenshot content: The error message in the attached screenshot (image-2026-12-09-10-06-23-863.png) would pinpoint the exact cron job and error. Please describe the error text from the screenshot or re-attach in a readable format.\r\n\r\nInvestigation limitations: HAC PROD auth expired, Kibana MCP unavailable, screenshot unreadable. RCA based on ticket analysis and Jira cross-reference only. Recommend re-investigation once HAC access is restored to verify DB state and identify exact error patterns.\r\n\r\nThanks,\r\n\r\nAryan",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-12-09T10:56:16.613Z"
       }
     },
     {
@@ -457,7 +404,7 @@
       }
     ],
     "pid": 25696,
-    "uptime": 1627,
+    "uptime": 1667,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
@@ -598,13 +545,13 @@
       },
       {
         "pid": 3472,
-        "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
+        "cwd": "c:\\users\\aryan.v1",
         "ageSeconds": 0,
         "status": "running",
         "isChild": false,
-        "taskSummary": "put it back to in progress",
-        "lastExchange": "put it back to in progress",
-        "sessionId": "bin"
+        "taskSummary": "make a readme file that expalins what each function and each thingin dashboard does so we dont ne...",
+        "lastExchange": "make a readme file that expalins what each function and each thingin dashboard does so we dont need to iterate over all the code for all debugging isssues",
+        "sessionId": "aryan-v1"
       },
       {
         "pid": 20452,
@@ -628,13 +575,13 @@
       },
       {
         "pid": 4428,
-        "cwd": "c:\\windows",
+        "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
         "ageSeconds": 0,
         "status": "running",
         "isChild": false,
-        "taskSummary": "windows",
-        "lastExchange": null,
-        "sessionId": "windows"
+        "taskSummary": "put it back to in progress",
+        "lastExchange": "put it back to in progress",
+        "sessionId": "bin"
       },
       {
         "pid": 24100,
@@ -718,13 +665,13 @@
       },
       {
         "pid": 6136,
-        "cwd": "c:\\users\\aryan.v1\\.gemini\\tmp\\aryan-v1",
+        "cwd": "c:\\windows",
         "ageSeconds": 0,
         "status": "running",
         "isChild": false,
-        "taskSummary": "make a readme file that expalins what each function and each thingin dashboard does so we dont ne...",
-        "lastExchange": "make a readme file that expalins what each function and each thingin dashboard does so we dont need to iterate over all the code for all debugging isssues",
-        "sessionId": "aryan-v1-1"
+        "taskSummary": "windows",
+        "lastExchange": null,
+        "sessionId": "windows"
       },
       {
         "pid": 21628,
@@ -788,13 +735,13 @@
       },
       {
         "pid": 8000,
-        "cwd": "unknown",
+        "cwd": "c:\\users\\aryan.v1\\.gemini\\tmp\\aryan-v1",
         "ageSeconds": 0,
         "status": "running",
         "isChild": false,
-        "taskSummary": "aipro session",
-        "lastExchange": null,
-        "sessionId": null
+        "taskSummary": "make a readme file that expalins what each function and each thingin dashboard does so we dont ne...",
+        "lastExchange": "make a readme file that expalins what each function and each thingin dashboard does so we dont need to iterate over all the code for all debugging isssues",
+        "sessionId": "aryan-v1-1"
       },
       {
         "pid": 31508,
@@ -805,26 +752,6 @@
         "taskSummary": "aipro session",
         "lastExchange": null,
         "sessionId": null
-      },
-      {
-        "pid": 35000,
-        "cwd": "unknown",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "aipro session",
-        "lastExchange": null,
-        "sessionId": null
-      },
-      {
-        "pid": 3196,
-        "cwd": "c:\\users\\aryan.v1",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "make a readme file that expalins what each function and each thingin dashboard does so we dont ne...",
-        "lastExchange": "make a readme file that expalins what each function and each thingin dashboard does so we dont need to iterate over all the code for all debugging isssues",
-        "sessionId": "aryan-v1"
       }
     ],
     "activityLog": [
@@ -7619,7 +7546,7 @@
     "watchdog": {
       "alive": true,
       "lastWrite": "2026-12-09T12:36:27.278Z",
-      "ageMs": 228806
+      "ageMs": 267742
     },
     "watchdogLogTail": "[2026-12-09T12:36:27.256Z] ==========================================\n[2026-12-09T12:36:27.260Z] === Watchdog Started (v2 — no PowerShell) ===\n[2026-12-09T12:36:27.263Z] ==========================================\n[2026-12-09T12:36:27.265Z] PID: 28296\n[2026-12-09T12:36:27.266Z] Check interval: 15000ms\n[2026-12-09T12:36:27.267Z] Stale threshold: 30000ms\n[2026-12-09T12:36:27.270Z] Max restarts: 50/hour\n[2026-12-09T12:36:27.271Z] Bridge script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\bridge.js\n[2026-12-09T12:36:27.273Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-09T12:36:27.275Z] Another watchdog instance is running (lock file held). Exiting."
   },
@@ -7628,7 +7555,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-09T12:39:29.533Z",
+      "lastCheck": "2026-12-09T12:40:29.027Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7637,18 +7564,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-09T12:39:29.533Z",
+      "lastCheck": "2026-12-09T12:40:29.027Z",
       "downSince": "2026-12-09T09:08:59.569Z",
-      "downDuration": 12629964,
+      "downDuration": 12689458,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-09T12:39:29.533Z",
+      "lastCheck": "2026-12-09T12:40:29.027Z",
       "downSince": "2026-12-09T09:08:59.569Z",
-      "downDuration": 12629964,
+      "downDuration": 12689458,
       "alert": true
     }
   ],
@@ -7700,18 +7627,6 @@
         "url": "https://jira.secext.samsung.net/browse/THAME-18656",
         "updated": "2026-12-09T20:29:39.000+0900",
         "statusChangedAt": "2026-12-09T20:29:02.459+0900"
-      },
-      {
-        "key": "IDME-11935",
-        "summary": "[SEIN] Order stuck error",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/IDME-11935",
-        "updated": "2026-12-09T20:13:49.000+0900",
-        "statusChangedAt": "2026-12-09T20:13:44.032+0900"
       },
       {
         "key": "PME-14426",
@@ -7779,19 +7694,19 @@
     "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 6,
+      "zero": 5,
       "actionable": 1,
       "blocked": 0,
       "queued": 0
     }
   },
   "worklogTotals": {
-    "todayHours": 8.25,
-    "weekHours": 20.33,
+    "todayHours": 8.83,
+    "weekHours": 20.92,
     "dailyHours": [
       4.08,
       8,
-      8.25,
+      8.83,
       0,
       0,
       0,
@@ -7811,9 +7726,9 @@
   },
   "tempoApproval": {
     "status": "open",
-    "workedHours": 34,
+    "workedHours": 34.58,
     "requiredHours": 168,
-    "deficitHours": 134,
+    "deficitHours": 133.42,
     "periodStart": "2026-12-01",
     "periodEnd": "2026-12-31"
   },
@@ -7836,7 +7751,7 @@
   "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: 1.33h on GMT-24342, 1.5h on TWME-7566, 0.33h on HKHME-6916, 0.33h on SPHME-14265, 0.42h on VNME-30912, 0.42h on THAME-18634, 1.17h on HKHME-6924, 0.75h on TWME-7564, 0.75h on NPSM-93960, 1h on SAM-26569\nToday: THAME-18656, IDME-11935, PME-14426, GMT-24659, GMT-24196\nBlockers: none"
+    "standupText": "Yesterday: 1.33h on GMT-24342, 1.5h on TWME-7566, 0.33h on HKHME-6916, 0.33h on SPHME-14265, 0.42h on VNME-30912, 0.42h on THAME-18634, 1.17h on HKHME-6924, 0.75h on TWME-7564, 0.75h on NPSM-93960, 1h on SAM-26569\nToday: THAME-18656, PME-14426, GMT-24659, GMT-24196, RT-722599\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
