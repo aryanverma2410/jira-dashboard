@@ -1,7 +1,51 @@
 {
-  "generatedAt": "2026-12-13T16:46:40.288Z",
+  "generatedAt": "2026-12-13T16:47:20.888Z",
   "totalTickets": 6,
   "tickets": [
+    {
+      "key": "GMT-24659",
+      "summary": "asia-cronjob-fail-critical sms p1 vnDotComCmsNavSyncJob FINISHED ERROR",
+      "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Global Monitoring",
+      "projectKey": "GMT",
+      "issuetype": "Issue - Global Hybris",
+      "updated": "2026-12-14T01:46:44.000+0900",
+      "created": "2026-12-04T01:43:40.000+0900",
+      "statusChangedAt": "2026-12-04T02:31:46.914+0900",
+      "assignedToMeAt": "",
+      "description": "Alert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-03T16:35:42.795Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCESS",
+      "commentsCount": 10,
+      "recentComments": [
+        {
+          "author": "Global Monitoring",
+          "date": "2026-12-14T01:46:44.832+0900",
+          "snippet": "This alert was triggered again at 2026-12-13 16:35 UTC\nAlert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-13T16:35:57.914Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCES"
+        },
+        {
+          "author": "Global Monitoring",
+          "date": "2026-12-13T01:40:49.103+0900",
+          "snippet": "This alert was triggered again at 2026-12-12 16:36 UTC\nAlert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-12T16:36:06.532Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCES"
+        }
+      ],
+      "lastCommentBy": "Global Monitoring",
+      "lastCommentSnippet": "This alert was triggered again at 2026-12-13 16:35 UTC\nAlert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-13T16:35:57.914Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCES",
+      "lastCommentDate": "2026-12-14T01:46:44.832+0900",
+      "url": "https://jira.secext.samsung.net/browse/GMT-24659",
+      "linkedTickets": [],
+      "solution": {
+        "status": "found",
+        "excerpt": "asia-cronjob-fail-critical sms p1 vnDotComCmsNavSyncJob FINISHED ERROR\r\nGenerated: 2026-12-08T10:30:00+05:30\r\n\r\nIssue:\r\n\r\nThe vnDotComCmsNavSyncJob cronjob on the Vietnam SMS (sms p1) environment is repeatedly finishing with ERROR status. Global Monitoring has raised this as a P1 critical alert. The alert has triggered at least 4 times since December 3, 2026 (timestamps: Dec 3 16:35 UTC, Dec 6 16:35 UTC, Dec 7 05:55 UTC, Dec 7 16:35 UTC), indicating a recurring failure at approximately 12-hour intervals matching the cronjob schedule. The cronjob is not aborting -- it runs to completion but returns ERROR as the result, meaning the job logic encounters a controlled error condition and exits gracefully rather than crashing.\r\n\r\nRCA:\r\n\r\nThe vnDotComCmsNavSyncJob is implemented by the class TokoDotComCmsNavSyncCronJob (com.samsung.toko.tokodotcomcms.job.TokoDotComCmsNavSyncCronJob) which extends AbstractJobPerformable<TokoDotComCmsSyncCronJobModel>. The job performs the following sequence: (1) resolves the BaseStore from the cronjob storeid or catalog, (2) optionally runs a content catalog sync, (3) fetches GNB (Global Navigation Bar) navigation data from AEM via REST API, (4) cleans up old generated GNB CMS components, (5) syncs non-shop navigation components, (6) optionally syncs user header menu components, (7) runs a final content catalog sync.\r\n\r\nThe job returns PerformResult(CronJobResult.ERROR, CronJobStatus.FINISHED) at three specific error paths in the code:\r\n\r\n1. Content catalog sync failure: If the config property \"disable.runDotComSyncWithContentSync\" is false (the default), the job performs a content catalog sync before and after processing. If performCatalogSyncjob(catalog) returns false (indicating the sync was aborted or did not succeed), the job returns ERROR with FINISHED status. This is the most common failure path based on historical evidence.\r\n\r\n2. Missing catalog configuration: If the cronjob's catalog field is null, the job logs \"Catalog Configuration is missing\" and returns ERROR with FINISHED.\r\n\r\n3. DotComCmsImportException during AEM fetch: If the GNB response from AEM fails mandatory field validation, a DotComCmsImportException is thrown and caught, returning ERROR with ABORTED status. This path produces ABORTED, not FINISHED, so it is less likely the current cause given the ticket reports FINISHED.\r\n\r\nBased on the Jira cross-reference of 31 similar tickets, this is a well-known recurring issue. The definitive root cause was documented in PC-43365 (linked to VNME-27152): duplicate UID collision between Staged and Online content catalog versions for the Vietnam store causes the content catalog sync to fail. When the NavSync job creates new CMS components in the Staged version with UIDs that already exist in the Online version (from a previous partially-failed run), the sync operation cannot propagate the changes, causing performCatalogSyncjob to return false.\r\n\r\nThe recurrence pattern (every ~12 hours at the same timestamps) strongly suggests that the underlying data corruption -- stale ItemSyncTimestamp entries or duplicate UIDs between catalog versions -- has not been cleaned, so each scheduled run hits the same sync failure.\r\n\r\nNote: Kibana logs could not be queried in this session (Kibana MCP was not available). The root cause is inferred from code trace and 31 historical Jira tickets with confirmed resolutions. The specific error path (catalog sync failure vs AEM API failure vs missing catalog) would be confirmed by checking the cronjob log in Hybris Backoffice or Kibana for the exact error message at the failure timestamp.\r\n\r\nPossible remediation:\r\n\r\n1. Immediate: Manually rerun the vnDotComCmsNavSyncJob from Hybris Backoffice (HAC > Cron Jobs > search vnDotComCmsNavSyncJob > Start). In most historical cases (GMT-15875, GMT-19418), the job succeeds on retry, suggesting transient failures.\r\n\r\n2. If the rerun fails again: Clean up stale ItemSyncTimestamp entries between Staged and Online catalog versions for the VN content catalog, following the PC-43365 approach. Run FlexibleSearch to identify CMSNavigationNode and CMSLinkEnhancedComponent items with duplicate UIDs across catalog versions, then remove the corresponding ItemSyncTimestamp records via ImpEx.\r\n\r\n3. If the failure is due to AEM API connectivity: Check the AEM endpoint health for the Vietnam site (site URL resolved by LanguageToSiteURLMappingUtil.resolveAEMSiteURLUsingLangISO for Vietnamese language). The GNB API URL is constructed from the config property \"aem.api.navigation.rest.url.{version}\" -- verify the AEM endpoint is reachable and returning valid GNB JSON.\r\n\r\n4. Preventive: Consider setting the config property \"disable.runDotComSyncWithContentSync\" to true for the VN store, which would skip the content catalog sync step (the most common failure point) and allow the navigation component updates to proceed independently. The final sync can be run as a separate scheduled job.\r\n\r\n5. Check whether a recent SMS deployment (SAM-17579, SAM-16780 patterns) coincided with the first failure on Dec 3, as deployment-related cronjob failures have been observed historically.\r\n\r\nReferences:\r\n- PC-43365: Fixed duplicate UID collision by removing ItemSyncTimestamp entries\r\n- VNME-27152: Original issue with vnDotComCmsNavSyncJob not completing\r\n- GMT-19418: Same ticket pattern, resolved by retry\r\n- GMT-15875: Same ticket pattern, resolved by retry\r\n- Code: custom/toko/tokodotcomcms/src/com/samsung/toko/tokodotcomcms/job/TokoDotComCmsNavSyncCronJob.java",
+        "sections": {
+          "issue": "The vnDotComCmsNavSyncJob cronjob on the Vietnam SMS (sms p1) environment is repeatedly finishing with ERROR status. Global Monitoring has raised this as a P1 critical alert. The alert has triggered at least 4 times since December 3, 2026 (timestamps: Dec 3 16:35 UTC, Dec 6 16:35 UTC, Dec 7 05:55 UTC, Dec 7 16:35 UTC), indicating a recurring failure at approximately 12-hour intervals matching the cronjob schedule. The cronjob is not aborting -- it runs to completion but returns ERROR as the result, meaning the job logic encounters a controlled error condition and exits gracefully rather than crashing.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-08T06:11:38.130Z"
+      }
+    },
     {
       "key": "NZHME-11558",
       "summary": "Healthcheck order stuck ",
@@ -53,50 +97,6 @@
         },
         "source": "RCA MD",
         "foundAt": "2026-12-13T09:50:14.982Z"
-      }
-    },
-    {
-      "key": "GMT-24659",
-      "summary": "asia-cronjob-fail-critical sms p1 vnDotComCmsNavSyncJob FINISHED ERROR",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Global Monitoring",
-      "projectKey": "GMT",
-      "issuetype": "Issue - Global Hybris",
-      "updated": "2026-12-13T01:40:49.000+0900",
-      "created": "2026-12-04T01:43:40.000+0900",
-      "statusChangedAt": "2026-12-04T02:31:46.914+0900",
-      "assignedToMeAt": "",
-      "description": "Alert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-03T16:35:42.795Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCESS",
-      "commentsCount": 9,
-      "recentComments": [
-        {
-          "author": "Global Monitoring",
-          "date": "2026-12-13T01:40:49.103+0900",
-          "snippet": "This alert was triggered again at 2026-12-12 16:36 UTC\nAlert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-12T16:36:06.532Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCES"
-        },
-        {
-          "author": "Global Monitoring",
-          "date": "2026-12-10T01:46:10.982+0900",
-          "snippet": "This alert was triggered again at 2026-12-09 16:35 UTC\nAlert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-09T16:35:44.385Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCES"
-        }
-      ],
-      "lastCommentBy": "Global Monitoring",
-      "lastCommentSnippet": "This alert was triggered again at 2026-12-12 16:36 UTC\nAlert triggered: ccv2-cronjob-fail-critical sms p1 \ncjcode: vnDotComCmsNavSyncJob \nStatus: FINISHED \nResult: ERROR \nTimestamp:2026-12-12T16:36:06.532Z\nQuery: category:history AND (cjcode:NavSync OR cjcode:*2716RemediateJob) AND NOT result:SUCCES",
-      "lastCommentDate": "2026-12-13T01:40:49.103+0900",
-      "url": "https://jira.secext.samsung.net/browse/GMT-24659",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "asia-cronjob-fail-critical sms p1 vnDotComCmsNavSyncJob FINISHED ERROR\r\nGenerated: 2026-12-08T10:30:00+05:30\r\n\r\nIssue:\r\n\r\nThe vnDotComCmsNavSyncJob cronjob on the Vietnam SMS (sms p1) environment is repeatedly finishing with ERROR status. Global Monitoring has raised this as a P1 critical alert. The alert has triggered at least 4 times since December 3, 2026 (timestamps: Dec 3 16:35 UTC, Dec 6 16:35 UTC, Dec 7 05:55 UTC, Dec 7 16:35 UTC), indicating a recurring failure at approximately 12-hour intervals matching the cronjob schedule. The cronjob is not aborting -- it runs to completion but returns ERROR as the result, meaning the job logic encounters a controlled error condition and exits gracefully rather than crashing.\r\n\r\nRCA:\r\n\r\nThe vnDotComCmsNavSyncJob is implemented by the class TokoDotComCmsNavSyncCronJob (com.samsung.toko.tokodotcomcms.job.TokoDotComCmsNavSyncCronJob) which extends AbstractJobPerformable<TokoDotComCmsSyncCronJobModel>. The job performs the following sequence: (1) resolves the BaseStore from the cronjob storeid or catalog, (2) optionally runs a content catalog sync, (3) fetches GNB (Global Navigation Bar) navigation data from AEM via REST API, (4) cleans up old generated GNB CMS components, (5) syncs non-shop navigation components, (6) optionally syncs user header menu components, (7) runs a final content catalog sync.\r\n\r\nThe job returns PerformResult(CronJobResult.ERROR, CronJobStatus.FINISHED) at three specific error paths in the code:\r\n\r\n1. Content catalog sync failure: If the config property \"disable.runDotComSyncWithContentSync\" is false (the default), the job performs a content catalog sync before and after processing. If performCatalogSyncjob(catalog) returns false (indicating the sync was aborted or did not succeed), the job returns ERROR with FINISHED status. This is the most common failure path based on historical evidence.\r\n\r\n2. Missing catalog configuration: If the cronjob's catalog field is null, the job logs \"Catalog Configuration is missing\" and returns ERROR with FINISHED.\r\n\r\n3. DotComCmsImportException during AEM fetch: If the GNB response from AEM fails mandatory field validation, a DotComCmsImportException is thrown and caught, returning ERROR with ABORTED status. This path produces ABORTED, not FINISHED, so it is less likely the current cause given the ticket reports FINISHED.\r\n\r\nBased on the Jira cross-reference of 31 similar tickets, this is a well-known recurring issue. The definitive root cause was documented in PC-43365 (linked to VNME-27152): duplicate UID collision between Staged and Online content catalog versions for the Vietnam store causes the content catalog sync to fail. When the NavSync job creates new CMS components in the Staged version with UIDs that already exist in the Online version (from a previous partially-failed run), the sync operation cannot propagate the changes, causing performCatalogSyncjob to return false.\r\n\r\nThe recurrence pattern (every ~12 hours at the same timestamps) strongly suggests that the underlying data corruption -- stale ItemSyncTimestamp entries or duplicate UIDs between catalog versions -- has not been cleaned, so each scheduled run hits the same sync failure.\r\n\r\nNote: Kibana logs could not be queried in this session (Kibana MCP was not available). The root cause is inferred from code trace and 31 historical Jira tickets with confirmed resolutions. The specific error path (catalog sync failure vs AEM API failure vs missing catalog) would be confirmed by checking the cronjob log in Hybris Backoffice or Kibana for the exact error message at the failure timestamp.\r\n\r\nPossible remediation:\r\n\r\n1. Immediate: Manually rerun the vnDotComCmsNavSyncJob from Hybris Backoffice (HAC > Cron Jobs > search vnDotComCmsNavSyncJob > Start). In most historical cases (GMT-15875, GMT-19418), the job succeeds on retry, suggesting transient failures.\r\n\r\n2. If the rerun fails again: Clean up stale ItemSyncTimestamp entries between Staged and Online catalog versions for the VN content catalog, following the PC-43365 approach. Run FlexibleSearch to identify CMSNavigationNode and CMSLinkEnhancedComponent items with duplicate UIDs across catalog versions, then remove the corresponding ItemSyncTimestamp records via ImpEx.\r\n\r\n3. If the failure is due to AEM API connectivity: Check the AEM endpoint health for the Vietnam site (site URL resolved by LanguageToSiteURLMappingUtil.resolveAEMSiteURLUsingLangISO for Vietnamese language). The GNB API URL is constructed from the config property \"aem.api.navigation.rest.url.{version}\" -- verify the AEM endpoint is reachable and returning valid GNB JSON.\r\n\r\n4. Preventive: Consider setting the config property \"disable.runDotComSyncWithContentSync\" to true for the VN store, which would skip the content catalog sync step (the most common failure point) and allow the navigation component updates to proceed independently. The final sync can be run as a separate scheduled job.\r\n\r\n5. Check whether a recent SMS deployment (SAM-17579, SAM-16780 patterns) coincided with the first failure on Dec 3, as deployment-related cronjob failures have been observed historically.\r\n\r\nReferences:\r\n- PC-43365: Fixed duplicate UID collision by removing ItemSyncTimestamp entries\r\n- VNME-27152: Original issue with vnDotComCmsNavSyncJob not completing\r\n- GMT-19418: Same ticket pattern, resolved by retry\r\n- GMT-15875: Same ticket pattern, resolved by retry\r\n- Code: custom/toko/tokodotcomcms/src/com/samsung/toko/tokodotcomcms/job/TokoDotComCmsNavSyncCronJob.java",
-        "sections": {
-          "issue": "The vnDotComCmsNavSyncJob cronjob on the Vietnam SMS (sms p1) environment is repeatedly finishing with ERROR status. Global Monitoring has raised this as a P1 critical alert. The alert has triggered at least 4 times since December 3, 2026 (timestamps: Dec 3 16:35 UTC, Dec 6 16:35 UTC, Dec 7 05:55 UTC, Dec 7 16:35 UTC), indicating a recurring failure at approximately 12-hour intervals matching the cronjob schedule. The cronjob is not aborting -- it runs to completion but returns ERROR as the result, meaning the job logic encounters a controlled error condition and exits gracefully rather than crashing.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-12-08T06:11:38.130Z"
       }
     },
     {
@@ -443,7 +443,7 @@
       }
     ],
     "pid": 1648,
-    "uptime": 15444,
+    "uptime": 15484,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
@@ -7605,7 +7605,7 @@
     "watchdog": {
       "alive": true,
       "lastWrite": "2026-12-13T16:46:27.310Z",
-      "ageMs": 14049
+      "ageMs": 54646
     },
     "watchdogLogTail": "[2026-12-13T16:46:27.057Z] ==========================================\n[2026-12-13T16:46:27.192Z] === Watchdog Started (v2 — no PowerShell) ===\n[2026-12-13T16:46:27.281Z] ==========================================\n[2026-12-13T16:46:27.286Z] PID: 19656\n[2026-12-13T16:46:27.290Z] Check interval: 15000ms\n[2026-12-13T16:46:27.294Z] Stale threshold: 30000ms\n[2026-12-13T16:46:27.297Z] Max restarts: 50/hour\n[2026-12-13T16:46:27.300Z] Bridge script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\bridge.js\n[2026-12-13T16:46:27.303Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-13T16:46:27.307Z] Another watchdog instance is running (lock file held). Exiting."
   },
@@ -7676,6 +7676,18 @@
   "actionItems": {
     "zero": [
       {
+        "key": "GMT-24659",
+        "summary": "asia-cronjob-fail-critical sms p1 vnDotComCmsNavSyncJob FINISHED ERROR",
+        "priority": "None",
+        "status": "In Progress",
+        "category": "zero",
+        "reason": "",
+        "whatToDo": "Investigate or continue work",
+        "url": "https://jira.secext.samsung.net/browse/GMT-24659",
+        "updated": "2026-12-14T01:46:44.000+0900",
+        "statusChangedAt": "2026-12-04T02:31:46.914+0900"
+      },
+      {
         "key": "NZHME-11558",
         "summary": "Healthcheck order stuck ",
         "priority": "None",
@@ -7686,18 +7698,6 @@
         "url": "https://jira.secext.samsung.net/browse/NZHME-11558",
         "updated": "2026-12-13T18:48:57.000+0900",
         "statusChangedAt": "2026-12-08T20:01:14.256+0900"
-      },
-      {
-        "key": "GMT-24659",
-        "summary": "asia-cronjob-fail-critical sms p1 vnDotComCmsNavSyncJob FINISHED ERROR",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/GMT-24659",
-        "updated": "2026-12-13T01:40:49.000+0900",
-        "statusChangedAt": "2026-12-04T02:31:46.914+0900"
       },
       {
         "key": "JPME-2348",
@@ -7807,69 +7807,10 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": {
-    "byTicket": [
-      {
-        "key": "NZHME-11558",
-        "slaName": "Maintenance Response (GMT+12)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 85725,
-        "targetDate": "2026-12-09T10:49:59.767000001Z"
-      },
-      {
-        "key": "NZHME-11558",
-        "slaName": "Maintenance Resolution (GMT+12)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2320358,
-        "targetDate": "2027-01-21T13:19:17.801000031Z"
-      },
-      {
-        "key": "GMT-24659",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 83513,
-        "targetDate": "2026-12-04T16:43:40.013000001Z"
-      },
-      {
-        "key": "GMT-24659",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "EXCEED",
-        "remainingDuration": "",
-        "targetDate": "2026-12-10T16:43:40.013000005Z"
-      },
-      {
-        "key": "JPME-2348",
-        "slaName": "Maintenance Response (GMT+9)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86113,
-        "targetDate": "2026-12-04T12:11:35.072000001Z"
-      },
-      {
-        "key": "JPME-2348",
-        "slaName": "Maintenance Resolution (GMT+9)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 179020,
-        "targetDate": "2026-12-11T14:18:19.575000006Z"
-      },
-      {
-        "key": "GMT-24196",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86166,
-        "targetDate": "2026-11-26T06:17:57.672000001Z"
-      },
-      {
-        "key": "GMT-24196",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 301700,
-        "targetDate": "2026-12-17T06:18:20.657000015Z"
-      }
-    ]
-  },
+  "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: no worklogs\nToday: NZHME-11558, GMT-24659, JPME-2348, GMT-24196, RT-722599\nBlockers: none"
+    "standupText": "Yesterday: no worklogs\nToday: GMT-24659, NZHME-11558, JPME-2348, GMT-24196, RT-722599\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
