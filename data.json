@@ -1,7 +1,51 @@
 {
-  "generatedAt": "2026-12-13T09:39:42.032Z",
+  "generatedAt": "2026-12-13T09:40:22.104Z",
   "totalTickets": 8,
   "tickets": [
+    {
+      "key": "PME-14426",
+      "summary": "[SEPCO] Pending Orders Need to Push Cancelled Status Dec 9 Part 2",
+      "status": "In Progress",
+      "statusCategory": "In Progress",
+      "priority": "None",
+      "project": "Philippines Maintenance & Enhancements",
+      "projectKey": "PME",
+      "issuetype": "Maintenance Request",
+      "updated": "2026-12-13T18:40:13.000+0900",
+      "created": "2026-12-09T18:25:15.000+0900",
+      "statusChangedAt": "2026-12-09T18:54:51.382+0900",
+      "assignedToMeAt": "",
+      "description": "Hi Team,\nCould you please help cancel these orders in Hybris?\n\n \n|Order nr.|\n|2612042EQ3FE94|\n\n \n\nnote: cancel without refund\n\ncc. ~@email ~@email ~@email ~@email \n\nThanks,\n\nRaymond",
+      "commentsCount": 2,
+      "recentComments": [
+        {
+          "author": "Aryan Verma",
+          "date": "2026-12-13T18:40:13.606+0900",
+          "snippet": "Hi ~@email ,\n\nOrder 2612042EQ3FE94 has been cancelled without refund.\n\n\nConsignment 2612042EQ3FE94 set to CANCELLED from SHIPPING_REQUESTED\nFinally! Order 2612042EQ3FE94 has been updated from SHIPPING_REQUESTED to CANCELLED.\n\n\nRegards\n\nAryan"
+        },
+        {
+          "author": "Raymond Acojido Inumerable",
+          "date": "2026-12-11T15:35:16.063+0900",
+          "snippet": "Hi ~@email \n\nAny update with this ticket?\n\n \n\nThanks,\n\nRaymond"
+        }
+      ],
+      "lastCommentBy": "Aryan Verma",
+      "lastCommentSnippet": "Hi ~@email ,\n\nOrder 2612042EQ3FE94 has been cancelled without refund.\n\n\nConsignment 2612042EQ3FE94 set to CANCELLED from SHIPPING_REQUESTED\nFinally! Order 2612042EQ3FE94 has been updated from SHIPPING_REQUESTED to CANCELLED.\n\n\nRegards\n\nAryan",
+      "lastCommentDate": "2026-12-13T18:40:13.606+0900",
+      "url": "https://jira.secext.samsung.net/browse/PME-14426",
+      "linkedTickets": [],
+      "solution": {
+        "status": "found",
+        "excerpt": "**Ticket**: PME-14426\r\n**Summary**: [SEPCO] Pending Orders Need to Push Cancelled Status Dec 9 Part 2\r\n**Generated**: 2026-12-09T00:00:00Z\r\n\r\n---\r\n\r\nIssue:\r\nOrder 2612042EQ3FE94 (Philippines/SEPCO region) is stuck in a pending state and the SEPCO team has requested it be cancelled without a refund. This is a recurring maintenance request from the Philippines team (reported by Raymond Inumerable) — the \"Dec 9 Part 2\" designation indicates this is a batch of orders from December 9 that need manual cancellation. Part 1 (PME-14418) has already been resolved. The order was also flagged in GMT-24857 (\"Order Stuck in Multiple State - Dec 06 to Dec 08th\") as being stuck since early December, confirming the order has been in an abnormal state for several days.\r\n\r\nRCA:\r\nThe order is stuck in a pending state and needs a manual status push to CANCELLED. This is a standard SEPCO pattern — the Philippines team regularly submits batch cancellation requests for orders that fail to progress through the normal order flow. The exact reason the order is stuck (payment failure, consignment issue, warehouse allocation failure, etc.) could not be determined because HAC authentication failed (VPN/network issue) and Kibana MCP was unavailable during this investigation. However, the remediation approach is well-established: set the order and consignment statuses to CANCELLED, restart the associated business processes to a terminal state, and ensure no refund process is triggered.\r\n\r\nThe standard cancel-without-refund Groovy script (used across multiple regions and tickets — MYME-28851, TKME-2383, PKHME-927, MHME-1451) performs the following:\r\n1. Restarts all order processes (order-process-v*, return-refund-process-v*) to \"releaseVirtualStockIfApplicable\" to release any held stock\r\n2. Sets all consignments to CANCELLED status (skipping any already COMPLETED or CANCELLED)\r\n3. Restarts consignment processes (consignment-process-v*) to \"failed\" state\r\n4. Sets the order status to CANCELLED\r\n\r\nThis approach ensures the order is cleanly cancelled without triggering a refund workflow. The processes are moved to terminal states to prevent them from looping or retrying actions on the now-cancelled order.\r\n\r\nLimitations:\r\n- HAC FlexibleSearch could not be reached (authentication failure — likely VPN or network issue). DB state of order 2612042EQ3FE94 was NOT verified. The current order status, consignment statuses, and business process states are unknown.\r\n- Kibana MCP was unavailable. No log analysis was performed. The specific error that caused the order to get stuck could not be identified.\r\n- A re-investigation with HAC access would confirm the exact order state and whether any consignment or process is in an unexpected state before running the remediation script.\r\n\r\nPossible remediation:\r\nReuse PC-53423 (Closed, REUSABLE label, approved by Vaibhav Jain / D2C Team). PC-53423 contains the standard cancel-without-refund Groovy script that has been used successfully across multiple regions.\r\n\r\nSteps:\r\n1. Copy the script from PC-53423 (or use the existing script-MYME-28851-cancel-without-refund.groovy / script-TKME-2383-cancel-without-refund.groovy as template)\r\n2. Update the order code to 2612042EQ3FE94\r\n3. Update the ITGC header to reference PC-53423(PME-14426)\r\n4. Run the script under PC-53423's ITGC window (verify ITGC validity before execution)\r\n5. The script will:\r\n   a. Restart order processes to \"releaseVirtualStockIfApplicable\"\r\n   b. Set consignments to CANCELLED\r\n   c. Restart consignment processes to \"failed\"\r\n   d. Set order status to CANCELLED\r\n6. After execution, verify via HAC that:\r\n   - Order status = CANCELLED\r\n   - All consignments = CANCELLED\r\n   - Order processes are in SUCCEEDED or FAILED state\r\n   - No refund process was triggered (check PaymentTransaction entries)\r\n\r\nNote: Before running the script, verify HAC connectivity and check the current DB state of the order. If the order has already been cancelled or resolved by another team, the script may not be needed.\r\n\r\nReferences:\r\n- PC-53423: https://jira.secext.samsung.net/browse/PC-53423\r\n- PME-14418 (Part 1, closed): https://jira.secext.samsung.net/browse/PME-14418\r\n- GMT-24857 (order stuck alert): https://jira.secext.samsung.net/browse/GMT-24857",
+        "sections": {
+          "issue": "Order 2612042EQ3FE94 (Philippines/SEPCO region) is stuck in a pending state and the SEPCO team has requested it be cancelled without a refund. This is a recurring maintenance request from the Philippines team (reported by Raymond Inumerable) — the \"Dec 9 Part 2\" designation indicates this is a batch of orders from December 9 that need manual cancellation. Part 1 (PME-14418) has already been resolved. The order was also flagged in GMT-24857 (\"Order Stuck in Multiple State - Dec 06 to Dec 08th\") as being stuck since early December, confirming the order has been in an abnormal state for several days.",
+          "rca": "",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-09T10:28:26.679Z"
+      }
+    },
     {
       "key": "VNME-31004",
       "summary": "Stuck order on Hybris _20261213",
@@ -122,45 +166,6 @@
         },
         "source": "RCA MD",
         "foundAt": "2026-12-08T06:11:38.130Z"
-      }
-    },
-    {
-      "key": "PME-14426",
-      "summary": "[SEPCO] Pending Orders Need to Push Cancelled Status Dec 9 Part 2",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "Philippines Maintenance & Enhancements",
-      "projectKey": "PME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-12-11T15:35:16.000+0900",
-      "created": "2026-12-09T18:25:15.000+0900",
-      "statusChangedAt": "2026-12-09T18:54:51.382+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team,\nCould you please help cancel these orders in Hybris?\n\n \n|Order nr.|\n|2612042EQ3FE94|\n\n \n\nnote: cancel without refund\n\ncc. ~@email ~@email ~@email ~@email \n\nThanks,\n\nRaymond",
-      "commentsCount": 1,
-      "recentComments": [
-        {
-          "author": "Raymond Acojido Inumerable",
-          "date": "2026-12-11T15:35:16.063+0900",
-          "snippet": "Hi ~@email \n\nAny update with this ticket?\n\n \n\nThanks,\n\nRaymond"
-        }
-      ],
-      "lastCommentBy": "Raymond Acojido Inumerable",
-      "lastCommentSnippet": "Hi ~@email \n\nAny update with this ticket?\n\n \n\nThanks,\n\nRaymond",
-      "lastCommentDate": "2026-12-11T15:35:16.063+0900",
-      "url": "https://jira.secext.samsung.net/browse/PME-14426",
-      "linkedTickets": [],
-      "solution": {
-        "status": "found",
-        "excerpt": "**Ticket**: PME-14426\r\n**Summary**: [SEPCO] Pending Orders Need to Push Cancelled Status Dec 9 Part 2\r\n**Generated**: 2026-12-09T00:00:00Z\r\n\r\n---\r\n\r\nIssue:\r\nOrder 2612042EQ3FE94 (Philippines/SEPCO region) is stuck in a pending state and the SEPCO team has requested it be cancelled without a refund. This is a recurring maintenance request from the Philippines team (reported by Raymond Inumerable) — the \"Dec 9 Part 2\" designation indicates this is a batch of orders from December 9 that need manual cancellation. Part 1 (PME-14418) has already been resolved. The order was also flagged in GMT-24857 (\"Order Stuck in Multiple State - Dec 06 to Dec 08th\") as being stuck since early December, confirming the order has been in an abnormal state for several days.\r\n\r\nRCA:\r\nThe order is stuck in a pending state and needs a manual status push to CANCELLED. This is a standard SEPCO pattern — the Philippines team regularly submits batch cancellation requests for orders that fail to progress through the normal order flow. The exact reason the order is stuck (payment failure, consignment issue, warehouse allocation failure, etc.) could not be determined because HAC authentication failed (VPN/network issue) and Kibana MCP was unavailable during this investigation. However, the remediation approach is well-established: set the order and consignment statuses to CANCELLED, restart the associated business processes to a terminal state, and ensure no refund process is triggered.\r\n\r\nThe standard cancel-without-refund Groovy script (used across multiple regions and tickets — MYME-28851, TKME-2383, PKHME-927, MHME-1451) performs the following:\r\n1. Restarts all order processes (order-process-v*, return-refund-process-v*) to \"releaseVirtualStockIfApplicable\" to release any held stock\r\n2. Sets all consignments to CANCELLED status (skipping any already COMPLETED or CANCELLED)\r\n3. Restarts consignment processes (consignment-process-v*) to \"failed\" state\r\n4. Sets the order status to CANCELLED\r\n\r\nThis approach ensures the order is cleanly cancelled without triggering a refund workflow. The processes are moved to terminal states to prevent them from looping or retrying actions on the now-cancelled order.\r\n\r\nLimitations:\r\n- HAC FlexibleSearch could not be reached (authentication failure — likely VPN or network issue). DB state of order 2612042EQ3FE94 was NOT verified. The current order status, consignment statuses, and business process states are unknown.\r\n- Kibana MCP was unavailable. No log analysis was performed. The specific error that caused the order to get stuck could not be identified.\r\n- A re-investigation with HAC access would confirm the exact order state and whether any consignment or process is in an unexpected state before running the remediation script.\r\n\r\nPossible remediation:\r\nReuse PC-53423 (Closed, REUSABLE label, approved by Vaibhav Jain / D2C Team). PC-53423 contains the standard cancel-without-refund Groovy script that has been used successfully across multiple regions.\r\n\r\nSteps:\r\n1. Copy the script from PC-53423 (or use the existing script-MYME-28851-cancel-without-refund.groovy / script-TKME-2383-cancel-without-refund.groovy as template)\r\n2. Update the order code to 2612042EQ3FE94\r\n3. Update the ITGC header to reference PC-53423(PME-14426)\r\n4. Run the script under PC-53423's ITGC window (verify ITGC validity before execution)\r\n5. The script will:\r\n   a. Restart order processes to \"releaseVirtualStockIfApplicable\"\r\n   b. Set consignments to CANCELLED\r\n   c. Restart consignment processes to \"failed\"\r\n   d. Set order status to CANCELLED\r\n6. After execution, verify via HAC that:\r\n   - Order status = CANCELLED\r\n   - All consignments = CANCELLED\r\n   - Order processes are in SUCCEEDED or FAILED state\r\n   - No refund process was triggered (check PaymentTransaction entries)\r\n\r\nNote: Before running the script, verify HAC connectivity and check the current DB state of the order. If the order has already been cancelled or resolved by another team, the script may not be needed.\r\n\r\nReferences:\r\n- PC-53423: https://jira.secext.samsung.net/browse/PC-53423\r\n- PME-14418 (Part 1, closed): https://jira.secext.samsung.net/browse/PME-14418\r\n- GMT-24857 (order stuck alert): https://jira.secext.samsung.net/browse/GMT-24857",
-        "sections": {
-          "issue": "Order 2612042EQ3FE94 (Philippines/SEPCO region) is stuck in a pending state and the SEPCO team has requested it be cancelled without a refund. This is a recurring maintenance request from the Philippines team (reported by Raymond Inumerable) — the \"Dec 9 Part 2\" designation indicates this is a batch of orders from December 9 that need manual cancellation. Part 1 (PME-14418) has already been resolved. The order was also flagged in GMT-24857 (\"Order Stuck in Multiple State - Dec 06 to Dec 08th\") as being stuck since early December, confirming the order has been in an abnormal state for several days.",
-          "rca": "",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-12-09T10:28:26.679Z"
       }
     },
     {
@@ -507,7 +512,7 @@
       }
     ],
     "pid": 2968,
-    "uptime": 1339,
+    "uptime": 1375,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
@@ -518,13 +523,13 @@
     "ideSessions": [
       {
         "pid": 2164,
-        "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
+        "cwd": "c:\\users\\aryan.v1",
         "ageSeconds": 0,
         "status": "running",
         "isChild": false,
-        "taskSummary": "hi",
-        "lastExchange": "hi",
-        "sessionId": "bin"
+        "taskSummary": "make a readme file that expalins what each function and each thingin dashboard does so we dont ne...",
+        "lastExchange": "make a readme file that expalins what each function and each thingin dashboard does so we dont need to iterate over all the code for all debugging isssues",
+        "sessionId": "aryan-v1"
       },
       {
         "pid": 15484,
@@ -558,13 +563,13 @@
       },
       {
         "pid": 3832,
-        "cwd": "c:\\windows",
+        "cwd": "c:\\toko\\toko6\\toko6\\core-customize\\hybris\\bin",
         "ageSeconds": 0,
         "status": "running",
         "isChild": false,
-        "taskSummary": "windows",
-        "lastExchange": null,
-        "sessionId": "windows"
+        "taskSummary": "hi",
+        "lastExchange": "hi",
+        "sessionId": "bin"
       },
       {
         "pid": 15408,
@@ -578,13 +583,13 @@
       },
       {
         "pid": 7832,
-        "cwd": "c:\\users\\aryan.v1\\.gemini\\tmp\\aryan-v1",
+        "cwd": "c:\\windows",
         "ageSeconds": 0,
         "status": "running",
         "isChild": false,
-        "taskSummary": "make a readme file that expalins what each function and each thingin dashboard does so we dont ne...",
-        "lastExchange": "make a readme file that expalins what each function and each thingin dashboard does so we dont need to iterate over all the code for all debugging isssues",
-        "sessionId": "aryan-v1-1"
+        "taskSummary": "windows",
+        "lastExchange": null,
+        "sessionId": "windows"
       },
       {
         "pid": 19180,
@@ -607,14 +612,14 @@
         "sessionId": null
       },
       {
-        "pid": 1196,
-        "cwd": "c:\\users\\aryan.v1",
+        "pid": 12900,
+        "cwd": "c:\\users\\aryan.v1\\.gemini\\tmp\\aryan-v1",
         "ageSeconds": 0,
         "status": "running",
         "isChild": false,
         "taskSummary": "make a readme file that expalins what each function and each thingin dashboard does so we dont ne...",
         "lastExchange": "make a readme file that expalins what each function and each thingin dashboard does so we dont need to iterate over all the code for all debugging isssues",
-        "sessionId": "aryan-v1"
+        "sessionId": "aryan-v1-1"
       }
     ],
     "activityLog": [
@@ -7664,7 +7669,7 @@
     "watchdog": {
       "alive": true,
       "lastWrite": "2026-12-13T09:36:27.347Z",
-      "ageMs": 196790
+      "ageMs": 236427
     },
     "watchdogLogTail": "[2026-12-13T09:36:27.186Z] ==========================================\n[2026-12-13T09:36:27.248Z] === Watchdog Started (v2 — no PowerShell) ===\n[2026-12-13T09:36:27.307Z] ==========================================\n[2026-12-13T09:36:27.313Z] PID: 3252\n[2026-12-13T09:36:27.320Z] Check interval: 15000ms\n[2026-12-13T09:36:27.324Z] Stale threshold: 30000ms\n[2026-12-13T09:36:27.328Z] Max restarts: 50/hour\n[2026-12-13T09:36:27.333Z] Bridge script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\bridge.js\n[2026-12-13T09:36:27.338Z] Dashboard script: C:\\Users\\aryan.v1\\.gemini\\tmp\\aryan-v1\\jira-dashboard-server.js\n[2026-12-13T09:36:27.343Z] Another watchdog instance is running (lock file held). Exiting."
   },
@@ -7673,7 +7678,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-13T09:39:05.761Z",
+      "lastCheck": "2026-12-13T09:40:05.527Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7682,18 +7687,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-13T09:39:05.761Z",
+      "lastCheck": "2026-12-13T09:40:05.527Z",
       "downSince": "2026-12-13T09:29:04.744Z",
-      "downDuration": 601017,
+      "downDuration": 660783,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-13T09:39:05.761Z",
+      "lastCheck": "2026-12-13T09:40:05.527Z",
       "downSince": "2026-12-13T09:36:04.837Z",
-      "downDuration": 180924,
+      "downDuration": 240690,
       "alert": false
     }
   ],
@@ -7735,6 +7740,18 @@
   "actionItems": {
     "zero": [
       {
+        "key": "PME-14426",
+        "summary": "[SEPCO] Pending Orders Need to Push Cancelled Status Dec 9 Part 2",
+        "priority": "None",
+        "status": "In Progress",
+        "category": "zero",
+        "reason": "",
+        "whatToDo": "Investigate or continue work",
+        "url": "https://jira.secext.samsung.net/browse/PME-14426",
+        "updated": "2026-12-13T18:40:13.000+0900",
+        "statusChangedAt": "2026-12-09T18:54:51.382+0900"
+      },
+      {
         "key": "VNME-31004",
         "summary": "Stuck order on Hybris _20261213",
         "priority": "None",
@@ -7769,18 +7786,6 @@
         "url": "https://jira.secext.samsung.net/browse/GMT-24659",
         "updated": "2026-12-13T01:40:49.000+0900",
         "statusChangedAt": "2026-12-04T02:31:46.914+0900"
-      },
-      {
-        "key": "PME-14426",
-        "summary": "[SEPCO] Pending Orders Need to Push Cancelled Status Dec 9 Part 2",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/PME-14426",
-        "updated": "2026-12-11T15:35:16.000+0900",
-        "statusChangedAt": "2026-12-09T18:54:51.382+0900"
       },
       {
         "key": "JPME-2348",
@@ -7893,7 +7898,7 @@
   "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
-    "standupText": "Yesterday: no worklogs\nToday: VNME-31004, SPHME-14295, GMT-24659, PME-14426, JPME-2348\nBlockers: none"
+    "standupText": "Yesterday: no worklogs\nToday: PME-14426, VNME-31004, SPHME-14295, GMT-24659, JPME-2348\nBlockers: none"
   },
   "autologinConfig": {
     "login_time": "08:15",
