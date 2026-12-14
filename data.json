@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-14T12:21:22.262Z",
-  "totalTickets": 11,
+  "generatedAt": "2026-12-14T12:22:00.813Z",
+  "totalTickets": 10,
   "tickets": [
     {
       "key": "VNME-31013",
@@ -229,59 +229,6 @@
         },
         "source": "RCA MD",
         "foundAt": "2026-12-08T06:11:38.130Z"
-      }
-    },
-    {
-      "key": "NZHME-11558",
-      "summary": "Healthcheck order stuck ",
-      "status": "In Progress",
-      "statusCategory": "In Progress",
-      "priority": "None",
-      "project": "New Zealand Maintenance & Enhancements",
-      "projectKey": "NZHME",
-      "issuetype": "Maintenance Request",
-      "updated": "2026-12-13T18:48:57.000+0900",
-      "created": "2026-12-08T19:49:39.000+0900",
-      "statusChangedAt": "2026-12-08T20:01:14.256+0900",
-      "assignedToMeAt": "",
-      "description": "Hi Team ,\n\nBelow Orders are stuck\n|Order|Creation_Date|Status|\n|NZ261208-04325056|2026/12/08|WAITING_FOR_SEND_FINANCIAL|\n|NZ261209-04636417|2026/12/09|WAIT_FRAUD_MANUAL_CHECK|\n|NZ261210-04945785|2026/12/09|CHECKED_INVALID|\n\n \n \nThanks",
-      "commentsCount": 2,
-      "recentComments": [
-        {
-          "author": "Aryan Verma",
-          "date": "2026-12-13T18:48:43.152+0900",
-          "snippet": "Hi Team,\n\nOrder NZ261208-04325056 was retriggered from sendFinancialUpdate and failed again at the same action due to a missing promotion on the promotion result\n\nError executing ActionNode with ID sendFinancialUpdate: Cannot invoke \"de.hybris.platform.promotions.model.AbstractPromotionModel.getCode"
-        },
-        {
-          "author": "Devashray Kumar",
-          "date": "2026-12-09T20:49:05.653+0900",
-          "snippet": "HI ~@email ,\n\nFor Order NZ261208-04325056. Promotion is missing ,Kindly reconfirm this promotions\n\n!image-2026-12-09-17-18-42-536.png|width=542,height=387!\n\nError executing ActionNode with ID sendFinancialUpdate: Cannot invoke \"de.hybris.platform.promotions.model.AbstractPromotionModel.getCode()\" be"
-        }
-      ],
-      "lastCommentBy": "Aryan Verma",
-      "lastCommentSnippet": "Hi Team,\n\nOrder NZ261208-04325056 was retriggered from sendFinancialUpdate and failed again at the same action due to a missing promotion on the promotion result\n\nError executing ActionNode with ID sendFinancialUpdate: Cannot invoke \"de.hybris.platform.promotions.model.AbstractPromotionModel.getCode",
-      "lastCommentDate": "2026-12-13T18:48:43.152+0900",
-      "url": "https://jira.secext.samsung.net/browse/NZHME-11558",
-      "linkedTickets": [
-        {
-          "key": "NZHME-11503",
-          "summary": "Healthcheck order stuck ",
-          "status": "Launch Verification",
-          "statusCategory": "Done",
-          "relation": "clones",
-          "assignee": null
-        }
-      ],
-      "solution": {
-        "status": "found",
-        "excerpt": "Healthcheck order stuck - 3 orders (NZ261208-04325056, NZ261209-04636417, NZ261210-04945785)\nGenerated: 2026-12-14T00:00:00Z\n\nHi [~devashray.k@samsung.com] ,\n\nThree orders on this ticket, and they are three separate failures, not one.\n\n1. NZ261208-04325056 - stuck at sendFinancialUpdate with a null promotion\n\nThe order process is looping on the initial financial update action. Every attempt throws the same exception:\n\nCannot invoke \"de.hybris.platform.promotions.model.AbstractPromotionModel.getCode()\" because the return value of \"de.hybris.platform.promotions.model.PromotionResultModel.getPromotion()\" is null\n\nThis is deterministic, so every retry fails the same way and the order never moves past WAITING_FOR_SEND_FINANCIAL.\n\nWhere it comes from. The action sendFinancialUpdate is bound to SendInitialFinancialUpdateAction, which calls tokoConsignmentFinancialsServiceImpl.sendInitialFinancialUpdate. That path builds the NERP financial document, and while building it NerpFiInitiateMessageTransformation.isSetAssingmentNERPConditionNR takes the first promotion result on the order and calls getPromotion().getCode() at line 480 with no null guard. Line 503 carries the same call. If that first promotion result has no promotion attached, the whole action throws.\n\nWhy the promotion result has no promotion. At order capture on 2026-12-08 the promotion engine logged this six times between 00:25:30 and 00:28:08:\n\nCannot get promotion for AbstractRuleActionRAO: DiscountRAO@... No rule found for code: NZ_B2C_WEB_MX_03DEC26_22DEC26_DISCOUNT_NZHME11497-XMAS-S26FE-CASE\n\nThe engine produced the discount for that rule, but the rule could not be resolved back from the promotion module when the result was persisted. The promotion result rows were saved with a null promotion reference. That rule is the Christmas sale campaign tracked under NZHME-11497, which is still at L.V. Approval, so the rule was in a transient state when this order was placed.\n\nThe retrigger on 13 December re-entered sendFinancialUpdate and hit the identical exception, which is expected. The null reference sits on the order data, so no amount of retrying clears it.\n\nFix. Delete the orphaned promotion result rows on this order where the promotion is null, then restart the process at sendFinancialUpdate. This is the same cluster C3 pattern already approved under PC-58346, which handles exactly this case - orphaned promotion cleanup followed by a guarded restart of sendFinancialUpdate. No new remediation design is needed.\n\n2. NZ261209-04636417 - waiting for manual fraud check\n\nThis one is not a technical failure. FraudCheckOrderInternalAction ran and the fraud service returned NOK on 2026-12-11 03:18:56, so the order went to manual review. The process is healthy and the order is waiting on a decision.\n\nNothing in the logs indicates an error on this order. The warnings around it are stock and region lookups that do not block the process.\n\nThe decision belongs to the fraud team. Release the order and it continues, reject it and it is cancelled. There is no script fix for this one.\n\n3. NZ261210-04945785 - CHECKED_INVALID\n\nCheckOrderAction returned NOK on 2026-12-09 23:35:27 and set the order to CHECKED_INVALID. The order has no consignment, and it can no longer be cancelled from the storefront because CHECKED_INVALID is a forbidden state for cancellation.\n\nCheckOrderAction invalidates an order when the order check service returns false, or when the order total and entries are not positive. The check service logs a warning for each of its failure branches, and none of those warnings exist for this order, so the exact predicate cannot be pinned from logs alone. The order is a vitality_aia site order paid with AfterPay.\n\nI cannot confirm the failing check without reading the process task log on production, and the production HAC login was rejected with the stored credentials during this investigation. I can pin it with the task log and the process error parameters once I have working credentials.\n\nPractically the order is dead. It never got a consignment, it never reached financial posting, and it is blocked from cancellation. The disposition is to cancel it through the back office or an ops script and have the customer place a new order, unless the failed check turns out to be a correctable data issue.\n\nTwo things to note on the ticket as a whole.\n\nThe production HAC credentials in the local scripts are no longer valid, so I could not verify order status, process state, or the promotion result rows directly. Everything above comes from Kibana logs and the deployed code. The orphaned promotion result rows on NZ261208-04325056 still need to be confirmed in the database before the cleanup runs.\n\nThe underlying defect is the missing null guard at NerpFiInitiateMessageTransformation lines 480 and 503. A promotion result with no promotion should not be able to freeze an order process, and that is worth raising as a hardening change.\n\nRegards\n\nAryan\n\n## Remediation\n\n### NZ261208-04325056\nReuse PC-58346 (Approved-ES, REUSABLE) cluster C3 pattern:\n1. Delete PromotionResult rows on the order where {promotion} IS NULL.\n2. Restart order process at node sendFinancialUpdate.\n3. Guard: do not restart if the order/consignment already carries a GERP financial number.\nAwaiting user confirmation before scripting.\n\n### NZ261209-04636417\nNo script. Fraud team decision required.\n\n### NZ261210-04945785\nCancel the order via back office / ops script. Exact failing predicate requires ProcessTaskLog + BusinessProcessParameter read on PROD.\n\n## Open items\n- PROD HAC credentials rejected (admin.aryan.v1, hac-direct.cjs / order-error-check.cjs -> login_error=1). DB state unverified.\n- Optional hardening: null-guard at NerpFiInitiateMessageTransformation.java:480 and :503.\n\n## Remediation Result (2026-12-14 11:17-11:34)\n\nScript: script-NZHME-11558-orphan-promo-remediation.groovy\nITGC: //NOTE ITGC_JIRA:PC-58346(NZHME-11558)\nExecuted on SMS PROD (samsungel3-p1) via hac-groovy-sms.cjs, commit=false then commit=true.\n\nBefore: 2 orphaned PromotionResult rows (79439819903893 on root order 10125393264685, 79483327714197 on version 10126835089453), process ERROR at sendFinancialUpdate, order WAITING_FOR_SEND_FINANCIAL_CANCELLING.\n\nAfter: orphans 0; sendFinancialUpdate OK 11:17:17; FI parked document CREATED (gerpFinancialNumber not yet written back); process ran refund path (waitForAsyncRefundResult OK, sendRefundNotification OK 11:33:59); order CANCELLED on both versions 11:33:11; REFUND_FOLLOW_ON NZD 184.00 at 11:33:12; sendOrderRefundEmailProcess SUCCEEDED.\n\nNote: restarting at sendFinancialUpdate bypassed isCancelledBeforeFinancialUpdateV1, so the process ran the fulfilment branch (isFulfilmentRequired YES, splitOrder OK, no consignments created due to zero quantities) before the cancellation/refund path completed. End state is correct.\n\nResidual: order process row shows state FAILED with endMessage \"Order failed.\" although the last logged action (sendRefundNotification) returned OK and the order reached CANCELLED. Cosmetic only; no consignment, no further financial posting expected.\n\nOrders 2 and 3 unchanged by this remediation.",
-        "sections": {
-          "issue": "",
-          "rca": "Healthcheck order stuck - 3 orders (NZ261208-04325056, NZ261209-04636417, NZ261210-04945785)\nGenerated: 2026-12-14T00:00:00Z\n\nHi [~devashray.k@samsung.com] ,\n\nThree orders on this ticket, and they are three separate failures, not one.\n\n1. NZ261208-04325056 - stuck at sendFinancialUpdate with a null promotion\n\nThe order process is looping on the initial financial update action. Every attempt throws the same exception:\n\nCannot invoke \"de.hybris.platform.promotions.model.AbstractPromotionModel.getCode()\" because the return value of \"de.hybris.platform.promotions.model.PromotionResultModel.getPromotion()\" is null\n\nThis is deterministic, so every retry fails the same way and the order never moves past WAITING_FOR_SEND_FINANCIAL.\n\nWhere it comes from. The action sendFinancialUpdate is bound to SendInitialFinancialUpdateAction, which calls tokoConsignmentFinancialsServiceImpl.sendInitialFinancialUpdate. That path builds the NERP financial document, and while building it NerpFiInitiateMessageTransformation.isSetAssingmentNERPConditionNR takes the first promotion result on the order and calls getPromotion().getCode() at line 480 with no null guard. Line 503 carries the same call. If that first promotion result has no promotion attached, the whole action throws.\n\nWhy the promotion result has no promotion. At order capture on 2026-12-08 the promotion engine logged this six times between 00:25:30 and 00:28:08:\n\nCannot get promotion for AbstractRuleActionRAO: DiscountRAO@... No rule found for code: NZ_B2C_WEB_MX_03DEC26_22DEC26_DISCOUNT_NZHME11497-XMAS-S26FE-CASE\n\nThe engine produced the discount for that rule, but the rule could not be resolved back from the promotion module when the result was persisted. The promotion result rows were saved with a null promotion reference. That rule is the Christmas sale campaign tracked under NZHME-11497, which is still at L.V. Approval, so the rule was in a transient state when this order was placed.\n\nThe retrigger on 13 December re-entered sendFinancialUpdate and hit the identical exception, which is expected. The null reference sits on the order data, so no amount of retrying clears it.\n\nFix. Delete the orphaned promotion result rows on this order where the promotion is null, then restart the process at sendFinancialUpdate. This is the same cluster C3 pattern already approved under PC-58346, which handles exactly this case - orphaned promotion cleanup followed by a guarded restart of sendFinancialUpdate. No new remediation design is needed.\n\n2. NZ261209-04636417 - waiting for manual fraud check\n\nThis one is not a technical failure. FraudCheckOrderInternalAction ran and the fraud service returned NOK on 2026-12-11 03:18:56, so the order went to manual review. The process is healthy and the order is waiting on a decision.\n\nNothing in the logs indicates an error on this order. The warnings around it are stock and region lookups that do not block the process.\n\nThe decision belongs to the fraud team. Release the order and it continues, reject it and it is cancelled. There is no script fix for this one.\n\n3. NZ261210-04945785 - CHECKED_INVALID\n\nCheckOrderAction returned NOK on 2026-12-09 23:35:27 and set the order to CHECKED_INVALID. The order has no consignment, and it can no longer be cancelled from the storefront because CHECKED_INVALID is a forbidden state for cancellation.\n\nCheckOrderAction invalidates an order when the order check service returns false, or when the order total and entries are not positive. The check service logs a warning for each of its failure branches, and none of those warnings exist for this order, so the exact predicate cannot be pinned from logs alone. The order is a vitality_aia site order paid with AfterPay.\n\nI cannot confirm the failing check without reading the process task log on production, and the production HAC login was rejected with the stored credentials during this investigation. I can pin it with the task log and the process error parameters once I have working credentials.\n\nPractically the order is dead. It never got a consignment, it never reached financial posting, and it is blocked from cancellation. The disposition is to cancel it through the back office or an ops script and have the customer place a new order, unless the failed check turns out to be a correctable data issue.\n\nTwo things to note on the ticket as a whole.\n\nThe production HAC credentials in the local scripts are no longer valid, so I could not verify order status, process state, or the promotion result rows directly. Everything above comes from Kibana logs and the deployed code. The orphaned promotion result rows on NZ261208-04325056 still need to be confirmed in the database before the cleanup runs.\n\nThe underlying defect is the missing null guard at NerpFiInitiateMessageTransformation lines 480 and 503. A promotion result with no promotion should not be able to freeze an order process, and that is worth raising as a hardening change.\n\nRegards\n\nAryan\n\n## Remediation\n\n### NZ261208-04325056\nReuse PC-58346 (Approved-ES, REUSABLE) cluster C3 pattern:\n1. Delete PromotionResult rows on the order where {promotion} IS NULL.\n2. Restart order process at node sendFinancialUpdate.\n3. Guard: do not restart if the order/consignment already carries a GERP financial number.\nAwaiting user confirmation before scripting.\n\n### NZ261209-04636417\nNo script. Fraud team decision required.\n\n### NZ261210-04945785\nCancel the order via back office / ops script. Exact failing predicate requires ProcessTaskLog + BusinessProcessParameter read on PROD.\n\n## Open items\n- PROD HAC credentials rejected (admin.aryan.v1, hac-direct.cjs / order-error-check.cjs -> login_error=1). DB state unverified.\n- Optional hardening: null-guard at NerpFiInitiateMessageTransformation.java:480 and :503.\n\n## Remediation Result (2026-12-14 11:17-11:34)\n\nScript: script-NZHME-11558-orphan-promo-remediation.groovy\nITGC: //NOTE ITGC_JIRA:PC-58346(NZHME-11558)\nExecuted on SMS PROD (samsungel3-p1) via hac-groovy-sms.cjs, commit=false then commit=true.\n\nBefore: 2 orphaned PromotionResult rows (79439819903893 on root order 10125393264685, 79483327714197 on version 10126835089453), process ERROR at sendFinancialUpdate, order WAITING_FOR_SEND_FINANCIAL_CANCELLING.\n\nAfter: orphans 0; sendFinancialUpdate OK 11:17:17; FI parked document CREATED (gerpFinancialNumber not yet written back); process ran refund path (waitForAsyncRefundResult OK, sendRefundNotification OK 11:33:59); order CANCELLED on both versions 11:33:11; REFUND_FOLLOW_ON NZD 184.00 at 11:33:12; sendOrderRefundEmailProcess SUCCEEDED.\n\nNote: restarting at sendFinancialUpdate bypassed isCancelledBeforeFinancialUpdateV1, so the process ran the fulfilment branch (isFulfilmentRequired YES, splitOrder OK, no consignments created due to zero quantities) before the cancellation/refund path completed. End state is correct.\n\nResidual: order process row shows state FAILED with endMessage \"Order failed.\" although the last logged action (sendRefundNotification) returned OK and the order reached CANCELLED. Cosmetic only; no consignment, no further financial posting expected.\n\nOrders 2 and 3 unchanged by this remediation.",
-          "remediation": ""
-        },
-        "source": "RCA MD",
-        "foundAt": "2026-12-14T11:37:12.100Z"
       }
     },
     {
@@ -628,7 +575,7 @@
       }
     ],
     "pid": 15572,
-    "uptime": 23379,
+    "uptime": 23417,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
@@ -7880,7 +7827,7 @@
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-12-14T08:08:40.464Z",
-      "ageMs": 15163410
+      "ageMs": 15201903
     },
     "watchdogLogTail": "[2026-12-14T06:17:21.782Z] Starting jira-dashboard-server.js...\n[2026-12-14T06:17:22.504Z] Dashboard started with PID 7316 (restart #3, 3 in last hour)\n[2026-12-14T06:27:15.803Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-12-14T06:27:17.918Z] Killed PID 7316\n[2026-12-14T06:27:22.993Z] Starting jira-dashboard-server.js...\n[2026-12-14T06:27:23.334Z] Dashboard started with PID 17592 (restart #4, 4 in last hour)\n[2026-12-14T08:08:33.549Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-12-14T08:08:35.087Z] Killed PID 17592\n[2026-12-14T08:08:40.146Z] Starting jira-dashboard-server.js...\n[2026-12-14T08:08:40.459Z] Dashboard started with PID 4052 (restart #5, 1 in last hour)"
   },
@@ -7889,7 +7836,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-14T12:20:21.571Z",
+      "lastCheck": "2026-12-14T12:21:21.692Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7898,18 +7845,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-14T12:20:21.571Z",
+      "lastCheck": "2026-12-14T12:21:21.692Z",
       "downSince": "2026-12-14T08:08:42.306Z",
-      "downDuration": 15099265,
+      "downDuration": 15159386,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-14T12:20:21.571Z",
+      "lastCheck": "2026-12-14T12:21:21.692Z",
       "downSince": "2026-12-14T08:08:42.306Z",
-      "downDuration": 15099265,
+      "downDuration": 15159386,
       "alert": true
     }
   ],
@@ -8023,18 +7970,6 @@
         "statusChangedAt": "2026-12-04T02:31:46.914+0900"
       },
       {
-        "key": "NZHME-11558",
-        "summary": "Healthcheck order stuck ",
-        "priority": "None",
-        "status": "In Progress",
-        "category": "zero",
-        "reason": "",
-        "whatToDo": "Investigate or continue work",
-        "url": "https://jira.secext.samsung.net/browse/NZHME-11558",
-        "updated": "2026-12-13T18:48:57.000+0900",
-        "statusChangedAt": "2026-12-08T20:01:14.256+0900"
-      },
-      {
         "key": "JPME-2348",
         "summary": "[Instant T/I] Refund error - JP261103-51479698,JP261103-51483000",
         "priority": "None",
@@ -8088,17 +8023,17 @@
     "blocked": [],
     "queued": [],
     "totals": {
-      "zero": 10,
+      "zero": 9,
       "actionable": 1,
       "blocked": 0,
       "queued": 0
     }
   },
   "worklogTotals": {
-    "todayHours": 1,
-    "weekHours": 1,
+    "todayHours": 1.75,
+    "weekHours": 1.75,
     "dailyHours": [
-      1,
+      1.75,
       0,
       0,
       0,
@@ -8120,9 +8055,9 @@
   },
   "tempoApproval": {
     "status": "open",
-    "workedHours": 55.83,
+    "workedHours": 56.58,
     "requiredHours": 168,
-    "deficitHours": 112.17,
+    "deficitHours": 111.42,
     "periodStart": "2026-12-01",
     "periodEnd": "2026-12-31"
   },
@@ -8142,136 +8077,7 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": {
-    "byTicket": [
-      {
-        "key": "VNME-31013",
-        "slaName": "Maintenance Response (GMT+7)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86400,
-        "targetDate": "2026-12-15T09:25:06.562000001Z"
-      },
-      {
-        "key": "VNME-31013",
-        "slaName": "Maintenance Resolution (GMT+7)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2581431,
-        "targetDate": "2027-01-27T09:25:12.930000030Z"
-      },
-      {
-        "key": "AUME-21287",
-        "slaName": "Maintenance Response (GMT+10)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 85470,
-        "targetDate": "2026-12-15T06:07:26.521000001Z"
-      },
-      {
-        "key": "AUME-21287",
-        "slaName": "Maintenance Resolution (GMT+10)",
-        "slaStatus": "STILL",
-        "remainingDuration": 1273564,
-        "targetDate": "2027-01-06T06:07:26.521000015Z"
-      },
-      {
-        "key": "JPME-2348",
-        "slaName": "Maintenance Response (GMT+9)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86113,
-        "targetDate": "2026-12-04T12:11:35.072000001Z"
-      },
-      {
-        "key": "JPME-2348",
-        "slaName": "Maintenance Resolution (GMT+9)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 179020,
-        "targetDate": "2026-12-11T14:18:19.575000006Z"
-      },
-      {
-        "key": "GMT-24659",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 83513,
-        "targetDate": "2026-12-04T16:43:40.013000001Z"
-      },
-      {
-        "key": "GMT-24659",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "EXCEED",
-        "remainingDuration": "",
-        "targetDate": "2026-12-10T16:43:40.013000005Z"
-      },
-      {
-        "key": "NZHME-11558",
-        "slaName": "Maintenance Response (GMT+12)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 85725,
-        "targetDate": "2026-12-09T10:49:59.767000001Z"
-      },
-      {
-        "key": "NZHME-11558",
-        "slaName": "Maintenance Resolution (GMT+12)",
-        "slaStatus": "STILL",
-        "remainingDuration": 2249876,
-        "targetDate": "2027-01-21T13:19:17.801000031Z"
-      },
-      {
-        "key": "MYME-29392",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86234,
-        "targetDate": "2026-12-15T01:43:31.361000001Z"
-      },
-      {
-        "key": "MYME-29392",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 1257729,
-        "targetDate": "2027-01-06T01:43:31.361000015Z"
-      },
-      {
-        "key": "GMT-25445",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 83162,
-        "targetDate": "2026-12-15T00:38:46.997000001Z"
-      },
-      {
-        "key": "GMT-25445",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 389845,
-        "targetDate": "2026-12-21T00:38:46.997000005Z"
-      },
-      {
-        "key": "GMT-24196",
-        "slaName": "GMT Issue Response SLA(GMT+5.5)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86166,
-        "targetDate": "2026-11-26T06:17:57.672000001Z"
-      },
-      {
-        "key": "GMT-24196",
-        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
-        "slaStatus": "STILL",
-        "remainingDuration": 237418,
-        "targetDate": "2026-12-17T06:18:20.657000015Z"
-      },
-      {
-        "key": "MYME-29402",
-        "slaName": "Maintenance Response (GMT+8)",
-        "slaStatus": "SUCCESS",
-        "remainingDuration": 86043,
-        "targetDate": "2026-12-15T06:17:32.739000001Z"
-      },
-      {
-        "key": "MYME-29402",
-        "slaName": "Maintenance Resolution (GMT+8)",
-        "slaStatus": "STILL",
-        "remainingDuration": 1274171,
-        "targetDate": "2027-01-06T06:17:32.739000015Z"
-      }
-    ]
-  },
+  "slaCards": null,
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: 3h on SAM-18530, 0.75h on HKHME-6943, 0.75h on MYME-29390, 0.92h on PME-14459, 0.33h on COEC-40675, 0.75h on THAME-18676, 0.75h on TWME-7591, 0.33h on VNME-31004, 0.75h on MYME-29373, 0.67h on TWME-7580, 0.25h on PME-14426, 0.33h on NZHME-11558\nToday: VNME-31013, AUME-21287, MYME-29402, GMT-25445, MYME-29392\nBlockers: none"
