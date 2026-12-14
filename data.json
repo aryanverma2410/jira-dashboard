@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T06:27:02.244Z",
+  "generatedAt": "2026-12-14T06:27:31.951Z",
   "totalTickets": 11,
   "tickets": [
     {
@@ -24,9 +24,15 @@
       "url": "https://jira.secext.samsung.net/browse/AUME-21287",
       "linkedTickets": [],
       "solution": {
-        "status": "investigating",
-        "issueNumber": null,
-        "lockedAt": "2026-12-14T06:24:16.016Z"
+        "status": "found",
+        "excerpt": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 1",
+        "sections": {
+          "issue": "",
+          "rca": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 1",
+          "remediation": ""
+        },
+        "source": "RCA MD",
+        "foundAt": "2026-12-14T06:27:27.714Z"
       }
     },
     {
@@ -329,14 +335,14 @@
       ],
       "solution": {
         "status": "found",
-        "excerpt": "[Instant T/I] Refund error - JP261103-51479698, JP261103-51483000\r\nGenerated: 2026-12-05T08:00:00Z\r\n\r\n## Issue\r\n\r\nTwo Japan-region orders (JP261103-51479698 and JP261103-51483000) encountered refund errors during the Instant Trade-In (T/I) refund process. The ticket title indicates these are \"Instant T/I\" orders - meaning orders that used Samsung's Instant Trade-In / Instant Credit payment method, where a refund (follow-on refund) failed during the cancellation/SIT return flow.\r\n\r\nThe \"Instant T/I\" designation refers to the `tokoCancelSITReturnInstantRefundProcess` - the Hybris business process that handles instant refunds for SIT (Site Integration Test / Samsung Instant Trade-in) returns. When this process fails (returns NOK transition or throws an exception), the process enters FAILED or ERROR state, and the order is set to `REFUND_FAILED` status.\r\n\r\n## RCA\r\n\r\nThe Instant T/I refund flow works as follows:\r\n\r\n1. When an order with Trade-In entries is cancelled or has SIT returns, the `tokoCancelSITReturnInstantRefundProcess` is triggered.\r\n2. The process evaluates cancellation trigger conditions, then reaches the `tokoCancelSITReturnInstantRefund` action (bean: `tokoCancelSITReturnInstantRefundActionV2`).\r\n3. This action calls `TokoRefundShortPicksServiceImpl.processRefund()` which:\r\n   a. Calculates the total refund amount from cancelled entries and SIT return entries\r\n   b. Checks if refund is already processed (chargeback or full refund)\r\n   c. Checks if instant refund was already done via script (business manual intervention)\r\n   d. Calls `doRefund()` which delegates to `handleNonRewardOrder()` or `handlePossibleRewardTransaction()`\r\n   e. Inside `handleNonRewardOrder()`, the actual refund is executed via `getTokoPaymentService().refundFollowOn()`, which invokes the payment provider's `FollowOnRefundCommand`\r\n4. The refund result is checked: if the payment transaction entry has ERROR or REJECTED status, the order is set to `REFUND_FAILED` and the process returns NOK (leading to FAILED state).\r\n5. If an `AdapterException` (payment gateway connectivity error) or `TokoPaymentRetryException` occurs, the exception propagates up, potentially causing the process to enter ERROR state.\r\n\r\nVERIFIED: Codebase trace confirms the exact process flow and error handling paths. Process XML (v6: `tokocancel-sitreturn-instantrefund-process-v6.xml`) shows NOK transition leads to \"failed\" end state (FAILED), while exceptions lead to \"error\" end state (ERROR).\r\n\r\nSPECULATION (limitation noted): Without DB access (PROD HAC authentication failed - password changed or account locked) and Kibana access (relay timed out), the specific error for each order cannot be confirmed from logs. The following are the most probable root causes based on codebase analysis:\r\n\r\nMost likely root causes for \"Instant T/I Refund error\":\r\n\r\nA. Payment gateway AdapterException: The `refundFollowOn()` call to the payment provider failed due to a connectivity issue, timeout, or HTTP error from the gateway. This would cause an `AdapterException` in `handleNonRewardOrder()`, which is re-thrown, causing the process to enter ERROR state. This is the most common refund error pattern.\r\n\r\nB. Refund transaction returned ERROR/REJECTED: The payment gateway responded but with an error status (declined, invalid request, amount mismatch). The `isPaymentTrasactionError()` check would catch this, set the order to `REFUND_FAILED`, and return NOK (process goes to FAILED state).\r\n\r\nC. CalculationException during refund amount computation: `getTotalRefundAmount()` or `getRefundAmountForStandAloneCancellation()` threw a `CalculationException`, caught by `TokoCancelSITReturnInstantRefundActionV2.executeAction()`, which calls `handleRefundException()` and throws `TokoRefundProcessException`.\r\n\r\nD. Split payment refund failure: If the order has multiple payment transactions (e.g., rewards + regular payment), `handlePossibleRewardTransaction()` calls `splitPaymentRefund()`, which can fail with `TokoPaymentUtil.isAnyRefundEntryError()` returning true, setting order to `REFUND_FAILED`.\r\n\r\n## Possible remediation\r\n\r\n1. Re-establish infrastructure access: PROD HAC (samsungel2) authentication is failing - the password may have changed or the account is locked. Jira cookie bridge session is expired. These must be restored before DB-level verification and remediation can proceed.\r\n\r\n2. Once HAC access is restored, run `node order-error-check.cjs JP261103-51479698` and `node order-error-check.cjs JP261103-51483000` to identify the exact error pattern from BusinessProcess endMessage, BusinessProcessParameter errorStackTrace, and ProcessTaskLog.\r\n\r\n3. Run `node flexi-order-full.cjs JP261103-51479698` and `node flexi-order-full.cjs JP261103-51483000` to get full DB state: order status, payment transactions, consignment status, process states, and external service status.\r\n\r\n4. Based on the DB state, determine the remediation:\r\n   a. If the order is in REFUND_FAILED status and the `tokoCancelSITReturnInstantRefundProcess` is in FAILED state: check the PaymentTransactionEntry for the refund attempt. If the refund was never actually processed by the gateway (AdapterException), the refund can be retried by restarting the process from the `tokoCancelSITReturnInstantRefund` action.\r\n   b. If the refund was partially processed (REVIEW state): wait for the async refund result check, or manually verify with the payment provider.\r\n   c. If the process is in ERROR state due to a CalculationException: verify the order's cancelled entries and SIT return entries have correct pricing, then restart the process.\r\n\r\n5. Reusable PC ticket available: PC-52765 (REUSABLE, label \"refund-retrigger\") with script `script-SAME-3941-sa260722-return-refund-retrigger.groovy` can be adapted for refund retrigger remediation once the exact error is confirmed.\r\n\r\n6. Search Kibana logs (once relay access is restored) for each order code with ERROR level to find the exact exception message and timestamp, which will pinpoint the specific failure point in the refund flow.\r\n\r\n## Investigation Limitations\r\n\r\n- Jira MCP: DOWN (cookie bridge session expired, HTTP 401) - ticket details, comments, and labels could not be fetched\r\n- PROD HAC (samsungel2): DOWN (authentication failed - password changed or account locked) - DB state for both orders could not be queried\r\n- Kibana relay: TIMED OUT - no log analysis could be performed\r\n- S2 HAC: UP but JP orders are not on S2 staging\r\n- Codebase analysis: COMPLETE - full refund process flow traced from process XML through action classes to service implementation",
+        "excerpt": "[Instant T/I] Refund error - JP261103-51479698, JP261103-51483000\r\nGenerated: 2026-12-05T08:00:00Z\r\n\r\n## Issue\r\n\r\nTwo Japan-region orders (JP261103-51479698 and JP261103-51483000) encountered refund errors during the Instant Trade-In (T/I) refund process. The ticket title indicates these are \"Instant T/I\" orders - meaning orders that used Samsung's Instant Trade-In / Instant Credit payment method, where a refund (follow-on refund) failed during the cancellation/SIT return flow.\r\n\r\nThe \"Instant T/I\" designation refers to the `tokoCancelSITReturnInstantRefundProcess` - the Hybris business process that handles instant refunds for SIT (Site Integration Test / Samsung Instant Trade-in) returns. When this process fails (returns NOK transition or throws an exception), the process enters FAILED or ERROR state, and the order is set to `REFUND_FAILED` status.\r\n\r\n## RCA\r\n\r\nThe Instant T/I refund flow works as follows:\r\n\r\n1. When an order with Trade-In entries is cancelled or has SIT returns, the `tokoCancelSITReturnInstantRefundProcess` is triggered.\r\n2. The process evaluates cancellation trigger conditions, then reaches the `tokoCancelSITReturnInstantRefund` action (bean: `tokoCancelSITReturnInstantRefundActionV2`).\r\n3. This action calls `TokoRefundShortPicksServiceImpl.processRefund()` which:\r\n   a. Calculates the total refund amount from cancelled entries and SIT return entries\r\n   b. Checks if refund is already processed (chargeback or full refund)\r\n   c. Checks if instant refund was already done via script (business manual intervention)\r\n   d. Calls `doRefund()` which delegates to `handleNonRewardOrder()` or `handlePossibleRewardTransaction()`\r\n   e. Inside `handleNonRewardOrder()`, the actual refund is executed via `getTokoPaymentService().refundFollowOn()`, which invokes the payment provider's `FollowOnRefundCommand`\r\n4. The refund result is checked: if the payment transaction entry has ERROR or REJECTED status, the order is set to `REFUND_FAILED` and the process returns NOK (leading to FAILED state).\r\n5. If an `AdapterException` (payment gateway connectivity error) or `TokoPaymentRetryException` occurs, the exception propagates up, potentially causing the process to enter ERROR state.\r\n\r\nVERIFIED: Codebase trace confirms the exact process flow and error handling paths. Process XML (v6: `tokocancel-sitreturn-instantrefund-process-v6.xml`) shows NOK transition leads to \"failed\" end state (FAILED), while exceptions lead to \"error\" end state (ERROR).\r\n\r\nSPECULATION (limitation noted): Without DB access (PROD HAC authentication failed - password changed or account locked) and Kibana access (relay timed out), the specific error for each order cannot be confirmed from logs. The following are the most probable root causes based on codebase analysis:\r\n\r\nMost likely root causes for \"Instant T/I Refund error\":\r\n\r\nA. Payment gateway AdapterException: The `refundFollowOn()` call to the payment provider failed due to a connectivity issue, timeout, or HTTP error from the gateway. This would cause an `AdapterException` in `handleNonRewardOrder()`, which is re-thrown, causing the process to enter ERROR state. This is the most common refund error pattern.\r\n\r\nB. Refund transaction returned ERROR/REJECTED: The payment gateway responded but with an error status (declined, invalid request, amount mismatch). The `isPaymentTrasactionError()` check would catch this, set the order to `REFUND_FAILED`, and return NOK (process goes to FAILED state).\r\n\r\nC. CalculationException during refund amount computation: `getTotalRefundAmount()` or `getRefundAmountForStandAloneCancellation()` threw a `CalculationException`, caught by `TokoCancelSITReturnInstantRefundActionV2.executeAction()`, which calls `handleRefundException()` and throws `TokoRefundProcessException`.\r\n\r\nD. Split payment refund failure: If the order has multiple payment transactions (e.g., rewards + regular payment), `handlePossibleRewardTransaction()` calls `splitPaymentRefund()`, which can fail with `TokoPaymentUtil.isAnyRefundEntryError()` returning true, setting order to `REFUND_FAILED`.\r\n\r\n## Possible remediation\r\n\r\n1. Re-establish infrastructure access: PROD HAC (samsungel2) authentication is failing - the password may have changed or the account is locked. Jira cookie bridge session is expired. These must be restored before DB-level verification and remediation can proceed.\r\n\r\n2. Once HAC access is restored, run `node order-error-check.cjs JP261103-51479698` and `node order-error-check.cjs JP261103-51483000` to identify the exact error pattern from BusinessProcess endMessage, BusinessProcessParameter errorStackTrace, and ProcessTaskLog.\r\n\r\n3. Run `node flexi-order-full.cjs JP261103-51479698` and `node flexi-order-full.cjs JP261103-51483000` to get full DB state: order status, payment transactions, consignment status, process states, and external service status.\r\n\r\n4. Based on the DB state, determine the remediation:\r\n   a. If the order is in REFUND_FAILED status and the `tokoCancelSITReturnInstantRefundProcess` is in FAILED state: check the PaymentTransactionEntry for the refund attempt. If the refund was never actually processed by the gateway (AdapterException), the refund can be retried by restarting the process from the `tokoCancelSITReturnInstantRefund` action.\r\n   b. If the refund was partially processed (REVIEW state): wait for the async refund result check, or manually verify with the payment provider.\r\n   c. If the process is in ERROR state due to a CalculationException: verify the order's cancelled entries and SIT return entries have correct pricing, then restart the process.\r\n\r\n5. Reusable PC ticket available: PC-52765 (REUSABLE, label \"refund-retrigger\") with script `script-SAME-3941-sa260722-return-refund-retrigger.groovy` can be adapted for refund retrigger remediation once the exact error is confirmed.\r\n\r\n6. Search Kibana logs (once relay access is restored) for each order code with ERROR level to find the exact exception message and timestamp, which will pinpoint the specific failure point in the refund flow.\r\n\r\n## Investigation Limitations\r\n\r\n- Jira MCP: DOWN (cookie bridge session expired, HTTP 401) - ticket details, comments, and labels could not be fetched\r\n- PROD HAC (samsungel2): DOWN (authentication failed - password changed or account locked) - DB state for both orders could not be queried\r\n- Kibana relay: TIMED OUT - no log analysis could be performed\r\n- S2 HAC: UP but JP orders are not on S2 staging\r\n- Codebase analysis: COMPLETE - full refund process flow traced from process XML through action classes to service implementation\r\n\r\n---\r\n\r\n## Re-Investigation Update (2026-12-14)\r\n\r\nThe 2026-12-05 RCA above is superseded. It assumed the failure was in tokoCancelSITReturnInstantRefundProcess and could not query PROD. The actual failure is in ClawbackProcess, and the DB and Kibana evidence was captured on 2026-12-03 and re-verified on 2026-12-14.\r\n\r\n### Verified root cause\r\n\r\nBoth orders are COMPLETED with Trade-In accepted. The clawback process order-process-v25-69-{order}_ClawbackProcess_0_EXCHANGE is in ERROR state with endMessage \"All went wrong.\" for both orders.\r\n\r\nProcessTaskLog, 2026-11-28 03:50:18 UTC (09:20 IST):\r\n1. createClawbackEntry returned OK at 03:50:18.087\r\n2. sendClawBackFIMessage1IfRequired returned ERROR at 03:50:18.820\r\n\r\nKibana for the same timestamp shows a SOAP fault from the NERP financial interface with the message \"Internal Error\", resolved by org.springframework.ws.soap.client.core.SoapFaultMessageResolver.resolveFault, and the action log \"Clawback/Reversal FI Posting for Order id {code} failed with error message Internal Error\".\r\n\r\nSendFinancialUpdateForClawbackActionV2.executeAction() catches the exception, logs it and returns Transition.ERROR. In clawback-process-v23.xml the ERROR transition is wired directly to the error end state. There is no retry.\r\n\r\nThe refund was never generated because the refund is downstream of the FI step: sendClawBackFIMessage1IfRequired, isClawBackFIMessage1FISuccess, infoReceived, clawbackRequired, paymentStatusCheck, takePayment, refundPayment. The process never passed the first node.\r\n\r\n### DB state re-verified 2026-12-14 (SMA PROD, read-only)\r\n\r\nOrder status unchanged (COMPLETED) for both orders. ClawbackEntry amount 11200.0 and 14700.0, status RECEIVED, gerpFIStatus NULL for both. Payment transactions contain only AUTHORIZATION and CAPTURE, all ACCEPTED, dated 2026-11-03. No refund entry and no clawback payment entry. Nothing has moved since 2026-12-03.\r\n\r\n### Correction to an earlier assumption\r\n\r\ngerpFinancialNumber is populated on both entries, 290A20261128D0845678 and 290A20261128D0845682. This is NOT proof that NERP created the document. It is generated on the Hybris side before the request is sent, in NerpFiInitiateMessageTransformation.getFinancialNr(), saved by NerpClawBackFIMessageTransformation.populateGERPFRNumber() and sent in the file header as XREF1HD. It is the Samsung Document Number for the request that was attempted.\r\n\r\n### Answer to the FBL5N question (comment 5)\r\n\r\nFBL5N is not sufficient. The clawback FI message is a create parked document request, built as DTCREATEDPARKEDDOCU and sent through TokoNerpFiClient.sendClawBackFinancialRequestV2(). A parked document does not appear in FBL5N, which reports posted customer line items. Absence of the amount in FBL5N does not prove the document was not created.\r\n\r\nSearch keys that NERP stores for this message:\r\n1. XREF1HD Samsung Document Number: 290A20261128D0845678 and 290A20261128D0845682 (NerpFiInitiateMessageTransformation.getFileHeader)\r\n2. XBLNR Reference: JP26110351479698 and JP26110351483000, order code with the hyphen removed (NerpFiInitiateMessageTransformation.getDocHeader, line 385)\r\n3. ZUONR Assignment on the document lines: JP261103-51479698 and JP261103-51483000 (TokoNerpJPClawbackFIMessagePopulator lines 73 and 96)\r\n\r\nAmount search is unreliable because the credit line amount is split by payment provider before the message is built (TokoNerpJPClawbackFIMessagePopulator line 89).\r\n\r\nPrecedent: in JPME-2263 the same failure (connection reset during clawback FI) was resolved after Kojima confirmed via FB03 that both documents were already posted/parked with T-Code FBVB, reference JP26081239634750 and Samsung Document Number 290A20260812D0684887. The FI step was skipped and the process pushed to infoReceived, and REFUND_FOLLOW_ON succeeded.\r\n\r\n### Remediation options\r\n\r\nOption A, if NERP confirms the document exists: do not resend the FI message. Make the action return VOID by setting gerpFIStatus on the clawback entry (guard at SendFinancialUpdateForClawbackActionV2 line 166) and restart the process, so it transitions VOID to infoReceived and continues to the refund. This is the JPME-2263 path.\r\n\r\nOption B, if NERP confirms no document: restart the process from sendClawBackFIMessage1IfRequired so the FI message is sent again, then continue. The existing script script-JPME-2348-clawback-fi-retry.groovy (PC-52678) sends the FI message but does not move the process, so a process restart is still required.\r\n\r\nWARNING: script-JPME-2348-clawback-fi-retry.groovy must not be run before NERP confirms. It calls strategy.sendClawBackFIMessage() directly, which creates a new parked document. If the 28 November document exists, that produces a duplicate financial document.\r\n\r\n### Investigation limitations\r\n\r\nNone outstanding for the root cause. The only open item is the NERP side confirmation, which requires Finance to search parked documents by the keys above.",
         "sections": {
           "issue": "Two Japan-region orders (JP261103-51479698 and JP261103-51483000) encountered refund errors during the Instant Trade-In (T/I) refund process. The ticket title indicates these are \"Instant T/I\" orders - meaning orders that used Samsung's Instant Trade-In / Instant Credit payment method, where a refund (follow-on refund) failed during the cancellation/SIT return flow.\r\n\r\nThe \"Instant T/I\" designation refers to the `tokoCancelSITReturnInstantRefundProcess` - the Hybris business process that handles instant refunds for SIT (Site Integration Test / Samsung Instant Trade-in) returns. When this process fails (returns NOK transition or throws an exception), the process enters FAILED or ERROR state, and the order is set to `REFUND_FAILED` status.",
           "rca": "The Instant T/I refund flow works as follows:\r\n\r\n1. When an order with Trade-In entries is cancelled or has SIT returns, the `tokoCancelSITReturnInstantRefundProcess` is triggered.\r\n2. The process evaluates cancellation trigger conditions, then reaches the `tokoCancelSITReturnInstantRefund` action (bean: `tokoCancelSITReturnInstantRefundActionV2`).\r\n3. This action calls `TokoRefundShortPicksServiceImpl.processRefund()` which:\r\n   a. Calculates the total refund amount from cancelled entries and SIT return entries\r\n   b. Checks if refund is already processed (chargeback or full refund)\r\n   c. Checks if instant refund was already done via script (business manual intervention)\r\n   d. Calls `doRefund()` which delegates to `handleNonRewardOrder()` or `handlePossibleRewardTransaction()`\r\n   e. Inside `handleNonRewardOrder()`, the actual refund is executed via `getTokoPaymentService().refundFollowOn()`, which invokes the payment provider's `FollowOnRefundCommand`\r\n4. The refund result is checked: if the payment transaction entry has ERROR or REJECTED status, the order is set to `REFUND_FAILED` and the process returns NOK (leading to FAILED state).\r\n5. If an `AdapterException` (payment gateway connectivity error) or `TokoPaymentRetryException` occurs, the exception propagates up, potentially causing the process to enter ERROR state.\r\n\r\nVERIFIED: Codebase trace confirms the exact process flow and error handling paths. Process XML (v6: `tokocancel-sitreturn-instantrefund-process-v6.xml`) shows NOK transition leads to \"failed\" end state (FAILED), while exceptions lead to \"error\" end state (ERROR).\r\n\r\nSPECULATION (limitation noted): Without DB access (PROD HAC authentication failed - password changed or account locked) and Kibana access (relay timed out), the specific error for each order cannot be confirmed from logs. The following are the most probable root causes based on codebase analysis:\r\n\r\nMost likely root causes for \"Instant T/I Refund error\":\r\n\r\nA. Payment gateway AdapterException: The `refundFollowOn()` call to the payment provider failed due to a connectivity issue, timeout, or HTTP error from the gateway. This would cause an `AdapterException` in `handleNonRewardOrder()`, which is re-thrown, causing the process to enter ERROR state. This is the most common refund error pattern.\r\n\r\nB. Refund transaction returned ERROR/REJECTED: The payment gateway responded but with an error status (declined, invalid request, amount mismatch). The `isPaymentTrasactionError()` check would catch this, set the order to `REFUND_FAILED`, and return NOK (process goes to FAILED state).\r\n\r\nC. CalculationException during refund amount computation: `getTotalRefundAmount()` or `getRefundAmountForStandAloneCancellation()` threw a `CalculationException`, caught by `TokoCancelSITReturnInstantRefundActionV2.executeAction()`, which calls `handleRefundException()` and throws `TokoRefundProcessException`.\r\n\r\nD. Split payment refund failure: If the order has multiple payment transactions (e.g., rewards + regular payment), `handlePossibleRewardTransaction()` calls `splitPaymentRefund()`, which can fail with `TokoPaymentUtil.isAnyRefundEntryError()` returning true, setting order to `REFUND_FAILED`.",
           "remediation": ""
         },
         "source": "RCA MD",
-        "foundAt": "2026-12-05T06:04:36.932Z"
+        "foundAt": "2026-12-14T06:27:13.361Z"
       }
     },
     {
@@ -622,7 +628,7 @@
       }
     ],
     "pid": 15572,
-    "uptime": 2118,
+    "uptime": 2146,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
@@ -713,6 +719,16 @@
       },
       {
         "pid": 15324,
+        "cwd": "unknown",
+        "ageSeconds": 0,
+        "status": "running",
+        "isChild": false,
+        "taskSummary": "aipro session",
+        "lastExchange": null,
+        "sessionId": null
+      },
+      {
+        "pid": 19032,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -7843,17 +7859,17 @@
     "bridgeLogTail": "[2026-12-14T06:24:30.313Z] aipro stderr for #1746: node:internal/modules/cjs/loader:1386\r\n  throw err;\r\n  ^\r\nError: Cannot find module 'C:\\Users\\aryan.v1\\AppData\\Roaming\\npm\\node_modules\\@aipro\\aipro-cli\\bundle\\gemini.js'\r\n    at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)\r\n    at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)\r\n    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)\r\n    at Function._load (node:internal/modules/cjs/loader:1192:37)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\r\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\r\n    at node:internal/main/run_main_module:36:49 {\r\n  code: 'MODULE_NOT_FOUND',\r\n  requireStack: []\r\n}\r\nNode.js v22.22.0\n[2026-12-14T06:24:30.772Z] aipro failed for #1747 (exit code 1)\n[2026-12-14T06:24:31.138Z] aipro failed for #1746 (exit code 1)\n[2026-12-14T06:24:31.495Z] Comment posted on #1747\n[2026-12-14T06:24:32.096Z] Comment posted on #1746",
     "watchdog": {
       "alive": true,
-      "lastWrite": "2026-12-14T06:17:22.508Z",
-      "ageMs": 582532
+      "lastWrite": "2026-12-14T06:27:23.340Z",
+      "ageMs": 10519
     },
-    "watchdogLogTail": "[2026-12-14T05:54:13.177Z] DUPLICATE dashboard detected via heartbeat: PID 8796 (tracked: 16936) — killing\n[2026-12-14T05:54:14.583Z] Killed PID 8796\n[2026-12-14T06:16:59.814Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-12-14T06:17:02.616Z] Killed PID 16936\n[2026-12-14T06:17:07.639Z] Starting jira-dashboard-server.js...\n[2026-12-14T06:17:08.224Z] Dashboard started with PID 1028 (restart #2, 2 in last hour)\n[2026-12-14T06:17:14.913Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-12-14T06:17:16.610Z] Killed PID 1028\n[2026-12-14T06:17:21.782Z] Starting jira-dashboard-server.js...\n[2026-12-14T06:17:22.504Z] Dashboard started with PID 7316 (restart #3, 3 in last hour)"
+    "watchdogLogTail": "[2026-12-14T06:17:07.639Z] Starting jira-dashboard-server.js...\n[2026-12-14T06:17:08.224Z] Dashboard started with PID 1028 (restart #2, 2 in last hour)\n[2026-12-14T06:17:14.913Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-12-14T06:17:16.610Z] Killed PID 1028\n[2026-12-14T06:17:21.782Z] Starting jira-dashboard-server.js...\n[2026-12-14T06:17:22.504Z] Dashboard started with PID 7316 (restart #3, 3 in last hour)\n[2026-12-14T06:27:15.803Z] DASHBOARD RESTART NEEDED: No dashboard heartbeat file found\n[2026-12-14T06:27:17.918Z] Killed PID 7316\n[2026-12-14T06:27:22.993Z] Starting jira-dashboard-server.js...\n[2026-12-14T06:27:23.334Z] Dashboard started with PID 17592 (restart #4, 4 in last hour)"
   },
   "mcps": [
     {
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-14T06:26:25.809Z",
+      "lastCheck": "2026-12-14T06:27:25.723Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7862,19 +7878,19 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-14T06:26:25.809Z",
-      "downSince": "2026-12-14T06:17:24.934Z",
-      "downDuration": 540875,
-      "alert": true
+      "lastCheck": "2026-12-14T06:27:25.723Z",
+      "downSince": "2026-12-14T06:27:25.723Z",
+      "downDuration": 0,
+      "alert": false
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-14T06:26:25.809Z",
-      "downSince": "2026-12-14T06:17:24.934Z",
-      "downDuration": 540875,
-      "alert": true
+      "lastCheck": "2026-12-14T06:27:25.723Z",
+      "downSince": "2026-12-14T06:27:25.723Z",
+      "downDuration": 0,
+      "alert": false
     }
   ],
   "hacReport": {
@@ -8106,7 +8122,136 @@
     "plannedTotalHours": 0,
     "byTicket": []
   },
-  "slaCards": null,
+  "slaCards": {
+    "byTicket": [
+      {
+        "key": "AUME-21287",
+        "slaName": "Maintenance Response (GMT+10)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85470,
+        "targetDate": "2026-12-15T06:07:26.521000001Z"
+      },
+      {
+        "key": "AUME-21287",
+        "slaName": "Maintenance Resolution (GMT+10)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1294797,
+        "targetDate": "2027-01-06T06:07:26.521000015Z"
+      },
+      {
+        "key": "MYME-29402",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86043,
+        "targetDate": "2026-12-15T06:17:32.739000001Z"
+      },
+      {
+        "key": "MYME-29402",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1295403,
+        "targetDate": "2027-01-06T06:17:32.739000015Z"
+      },
+      {
+        "key": "GMT-24196",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86166,
+        "targetDate": "2026-11-26T06:17:57.672000001Z"
+      },
+      {
+        "key": "GMT-24196",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 258651,
+        "targetDate": "2026-12-17T06:18:20.657000015Z"
+      },
+      {
+        "key": "MYME-29392",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86234,
+        "targetDate": "2026-12-15T01:43:31.361000001Z"
+      },
+      {
+        "key": "MYME-29392",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 1278961,
+        "targetDate": "2027-01-06T01:43:31.361000015Z"
+      },
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Response (GMT+9)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86113,
+        "targetDate": "2026-12-04T12:11:35.072000001Z"
+      },
+      {
+        "key": "JPME-2348",
+        "slaName": "Maintenance Resolution (GMT+9)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 179020,
+        "targetDate": "2026-12-11T14:18:19.575000006Z"
+      },
+      {
+        "key": "GMT-24659",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 83513,
+        "targetDate": "2026-12-04T16:43:40.013000001Z"
+      },
+      {
+        "key": "GMT-24659",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "EXCEED",
+        "remainingDuration": "",
+        "targetDate": "2026-12-10T16:43:40.013000005Z"
+      },
+      {
+        "key": "TWME-7583",
+        "slaName": "Maintenance Response (GMT+8)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 86349,
+        "targetDate": "2026-12-11T07:36:40.498000001Z"
+      },
+      {
+        "key": "TWME-7583",
+        "slaName": "Maintenance Resolution (GMT+8)",
+        "slaStatus": "STILL",
+        "remainingDuration": 315477,
+        "targetDate": "2026-12-17T22:05:26.666000006Z"
+      },
+      {
+        "key": "GMT-25445",
+        "slaName": "GMT Issue Response SLA(GMT+5.5)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 83162,
+        "targetDate": "2026-12-15T00:38:46.997000001Z"
+      },
+      {
+        "key": "GMT-25445",
+        "slaName": "GMT Issue Resolution SLA (GMT+5.5)",
+        "slaStatus": "STILL",
+        "remainingDuration": 411077,
+        "targetDate": "2026-12-21T00:38:46.997000005Z"
+      },
+      {
+        "key": "NZHME-11558",
+        "slaName": "Maintenance Response (GMT+12)",
+        "slaStatus": "SUCCESS",
+        "remainingDuration": 85725,
+        "targetDate": "2026-12-09T10:49:59.767000001Z"
+      },
+      {
+        "key": "NZHME-11558",
+        "slaName": "Maintenance Resolution (GMT+12)",
+        "slaStatus": "STILL",
+        "remainingDuration": 2271108,
+        "targetDate": "2027-01-21T13:19:17.801000031Z"
+      }
+    ]
+  },
   "stuckOrders": null,
   "standupReport": {
     "standupText": "Yesterday: 3h on SAM-18530, 0.75h on HKHME-6943, 0.75h on MYME-29390, 0.92h on PME-14459, 0.33h on SPHME-14295, 0.75h on THAME-18676, 0.75h on TWME-7591, 0.33h on VNME-31004, 0.75h on MYME-29373, 0.67h on TWME-7580, 0.25h on PME-14426, 0.33h on NZHME-11558\nToday: AUME-21287, MYME-29402, GMT-25445, MYME-29392, TWME-7583\nBlockers: none"
