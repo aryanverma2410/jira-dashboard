@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T08:48:52.513Z",
+  "generatedAt": "2026-12-15T08:49:31.676Z",
   "totalTickets": 11,
   "tickets": [
     {
@@ -40,14 +40,14 @@
       ],
       "solution": {
         "status": "found",
-        "excerpt": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 1",
+        "excerpt": "Stuck order on Hybris _20261214 - VN261211-05433554 (ORDER_SPLIT, GERP item category YNB1 not defined)\nGenerated: 2026-12-15T08:45:00.000Z\n\nHi [~nhung.ph2@partner.samsung.com] ,\n\nOrder VN261211-05433554 is stuck at ORDER_SPLIT. The consignment has not been sent to the warehouse because GERP rejects the sales order create request.\n\nThe order process is RUNNING with no error, but the consignment process is looping at sendConsignmentToWarehouse. The action has been returning RETRY every 30 minutes since 11 December 10:50, the latest attempt was today at 08:27. The consignment is in WAITING_FOR_TRANSFER with no tracking and no delivery order.\n\nKibana shows the rejection at 2026-12-15 08:27:15 from com.samsung.toko.fulfilmentservices.gerp.impl.TokoGerpWarehouseAdapterImpl.sendConsignmentToWarehouseInternal:\n\nIntegrationException: Consignment NOT sent to the warehouse\nError Code: null | Error Type: E | Error Message: Item category YNB1 is not defined for item\n\nThe order has three entries. Entry 0 is the device SM-F976BZKDXXV at 43,980,000 VND. Entry 1 is the Samsung Care+ bundle SKU SMC-VN-BUNDLE-MONTHLY-MZ-3Y-PROMO-FOLD-ADH-3MF at zero price. Entry 2 is EF-EF976CGEGWW, a free accessory with giveAway=1 and parentEntryNumber=0, so it is a free-of-charge bundle entry attached to the device.\n\nBecause the order carries this FOC bundle entry, the GERP sales order create populators set the main device item's item category to YNB1, the FOC main item category (TokogerpfulfilmentservicesConstants.SD_CREATE.PSTYV_MAIN_ITEM), while the document type remains YS10. The FOC main item code is resolved from the added service configuration parameter GERP_EXTERNAL_SERVICE_FOC_MAIN_ITEM_CODE and falls back to YNB1 when the parameter is not set. SAP does not have item category YNB1 defined for this item, so the whole sales order create is rejected and nothing is sent to the warehouse.\n\nThis is the same failure class as JHME-1789, where the NERP rejection was \"No item category available (Table T184 YS02 LEIS YNB1)\", and it is the same error that is currently open on the Vietnam orders in VNME-30821.\n\nThe customer has already been charged. The payment transaction shows CAPTURE ACCEPTED for 43,980,000 VND through vnpt, so the order is paid but not fulfilled.\n\nTo move this order forward, one of the following is needed.\n\n1. GERP team defines item category YNB1 for the item category group of SM-F976BZKDXXV in SAP. This is the permanent fix and keeps the FOC bundle semantics intact.\n2. The Vietnam added service configuration for the Care+ service is reviewed so the FOC main item code is not YNB1, either by setting GERP_EXTERNAL_SERVICE_FOC_MAIN_ITEM_CODE to a category SAP accepts or by stopping the Care+ entry from being treated as FOC.\n3. As a data fix, the FOC bundle structure is removed from the order by setting giveAway=false and parentEntryNumber=null on entry 2, which sends the device with the standard item category instead of YNB1.\n4. As done on VNME-30821, the Care+ entry is partially cancelled so the device can proceed alone.\n\nKindly confirm which route GERP approves and we will apply it and retrigger the consignment process.\n\nThanks,\n\nAryan\n\n## Remediation\n\nNot yet applied. Awaiting confirmation on the remediation route from GERP/VN team.",
         "sections": {
           "issue": "",
-          "rca": "Agent encountered an error while processing your request. Please try again or rephrase. Exit code: 1",
+          "rca": "Stuck order on Hybris _20261214 - VN261211-05433554 (ORDER_SPLIT, GERP item category YNB1 not defined)\nGenerated: 2026-12-15T08:45:00.000Z\n\nHi [~nhung.ph2@partner.samsung.com] ,\n\nOrder VN261211-05433554 is stuck at ORDER_SPLIT. The consignment has not been sent to the warehouse because GERP rejects the sales order create request.\n\nThe order process is RUNNING with no error, but the consignment process is looping at sendConsignmentToWarehouse. The action has been returning RETRY every 30 minutes since 11 December 10:50, the latest attempt was today at 08:27. The consignment is in WAITING_FOR_TRANSFER with no tracking and no delivery order.\n\nKibana shows the rejection at 2026-12-15 08:27:15 from com.samsung.toko.fulfilmentservices.gerp.impl.TokoGerpWarehouseAdapterImpl.sendConsignmentToWarehouseInternal:\n\nIntegrationException: Consignment NOT sent to the warehouse\nError Code: null | Error Type: E | Error Message: Item category YNB1 is not defined for item\n\nThe order has three entries. Entry 0 is the device SM-F976BZKDXXV at 43,980,000 VND. Entry 1 is the Samsung Care+ bundle SKU SMC-VN-BUNDLE-MONTHLY-MZ-3Y-PROMO-FOLD-ADH-3MF at zero price. Entry 2 is EF-EF976CGEGWW, a free accessory with giveAway=1 and parentEntryNumber=0, so it is a free-of-charge bundle entry attached to the device.\n\nBecause the order carries this FOC bundle entry, the GERP sales order create populators set the main device item's item category to YNB1, the FOC main item category (TokogerpfulfilmentservicesConstants.SD_CREATE.PSTYV_MAIN_ITEM), while the document type remains YS10. The FOC main item code is resolved from the added service configuration parameter GERP_EXTERNAL_SERVICE_FOC_MAIN_ITEM_CODE and falls back to YNB1 when the parameter is not set. SAP does not have item category YNB1 defined for this item, so the whole sales order create is rejected and nothing is sent to the warehouse.\n\nThis is the same failure class as JHME-1789, where the NERP rejection was \"No item category available (Table T184 YS02 LEIS YNB1)\", and it is the same error that is currently open on the Vietnam orders in VNME-30821.\n\nThe customer has already been charged. The payment transaction shows CAPTURE ACCEPTED for 43,980,000 VND through vnpt, so the order is paid but not fulfilled.\n\nTo move this order forward, one of the following is needed.\n\n1. GERP team defines item category YNB1 for the item category group of SM-F976BZKDXXV in SAP. This is the permanent fix and keeps the FOC bundle semantics intact.\n2. The Vietnam added service configuration for the Care+ service is reviewed so the FOC main item code is not YNB1, either by setting GERP_EXTERNAL_SERVICE_FOC_MAIN_ITEM_CODE to a category SAP accepts or by stopping the Care+ entry from being treated as FOC.\n3. As a data fix, the FOC bundle structure is removed from the order by setting giveAway=false and parentEntryNumber=null on entry 2, which sends the device with the standard item category instead of YNB1.\n4. As done on VNME-30821, the Care+ entry is partially cancelled so the device can proceed alone.\n\nKindly confirm which route GERP approves and we will apply it and retrigger the consignment process.\n\nThanks,\n\nAryan\n\n## Remediation\n\nNot yet applied. Awaiting confirmation on the remediation route from GERP/VN team.",
           "remediation": ""
         },
         "source": "RCA MD",
-        "foundAt": "2026-12-14T09:32:46.310Z"
+        "foundAt": "2026-12-15T08:49:14.352Z"
       }
     },
     {
@@ -648,7 +648,7 @@
       }
     ],
     "pid": 2448,
-    "uptime": 1127,
+    "uptime": 1162,
     "failures": 0,
     "activeJobCount": 0,
     "jobs": [],
@@ -739,16 +739,6 @@
       },
       {
         "pid": 15324,
-        "cwd": "unknown",
-        "ageSeconds": 0,
-        "status": "running",
-        "isChild": false,
-        "taskSummary": "aipro session",
-        "lastExchange": null,
-        "sessionId": null
-      },
-      {
-        "pid": 15444,
         "cwd": "unknown",
         "ageSeconds": 0,
         "status": "running",
@@ -7970,7 +7960,7 @@
     "watchdog": {
       "alive": false,
       "lastWrite": "2026-12-15T08:30:04.580Z",
-      "ageMs": 1129611
+      "ageMs": 1168902
     },
     "watchdogLogTail": "[2026-12-15T07:32:23.728Z] Starting jira-dashboard-server.js...\n[2026-12-15T07:32:24.045Z] Dashboard started with PID 21556 (restart #9, 1 in last hour)\n[2026-12-15T08:01:17.957Z] DASHBOARD RESTART NEEDED: Dashboard heartbeat is stale (32s old)\n[2026-12-15T08:01:20.140Z] Killed PID 21556\n[2026-12-15T08:01:25.185Z] Starting jira-dashboard-server.js...\n[2026-12-15T08:01:25.465Z] Dashboard started with PID 23628 (restart #10, 2 in last hour)\n[2026-12-15T08:29:57.372Z] RESTART NEEDED: No heartbeat file found\n[2026-12-15T08:29:59.310Z] Killed PID 22740\n[2026-12-15T08:30:04.316Z] Starting bridge.js...\n[2026-12-15T08:30:04.577Z] Bridge started with PID 2448 (restart #3, 1 in last hour)"
   },
@@ -7979,7 +7969,7 @@
       "name": "Jira",
       "status": "up",
       "httpStatus": 200,
-      "lastCheck": "2026-12-15T08:47:58.268Z",
+      "lastCheck": "2026-12-15T08:48:58.324Z",
       "downSince": null,
       "downDuration": 0,
       "alert": false
@@ -7988,18 +7978,18 @@
       "name": "Kibana",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-15T08:47:58.268Z",
+      "lastCheck": "2026-12-15T08:48:58.324Z",
       "downSince": "2026-12-15T08:01:27.176Z",
-      "downDuration": 2791092,
+      "downDuration": 2851148,
       "alert": true
     },
     {
       "name": "Confluence",
       "status": "down",
       "httpStatus": 401,
-      "lastCheck": "2026-12-15T08:47:58.268Z",
+      "lastCheck": "2026-12-15T08:48:58.324Z",
       "downSince": "2026-12-15T08:01:27.176Z",
-      "downDuration": 2791092,
+      "downDuration": 2851148,
       "alert": true
     }
   ],
